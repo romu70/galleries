@@ -63,7 +63,7 @@ Keep a mapping `{ inbox_path → preview_jpg_path }` for use in later steps.
 ### Step 3 — Classify in parallel via sub-agents
 For each preview JPG, spawn a sub-agent (single message, multiple `Agent` tool calls in parallel) using `subagent_type: "general-purpose"`. Each sub-agent gets the prompt below.
 
-**Sub-agent prompt template** (substitute `<jpg-path>` and `<original-name>`):
+**Sub-agent prompt template** (substitute `<jpg-path>` and `<original-name>`; the same template also lives in `classify-prompt.md` next to this file for agents that classify without spawned sub-agents):
 
 > You are classifying a single photo for an Astro gallery site. Read the image at `<jpg-path>` using the Read tool, then output a YAML block describing it.
 >
