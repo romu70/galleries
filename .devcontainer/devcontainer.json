@@ -1,0 +1,10 @@
+{
+  "name": "galleries agent session",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "onCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends libimage-exiftool-perl imagemagick libheif-examples libheif-plugin-libde265",
+  "postCreateCommand": "bash scripts/setup-env.sh; if [ ! -d ../galleries-inbox ]; then gh repo clone romu70/galleries-inbox ../galleries-inbox || echo 'galleries-inbox clone skipped — check your access to the private repo'; fi",
+  "remoteUser": "node"
+}
