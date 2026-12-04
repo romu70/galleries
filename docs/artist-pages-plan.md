@@ -2,6 +2,7 @@
 
 Single, self-contained reference for implementing artist pages. Decisions taken with Romu on 2026-12-02 and 2026-12-04 win over any older notes. Section 5 is the visual spec; it is complete without the design canvas. The canvas ("Galleries — Artist pages UI", Romu's claude.ai artifacts) is background only.
 
+Revision 4 (2026-12-04): O1 decided yes. The artist page gets a filled "See <name>'s photos →" button that opens the street art gallery filtered on the artist through ?artist=<slug> (A19, A20). Both are added to PR 3. O2 confirmed.
 Revision 3 (2026-12-04): design review. The artist page has no photo grid; it shows a figures line instead (photo count, date of the last photo). In the detail view, each artist is a small button: "Ador →" opens the artist page when the artist has one, a plain "Gaëts" filters the gallery otherwise; label "Artist" / "Artists". "About <name> →" is right-aligned in the filter bar. A site-wide button rule (section 5.1) is added, with its own PR for the components that already exist. Dropped: Gallery reuse on the artist page, the showWalls and currentArtist props, the wall-section rule (rev 2 A8, A15).
 Revision 2 (2026-12-04): chips always filter; artist page reached through separate links; ?artist= dropped; back link added.
 Revision 1 (2026-12-02): initial plan.
@@ -17,7 +18,7 @@ Visitor journey:
 4. **Artist without a page** (no file, visible: false) or unknown: chips and detail-view buttons filter; no link anywhere.
 
 In scope: the artists collection, src/lib/artists.ts, the route src/pages/artists/[slug].astro, the detail-view artist buttons, the filter-bar link, the back link, the button rule on existing components (PR 4).
-Out of scope (phase 2): a map of the artist's works (in the space below the header), the /artists index + menu entry, per-artist RSS, artist pages for the fonts gallery, a ?artist= query param and a "See <name>'s works →" link (only needed for visitors arriving from outside the site; see open decision O1).
+Out of scope (phase 2): a map of the artist's works (in the space below the header), the /artists index + menu entry, per-artist RSS, artist pages for the fonts gallery.
 
 ## 2. Decisions
 
@@ -40,11 +41,13 @@ Out of scope (phase 2): a map of the artist's works (in the space below the head
 | A16 | Back link `← Street art`: href to the street art gallery; on click, if document.referrer is the street art gallery of this site, history.back() instead, so the browser restores the gallery state. |
 | A17 | Figures line on the artist page: "<n> photos · Last photo <date>" ("1 photo" when n = 1), date en-GB long (20 June 2026), UTC, from the latest pubDate among the artist's works. n = 0: the line reads "No photos published yet." |
 | A18 | Button rule (section 5.1) applies site-wide. Existing components are brought in line in a separate PR (PR 4). |
+| A19 | Artist page: "See <name>'s photos →" button, right after the figures line. Large filled button (the page's one filled button, 5.1), arrow icon. href <base>streetart/?artist=<slug>. Not rendered when the artist has no photos. "Photos", not "works": it matches the figures line, and several photos can show one artwork. |
+| A20 | ?artist=<slug> on the street art gallery: on load, if the slug belongs to a visible artist, the gallery is filtered on that artist. An item matches when one of its chips' data-tag is one of the tag values that map to the slug (inverse of getArtistLinksByTag). The filter bar shows the artist's name, matching chips get .active, and `About <name> →` appears as in A14. Unknown or invisible slug: the param is ignored. The clear button resets the filter; the URL is left as is. |
 | → / ↗ | → = a page on this site; ↗ = a link that leaves the site. |
 
-Open decisions (do not block PR 1–4):
-- **O1** "See <name>'s works →" on the artist page, for visitors arriving from a shared link or a search engine (no gallery to go back to). Needs ?artist= on the gallery. Not in this plan unless Romu decides otherwise.
-- **O2** First artist files and their content: ador.json is seeded in PR 1 with name only (empty bio, basedIn, links → not rendered). Romu supplies real content in later PRs.
+Decided after review:
+- **O1** yes: "See <name>'s photos →" on the artist page, for visitors arriving from a shared link or a search engine (A19, A20).
+- **O2** ador.json is seeded in PR 1 with name only (empty bio, basedIn, links → not rendered). Romu supplies real content in later PRs.
 
 ## 3. Data model
 
@@ -99,10 +102,12 @@ Done when: build passes; the validation script fails on a deliberately broken fi
 
 Done when (Playwright on dist): /galleries/artists/ador/ returns 200 and shows the name and the figures line with the right count and date; with an empty bio, no bio element exists; an artist with links renders one 44 px button per link with target="_blank" rel="noopener"; the invisible artist's URL returns 404; an artist with zero works shows "No photos published yet."; the back link's href is /galleries/streetart/ and, when the page was opened from the gallery, clicking it returns to the gallery. The script also records, without failing, whether the gallery's scroll position is restored; the result goes in the PR description.
 
-### PR 3 — Detail view buttons + filter bar link
+### PR 3 — Detail view buttons, filter bar link, ?artist= and "See photos" button
 1. Gallery.astro: build getArtistLinksByTag(sorted); pass it to Item -> Detail; render it as <script type="application/json" id="artist-links"> for the client script.
 2. Detail.astro, Artist row (A13, section 5.3): dt text "Artist" or "Artists"; each artist rendered as a small button. With a visible page: `<a class="artist-link" href="<base>artists/<slug>/" aria-label="About <name>">Name <arrow icon></a>`. Without: the existing `<button type="button" class="tag artist" data-tag>`, restyled. Update the comment on line 76.
 3. Gallery.astro filter bar (A14, section 5.4): `<a id="filter-artist-link" hidden>` after #filter-clear, margin-left: auto. filterByTag() looks the tag up in #artist-links: found → set href and text `About <name> →`, show; else hide. clearFilter() hides it.
+4. Gallery.astro client script (A20): on DOMContentLoaded, read ?artist=; invert #artist-links to slug -> [tag values]; if found, filter on those tag values (generalise filterByTag to a list of tags plus a display label, or add filterByArtist). Otherwise do nothing.
+5. src/pages/artists/[slug].astro (A19, section 5.2): add the "See <name>'s photos →" button after the figures line, only when the artist has at least one photo. It lands in this PR, not PR 2, so it never points at an unfiltered gallery.
 
 Done when (Playwright):
 - Detail view of an Ador photo: one link "Ador" with an arrow, href /galleries/artists/ador/, height 32 px; clicking it opens the page.
@@ -110,6 +115,8 @@ Done when (Playwright):
 - Detail view of an unknown photo: unchanged italic "Unknown".
 - Thumbnail chips still filter exactly as before.
 - Filter on Ador: the bar shows `About Ador →`, its right edge aligned with the bar's right padding; filter on an artist without a page: no link; after clearing: no link.
+- /galleries/streetart/?artist=ador shows exactly the thumbnails tagged Ador (multi-artist entries included), the filter bar reads Ador with `About Ador →`, and the clear button shows everything again; ?artist=nobody and the invisible artist's slug show the unfiltered gallery.
+- On /galleries/artists/ador/, the "See Ador's photos →" button is 44 px high, filled white, and leads to the filtered gallery above; for a visible artist with no photos, the button is absent.
 
 ### PR 4 — Button rule on existing components (independent)
 Brings the existing UI in line with section 5.1. No behaviour change.
@@ -155,6 +162,7 @@ Background #303030, white text.
   - h1 name: Montserrat 300, 48 px (40 px on phone), line-height 1.1;
   - "Based in <basedIn>": 15 px, white 80 %;
   - figures line (A17): 13 px, white 70 %;
+  - "See <name>'s photos →" (A19): large filled button, text #303030 on white, 18 px arrow icon after the label, 4 px extra space above;
   - bio: 15 px, line-height 1.6, white 88 %, left-aligned, white-space: pre-line;
   - links: large outlined buttons with a ↗ icon after the label, centered, wrapping, 10 px gap.
 - Below the header: nothing in v1 (space kept for the phase 2 map). Bottom padding 80 px.
