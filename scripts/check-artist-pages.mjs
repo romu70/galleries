@@ -163,6 +163,79 @@ async function checkStreetartPage(browser, baseUrl) {
   return errors;
 }
 
+// --- Part 3: the artist pages (PR 2+) --------------------------------------
+
+// Expected figures for an artist, computed from the street-art entries the
+// same way src/lib/artists.ts does.
+function expectedFigures(artistData) {
+  const keys = new Set(normalizedNameKeys(artistData));
+  const files = fs.readdirSync(STREETARTS_DIR).filter((f) => f.endsWith(".json"));
+  const pubDates = [];
+  for (const f of files) {
+    const entry = JSON.parse(fs.readFileSync(path.join(STREETARTS_DIR, f), "utf-8"));
+    const tags = entry.tag.split("+").map((t) => t.trim());
+    if (tags.some((t) => keys.has(normalizeName(t)))) pubDates.push(entry.pubDate);
+  }
+  pubDates.sort().reverse();
+  return { count: pubDates.length, last: pubDates[0] ?? null };
+}
+
+function longDate(iso) {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+async function checkArtistPages(browser, baseUrl) {
+  const errors = [];
+  const files = fs.readdirSync(ARTISTS_DIR).filter((f) => f.endsWith(".json"));
+  const artists = files.map((f) => ({ slug: f.replace(/\.json$/, ""), data: JSON.parse(fs.readFileSync(path.join(ARTISTS_DIR, f), "utf-8")) }));
+
+  for (const artist of artists) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    try {
+      const response = await page.goto(new URL(`artists/${artist.slug}/`, baseUrl).href, { waitUntil: "networkidle" });
+      if (!artist.data.visible) {
+        if (response.status() !== 404) errors.push(`/artists/${artist.slug}/: expected 404 for an invisible artist, got HTTP ${response.status()}`);
+        continue;
+      }
+      if (response.status() !== 200) {
+        errors.push(`/artists/${artist.slug}/: expected HTTP 200, got ${response.status()}`);
+        continue;
+      }
+      const h1 = await page.locator("h1").first().textContent();
+      if (h1?.trim() !== artist.data.name) errors.push(`/artists/${artist.slug}/: h1 is "${h1}", expected "${artist.data.name}"`);
+      const { count, last } = expectedFigures(artist.data);
+      const expected = count === 0 ? "No photos published yet." : `${count} photo${count === 1 ? "" : "s"} · Last photo ${longDate(last)}`;
+      const figures = await page.locator(".figures").textContent();
+      if (figures?.trim() !== expected) errors.push(`/artists/${artist.slug}/: figures line is "${figures}", expected "${expected}"`);
+      if (!artist.data.bio && (await page.locator(".bio").count()) !== 0) {
+        errors.push(`/artists/${artist.slug}/: empty bio must not render a .bio element`);
+      }
+      if (artist.data.bio && (await page.locator(".bio").count()) !== 1) {
+        errors.push(`/artists/${artist.slug}/: expected one .bio element`);
+      }
+      const backHref = await page.locator("#back-link").getAttribute("href");
+      if (backHref !== "/galleries/streetart/") errors.push(`/artists/${artist.slug}/: back link href is "${backHref}", expected "/galleries/streetart/"`);
+      const linkButtons = page.locator(".link-button");
+      const nLinks = linkButtons.count();
+      if ((await nLinks) !== (artist.data.links ?? []).length) {
+        errors.push(`/artists/${artist.slug}/: ${await nLinks} link button(s), expected ${(artist.data.links ?? []).length}`);
+      }
+      for (let i = 0; i < (await nLinks); i++) {
+        const btn = linkButtons.nth(i);
+        if ((await btn.getAttribute("target")) !== "_blank" || !(await btn.getAttribute("rel") ?? "").includes("noopener")) {
+          errors.push(`/artists/${artist.slug}/: link button ${i} must have target="_blank" rel="noopener"`);
+        }
+        const box = await btn.boundingBox();
+        if (box && Math.round(box.height) !== 44) errors.push(`/artists/${artist.slug}/: link button ${i} is ${Math.round(box.height)} px high, expected 44`);
+      }
+    } finally {
+      await context.close();
+    }
+  }
+  return errors;
+}
+
 async function main() {
   let failed = false;
 
@@ -178,6 +251,11 @@ async function main() {
     for (const err of pageErrors) console.error(`[streetart] ${err}`);
     console.log(pageErrors.length === 0 ? "streetart page: unchanged (thumbnails match entries, no /artists/ links)" : `streetart page: ${pageErrors.length} problem(s)`);
     failed ||= pageErrors.length > 0;
+
+    const artistErrors = await checkArtistPages(browser, local.baseUrl);
+    for (const err of artistErrors) console.error(`[artist pages] ${err}`);
+    console.log(artistErrors.length === 0 ? "artist pages: OK" : `artist pages: ${artistErrors.length} problem(s)`);
+    failed ||= artistErrors.length > 0;
   } finally {
     await browser.close();
     local.server.close();
