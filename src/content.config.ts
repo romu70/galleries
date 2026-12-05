@@ -51,7 +51,7 @@ function getArtistSchema(params: SchemaContext) {
     name: z.string(),
     aliases: z.array(z.string()).default([]),
     bio: z.string().default(""),
-    links: z.array(z.object({ label: z.string(), url: z.string().url() })).default([]),
+    links: z.array(z.object({ label: z.string(), url: z.url() })).default([]),
     avatar: params.image().optional(),
     basedIn: z.string().optional(),
     visible: z.boolean().default(true),

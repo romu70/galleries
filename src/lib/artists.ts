@@ -1,4 +1,7 @@
 import { getCollection, type CollectionEntry } from "astro:content";
+import { ARTIST_SLUG_PATTERN, normalizeName, normalizedNameKeys } from "./artist-name.mjs";
+
+export { ARTIST_SLUG_PATTERN, normalizeName };
 
 type Artist = CollectionEntry<"artists">;
 type Streetart = CollectionEntry<"streetarts">;
@@ -11,18 +14,6 @@ export interface ArtistFigures {
 export interface ArtistLink {
   slug: string;
   name: string;
-}
-
-// File name = slug: lowercase ASCII, digits and dashes.
-export const ARTIST_SLUG_PATTERN = /^[a-z0-9-]+$/;
-
-/** Lowercase, diacritics stripped, trimmed: "Gaëts" -> "gaets". */
-export function normalizeName(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
 }
 
 export async function getArtists(): Promise<Artist[]> {
@@ -38,11 +29,11 @@ export async function getArtistBySlug(slug: string): Promise<Artist | undefined>
 }
 
 // A single tag value (one side of a "+" split) matches an artist when it equals
-// the name or an alias, case- and accent-insensitively.
+// one of the artist's normalized keys (name or alias).
 function artistMatchesTag(artist: Artist, tag: string): boolean {
   const normalized = normalizeName(tag);
   if (!normalized) return false;
-  return [artist.data.name, ...artist.data.aliases].some((name) => normalizeName(name) === normalized);
+  return normalizedNameKeys(artist.data).includes(normalized);
 }
 
 /** The artist a single tag value refers to, if any (visible or not). */
@@ -91,24 +82,38 @@ export async function getArtistLinksByTag(entries: Streetart[]): Promise<Record<
 }
 
 /**
- * Build-time consistency checks. Throws (fails the build) on a malformed slug
- * or two artists with the same normalized name. Warns on a visible artist with
- * zero works: allowed, renders the empty state.
+ * Build-time consistency checks. Throws (fails the build) on a malformed slug,
+ * a name that normalizes to nothing, or any normalized key (name or alias)
+ * claimed by two artists — such a collision would make getArtistForTag()
+ * ambiguous. Warns on a visible artist with zero works: allowed, renders the
+ * empty state.
  */
 export async function checkArtists(artists: Artist[]): Promise<void> {
   const errors: string[] = [];
-  const seenNames = new Map<string, string>();
+  const claimedBy = new Map<string, string>();
 
   for (const artist of artists) {
     if (!ARTIST_SLUG_PATTERN.test(artist.id)) {
       errors.push(`artist file "${artist.id}": slug does not match ${ARTIST_SLUG_PATTERN}`);
     }
-    const normalized = normalizeName(artist.data.name);
-    const existing = seenNames.get(normalized);
-    if (existing !== undefined) {
-      errors.push(`artist files "${existing}" and "${artist.id}": same normalized name "${normalized}"`);
-    } else {
-      seenNames.set(normalized, artist.id);
+    const keys = normalizedNameKeys(artist.data);
+    if (keys[0] === "") {
+      errors.push(`artist file "${artist.id}": name "${artist.data.name}" normalizes to an empty string`);
+    }
+    const seenInFile = new Set<string>();
+    for (const key of keys) {
+      if (key === "") continue;
+      if (seenInFile.has(key)) {
+        errors.push(`artist file "${artist.id}": name/alias "${key}" is duplicated within the file`);
+        continue;
+      }
+      seenInFile.add(key);
+      const existing = claimedBy.get(key);
+      if (existing !== undefined) {
+        errors.push(`artist files "${existing}" and "${artist.id}": both claim the normalized name "${key}"`);
+      } else {
+        claimedBy.set(key, artist.id);
+      }
     }
   }
 

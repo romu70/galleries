@@ -14,13 +14,13 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { chromium } from "playwright";
+import { ARTIST_SLUG_PATTERN, normalizeName, normalizedNameKeys } from "../src/lib/artist-name.mjs";
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
 const BASE_PATH = "/galleries/";
 const ARTISTS_DIR = path.join(ROOT, "src/content/artists");
 const STREETARTS_DIR = path.join(ROOT, "src/content/streetarts");
-const SLUG_RE = /^[a-z0-9-]+$/;
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -40,25 +40,19 @@ const MIME = {
   ".woff": "font/woff",
 };
 
-function normalizeName(s) {
-  return s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
 // --- Part 1: validate the artist files -------------------------------------
+// Mirrors checkArtists() in src/lib/artists.ts, using the same shared
+// name helpers, so the script and the build-time check can never disagree.
 
 function validateArtistFiles() {
   const errors = [];
   const files = fs.readdirSync(ARTISTS_DIR).filter((f) => f.endsWith(".json"));
   if (files.length === 0) errors.push("no artist files in src/content/artists/");
-  const seenNames = new Map();
+  const claimedBy = new Map();
 
   for (const file of files) {
     const slug = file.replace(/\.json$/, "");
-    if (!SLUG_RE.test(slug)) errors.push(`artist file "${file}": slug does not match ${SLUG_RE}`);
+    if (!ARTIST_SLUG_PATTERN.test(slug)) errors.push(`artist file "${file}": slug does not match ${ARTIST_SLUG_PATTERN}`);
     let data;
     try {
       data = JSON.parse(fs.readFileSync(path.join(ARTISTS_DIR, file), "utf-8"));
@@ -70,6 +64,9 @@ function validateArtistFiles() {
       errors.push(`artist file "${file}": "name" must be a non-empty string`);
       continue;
     }
+    if (normalizeName(data.name) === "") {
+      errors.push(`artist file "${file}": name "${data.name}" normalizes to an empty string`);
+    }
     if (data.aliases !== undefined && (!Array.isArray(data.aliases) || data.aliases.some((a) => typeof a !== "string"))) {
       errors.push(`artist file "${file}": "aliases" must be a string array`);
     }
@@ -78,7 +75,11 @@ function validateArtistFiles() {
         errors.push(`artist file "${file}": "links" must be an array`);
       } else {
         for (const [i, link] of data.links.entries()) {
-          if (typeof link?.label !== "string" || typeof link?.url !== "string" || !/^https?:\/\//.test(link.url)) {
+          let validUrl = false;
+          try {
+            validUrl = ["http:", "https:"].includes(new URL(link?.url).protocol);
+          } catch { /* not a URL */ }
+          if (typeof link?.label !== "string" || !validUrl) {
             errors.push(`artist file "${file}": links[${i}] must be { label: string, url: http(s) URL }`);
           }
         }
@@ -87,12 +88,20 @@ function validateArtistFiles() {
     if (data.visible !== undefined && typeof data.visible !== "boolean") {
       errors.push(`artist file "${file}": "visible" must be a boolean`);
     }
-    const normalized = normalizeName(data.name);
-    const existing = seenNames.get(normalized);
-    if (existing !== undefined) {
-      errors.push(`artist files "${existing}" and "${file}": same normalized name "${normalized}"`);
-    } else {
-      seenNames.set(normalized, file);
+    const seenInFile = new Set();
+    for (const key of normalizedNameKeys(data)) {
+      if (key === "") continue;
+      if (seenInFile.has(key)) {
+        errors.push(`artist file "${file}": name/alias "${key}" is duplicated within the file`);
+        continue;
+      }
+      seenInFile.add(key);
+      const existing = claimedBy.get(key);
+      if (existing !== undefined) {
+        errors.push(`artist files "${existing}" and "${file}": both claim the normalized name "${key}"`);
+      } else {
+        claimedBy.set(key, file);
+      }
     }
   }
   return errors;
