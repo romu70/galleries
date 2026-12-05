@@ -161,8 +161,10 @@ async function checkStreetartPage(browser, baseUrl) {
     if (thumbnails !== expected) {
       errors.push(`streetart page shows ${thumbnails} thumbnails, expected ${expected} (one per entry)`);
     }
-    const artistLinks = await page.locator(`a[href*="/artists/"]`).count();
-    if (artistLinks !== 0) errors.push(`streetart page has ${artistLinks} link(s) to /artists/ (thumbnail chips must stay non-links)`);
+    // A9: thumbnail chips always filter and never navigate — only the detail
+    // view may link to an artist page.
+    const chipLinks = await page.locator(`.thumbnail a[href*="/artists/"]`).count();
+    if (chipLinks !== 0) errors.push(`streetart page has ${chipLinks} link(s) to /artists/ inside thumbnails (chips must stay non-links)`);
   } finally {
     await context.close();
   }
@@ -244,6 +246,125 @@ async function checkArtistPages(browser, baseUrl) {
   return errors;
 }
 
+// --- Part 4: PR 3 wiring (detail links, filter bar, ?artist=, See photos) ---
+
+async function checkPr3(browser, baseUrl) {
+  const errors = [];
+  const files = fs.readdirSync(ARTISTS_DIR).filter((f) => f.endsWith(".json"));
+  const visible = files
+    .map((f) => ({ slug: f.replace(/\.json$/, ""), data: JSON.parse(fs.readFileSync(path.join(ARTISTS_DIR, f), "utf-8")) }))
+    .filter((a) => a.data.visible ?? true);
+
+  // Street art page: the artist-links payload and a detail-view artist link.
+  {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(new URL("streetart/", baseUrl).href, { waitUntil: "networkidle" });
+      const raw = await page.locator("#artist-links").textContent();
+      let payload = null;
+      try { payload = JSON.parse(raw ?? "null"); } catch { /* leave null */ }
+      if (!payload?.links) {
+        errors.push("streetart page: #artist-links missing or unparsable");
+      } else {
+        for (const artist of visible) {
+          const keys = normalizedNameKeys(artist.data);
+          const tags = Object.keys(payload.links).filter((t) => keys.includes(normalizeName(t)));
+          for (const tag of tags) {
+            if (payload.links[tag]?.slug !== artist.slug) {
+              errors.push(`#artist-links: tag "${tag}" maps to "${payload.links[tag]?.slug}", expected "${artist.slug}"`);
+            }
+          }
+        }
+      }
+      // A detail view of an Ador-tagged photo: "Ador →" is a link, 32 px high.
+      const adorItem = page.locator('.item', { has: page.locator('.tag[data-tag="Ador"]') }).first();
+      if ((await adorItem.count()) === 0) {
+        errors.push("streetart page: no item with an Ador chip");
+      } else {
+        const link = adorItem.locator("a.artist-link").first();
+        if ((await link.count()) === 0) {
+          errors.push("detail of an Ador photo: no a.artist-link");
+        } else {
+          const href = await link.getAttribute("href");
+          if (href !== "/galleries/artists/ador/") errors.push(`detail artist link href is "${href}", expected "/galleries/artists/ador/"`);
+          const box = await link.boundingBox();
+          if (box && Math.round(box.height) !== 32) errors.push(`detail artist link is ${Math.round(box.height)} px high, expected 32`);
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  }
+
+  // ?artist=<slug> filters the gallery; unknown slugs are ignored.
+  for (const artist of visible) {
+    const { count } = expectedFigures(artist.data);
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(new URL(`streetart/?artist=${artist.slug}`, baseUrl).href, { waitUntil: "networkidle" });
+      await page.waitForTimeout(300);
+      const shown = await page.locator(".item").evaluateAll((els) => els.filter((el) => el.style.display !== "none").length);
+      if (shown !== count) errors.push(`?artist=${artist.slug}: ${shown} thumbnails shown, expected ${count}`);
+      const label = await page.locator("#filter-label").textContent();
+      if (label !== artist.data.name) errors.push(`?artist=${artist.slug}: filter label is "${label}", expected "${artist.data.name}"`);
+      const about = page.locator("#filter-artist-link");
+      if (await about.isHidden()) errors.push(`?artist=${artist.slug}: #filter-artist-link hidden, expected visible`);
+      else {
+        const href = await about.getAttribute("href");
+        if (href !== `/galleries/artists/${artist.slug}/`) errors.push(`?artist=${artist.slug}: About link href is "${href}"`);
+      }
+      // Clear button resets.
+      await page.locator("#filter-clear").click();
+      const total = await page.locator(".item").count();
+      const afterClear = await page.locator(".item").evaluateAll((els) => els.filter((el) => el.style.display !== "none").length);
+      if (afterClear !== total) errors.push(`?artist=${artist.slug}: after clear, ${afterClear}/${total} shown`);
+      if (!(await about.isHidden())) errors.push(`?artist=${artist.slug}: #filter-artist-link still visible after clear`);
+    } finally {
+      await context.close();
+    }
+  }
+  {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(new URL("streetart/?artist=nobody", baseUrl).href, { waitUntil: "networkidle" });
+      await page.waitForTimeout(300);
+      const total = await page.locator(".item").count();
+      const shown = await page.locator(".item").evaluateAll((els) => els.filter((el) => el.style.display !== "none").length);
+      if (shown !== total) errors.push(`?artist=nobody: ${shown}/${total} shown, expected all (unknown slug ignored)`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Artist page: "See <name>'s photos →" filled button, 44 px.
+  for (const artist of visible) {
+    const { count } = expectedFigures(artist.data);
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(new URL(`artists/${artist.slug}/`, baseUrl).href, { waitUntil: "networkidle" });
+      const btn = page.locator(".see-photos");
+      if (count === 0) {
+        if ((await btn.count()) !== 0) errors.push(`/artists/${artist.slug}/: "See photos" button present despite zero photos`);
+      } else {
+        if ((await btn.count()) !== 1) errors.push(`/artists/${artist.slug}/: expected one .see-photos button`);
+        else {
+          const href = await btn.getAttribute("href");
+          if (href !== `/galleries/streetart/?artist=${artist.slug}`) errors.push(`/artists/${artist.slug}/: see-photos href is "${href}"`);
+          const box = await btn.boundingBox();
+          if (box && Math.round(box.height) !== 44) errors.push(`/artists/${artist.slug}/: see-photos is ${Math.round(box.height)} px high, expected 44`);
+        }
+      }
+    } finally {
+      await context.close();
+    }
+  }
+  return errors;
+}
+
 async function main() {
   let failed = false;
 
@@ -264,6 +385,11 @@ async function main() {
     for (const err of artistErrors) console.error(`[artist pages] ${err}`);
     console.log(artistErrors.length === 0 ? "artist pages: OK" : `artist pages: ${artistErrors.length} problem(s)`);
     failed ||= artistErrors.length > 0;
+
+    const pr3Errors = await checkPr3(browser, local.baseUrl);
+    for (const err of pr3Errors) console.error(`[pr3] ${err}`);
+    console.log(pr3Errors.length === 0 ? "PR 3 wiring: OK" : `PR 3 wiring: ${pr3Errors.length} problem(s)`);
+    failed ||= pr3Errors.length > 0;
   } finally {
     await browser.close();
     local.server.close();

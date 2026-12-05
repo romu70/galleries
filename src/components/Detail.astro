@@ -2,7 +2,13 @@
 import { Image, getImage } from 'astro:assets';
 import { formatShortDate, formatLongDate, type WallInfo } from '../lib/walls';
 // import { Debug } from 'astro:components';
-const { item, index, wall } = Astro.props as { item: any; index: number; wall?: WallInfo };
+const { item, index, wall, artistLinks } = Astro.props as {
+  item: any;
+  index: number;
+  wall?: WallInfo;
+  artistLinks?: Record<string, { slug: string; name: string }>;
+};
+const base = import.meta.env.BASE_URL;
 let geoUrl = "https://www.openstreetmap.org/?" + item.data.geo;
 const theImage = await getImage({src: item.data.image.file});
 
@@ -67,15 +73,24 @@ const alt = isUnknown
     <div class="meta">
       <h2 class="title">{item.data.place}</h2>
       <dl class="fields">
-        <dt>Artist</dt>
+        <dt>{artists.length === 1 ? "Artist" : "Artists"}</dt>
         {isUnknown ? (
           <dd class="unknown">Unknown</dd>
         ) : (
           <dd class="artists">
-            {artists.map((artist: string) => (
-              // Keeps the .tag class and data-tag so a click filters by artist
-              <button type="button" class="tag artist" data-tag={artist}>{artist}</button>
-            ))}
+            {artists.map((artist: string) => {
+              // A13: an artist with a visible page is a link to it; any other
+              // artist keeps the .tag class and data-tag so a click filters.
+              const link = artistLinks?.[artist];
+              return link ? (
+                <a class="artist-link" href={`${base}/artists/${link.slug}/`} aria-label={`About ${link.name}`}>
+                  {artist}
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
+                </a>
+              ) : (
+                <button type="button" class="tag artist" data-tag={artist}>{artist}</button>
+              );
+            })}
           </dd>
         )}
         <dt>Date</dt>
@@ -231,7 +246,8 @@ const alt = isUnknown
     text-transform: uppercase;
     letter-spacing: 0.05em;
     opacity: 0.65;
-    padding-top: 0.1rem;
+    /* Lines the label up with the middle of the 32 px artist buttons (5.3) */
+    padding-top: 0.45rem;
   }
 
   .fields dd {
@@ -246,26 +262,44 @@ const alt = isUnknown
   .artists {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 0.5rem;
+    gap: 8px;
   }
 
-  .artist {
+  /* 5.3: one small outlined button per artist (5.1 small), 44 px tap area */
+  .artist,
+  .artist-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border: 1px solid var(--main-color);
+    border-radius: 16px;
     background: transparent;
-    border: 0;
-    padding: 0;
     color: var(--main-color);
     font: inherit;
-    text-align: left;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
     cursor: pointer;
-    text-decoration: underline;
-    text-decoration-color: transparent;
-    text-underline-offset: 0.2em;
-    transition: text-decoration-color 0.2s;
+  }
+
+  .artist::before,
+  .artist-link::before {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
   }
 
   .artist:hover,
-  .artist:focus-visible {
-    text-decoration-color: currentColor;
+  .artist-link:hover {
+    background: #5a5a5a;
+  }
+
+  .artist-link svg {
+    width: 14px;
+    height: 14px;
   }
 
   .controls button {
@@ -314,6 +348,7 @@ const alt = isUnknown
   .controls button:focus-visible,
   .map-link:focus-visible,
   .artist:focus-visible,
+  .artist-link:focus-visible,
   .detail-left a:focus-visible {
     outline: 2px solid var(--main-color);
     outline-offset: 2px;

@@ -40,6 +40,13 @@ const streetartUrl = `${import.meta.env.BASE_URL}/streetart/`;
       <h1>{name}</h1>
       {basedIn && <p class="based-in">Based in {basedIn}</p>}
       <p class="figures">{figuresText}</p>
+      {figures.count > 0 && (
+        // A19: the page's one filled button, never points at an unfiltered gallery
+        <a class="see-photos" href={`${import.meta.env.BASE_URL}/streetart/?artist=${artist.id}`}>
+          See {name}’s photos
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
+        </a>
+      )}
       {bio && <p class="bio">{bio}</p>}
       {
         links.length > 0 && (
@@ -136,6 +143,32 @@ const streetartUrl = `${import.meta.env.BASE_URL}/streetart/`;
     color: rgba(255, 255, 255, 0.7);
   }
 
+  /* A19: large filled button (5.1/5.2), 4 px extra space above */
+  .see-photos {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 18px;
+    margin-top: 4px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--main-color);
+    color: #303030;
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .see-photos:hover {
+    opacity: 0.85;
+  }
+
+  .see-photos svg {
+    width: 18px;
+    height: 18px;
+  }
+
   .bio {
     margin: 0;
     font-size: 15px;
@@ -179,7 +212,8 @@ const streetartUrl = `${import.meta.env.BASE_URL}/streetart/`;
   }
 
   .back-link:focus-visible,
-  .link-button:focus-visible {
+  .link-button:focus-visible,
+  .see-photos:focus-visible {
     outline: 2px solid var(--main-color);
     outline-offset: 2px;
   }
