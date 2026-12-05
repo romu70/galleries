@@ -44,9 +44,30 @@ const walls = defineCollection({
   }),
 });
 
+// One street-art artist. The file name is the slug: ador.json -> /artists/ador.
+// Stored fields only; figures are computed at build time (see src/lib/artists.ts).
+function getArtistSchema(params: SchemaContext) {
+  return z.object({
+    name: z.string(),
+    aliases: z.array(z.string()).default([]),
+    bio: z.string().default(""),
+    links: z.array(z.object({ label: z.string(), url: z.url() })).default([]),
+    avatar: params.image().optional(),
+    basedIn: z.string().optional(),
+    visible: z.boolean().default(true),
+    featured: z.boolean().default(false),
+  });
+}
+
+const artists = defineCollection({
+  loader: glob({ pattern: "**/*.json", base: "./src/content/artists" }),
+  schema: getArtistSchema,
+});
+
 // Export a single `collections` object to register your collection(s)
 export const collections = {
   fonts: fonts,
   streetarts: streetarts,
   walls: walls,
+  artists: artists,
 };
