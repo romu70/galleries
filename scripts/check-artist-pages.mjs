@@ -339,25 +339,15 @@ async function checkPr3(browser, baseUrl) {
     }
   }
 
-  // Artist page: "See <name>'s photos →" filled button, 44 px.
+  // Artist page: no "See photos" button (removed by decision; ?artist= on the
+  // gallery stays supported).
   for (const artist of visible) {
-    const { count } = expectedFigures(artist.data);
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     try {
       await page.goto(new URL(`artists/${artist.slug}/`, baseUrl).href, { waitUntil: "networkidle" });
-      const btn = page.locator(".see-photos");
-      if (count === 0) {
-        if ((await btn.count()) !== 0) errors.push(`/artists/${artist.slug}/: "See photos" button present despite zero photos`);
-      } else {
-        if ((await btn.count()) !== 1) errors.push(`/artists/${artist.slug}/: expected one .see-photos button`);
-        else {
-          const href = await btn.getAttribute("href");
-          if (href !== `/galleries/streetart/?artist=${artist.slug}`) errors.push(`/artists/${artist.slug}/: see-photos href is "${href}"`);
-          const box = await btn.boundingBox();
-          if (box && Math.round(box.height) !== 44) errors.push(`/artists/${artist.slug}/: see-photos is ${Math.round(box.height)} px high, expected 44`);
-        }
-      }
+      const btn = await page.locator(".see-photos").count();
+      if (btn !== 0) errors.push(`/artists/${artist.slug}/: .see-photos button still present (${btn})`);
     } finally {
       await context.close();
     }
