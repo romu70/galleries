@@ -18,7 +18,11 @@ const artistLinks = await getArtistLinksByTag(sorted);
 
 <div id="filter-indicator" class="filter-indicator">
   <span id="filter-label"></span>
-  <button id="filter-clear" aria-label="Clear filter">✕</button>
+  <button id="filter-clear" aria-label="Clear filter">
+    <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true">
+      <use xlink:href="#close" />
+    </svg>
+  </button>
   <a id="filter-artist-link" hidden></a>
 </div>
 
@@ -439,18 +443,18 @@ const artistLinks = await getArtistLinksByTag(sorted);
     font-weight: 500;
   }
 
+  /* 5.1 small icon-only button: 32 px circle, 14 px stroke icon */
   #filter-clear {
     background: transparent;
     border: 1px solid var(--main-color);
     color: var(--main-color);
     border-radius: 100%;
-    width: 1.4rem;
-    height: 1.4rem;
+    width: 2rem;
+    height: 2rem;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    font-size: 0.7rem;
     padding: 0;
   }
 

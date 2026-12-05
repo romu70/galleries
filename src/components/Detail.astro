@@ -52,17 +52,17 @@ const alt = isUnknown
   <div class="detail-right">
     <div class="controls">
       <button class="previous-button" type="button" aria-label="Previous photo" data-index={index} disabled>
-        <svg class="arrow-svg" width="24px" height="24px" aria-hidden="true">
+        <svg class="arrow-svg" width="48px" height="48px" aria-hidden="true">
           <use xlink:href="#left" />
         </svg>
       </button>
       <button class="next-button" type="button" aria-label="Next photo" data-index={index}>
-        <svg class="arrow-svg" width="24px" height="24px" aria-hidden="true">
+        <svg class="arrow-svg" width="48px" height="48px" aria-hidden="true">
           <use xlink:href="#right" />
         </svg>
       </button>
       <button class="close-button" type="button" aria-label="Close">
-        <svg class="close-svg" width="16px" height="16px" aria-hidden="true">
+        <svg class="close-svg" width="18px" height="18px" aria-hidden="true">
           <use xlink:href="#close" />
         </svg>
       </button>
@@ -124,24 +124,24 @@ const alt = isUnknown
           <div class="wall-nav">
             {wallPrev ? (
               <button type="button" class="wall-button wall-prev" data-wall-target={wallPrev.index} aria-label={`Earlier on this wall, ${formatLongDate(wallPrev.pubDate)}`}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
                 {formatShortDate(wallPrev.pubDate)}
               </button>
             ) : (
               <button type="button" class="wall-button wall-prev" disabled>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
                 Earlier
               </button>
             )}
             {wallNext ? (
               <button type="button" class="wall-button wall-next" data-wall-target={wallNext.index} aria-label={`Later on this wall, ${formatLongDate(wallNext.pubDate)}`}>
                 {formatShortDate(wallNext.pubDate)}
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
               </button>
             ) : (
               <button type="button" class="wall-button wall-next" disabled>
                 Later
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
               </button>
             )}
           </div>
@@ -149,7 +149,7 @@ const alt = isUnknown
         </section>
       )}
       <a class="map-link" href={geoUrl} target="_blank" rel="noreferrer noopener">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
         See on the map
       </a>
     </div>
@@ -331,18 +331,19 @@ const alt = isUnknown
     background-color: var(--main-color);
   }
 
+  /* 5.1 large filled button: 44 px, fully rounded, 18 px side padding, 10 px gap */
   .map-link {
     align-self: flex-start;
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 10px;
     height: 2.75rem;
-    padding: 0 1.1rem;
+    padding: 0 18px;
     border-radius: 1.375rem;
     background-color: var(--main-color);
     color: var(--active-background-color);
     text-decoration: none;
-    font-size: 0.95rem;
+    font-size: 15px;
     font-weight: 500;
   }
 
@@ -490,25 +491,28 @@ const alt = isUnknown
     margin-top: 0.5rem;
   }
 
+  /* 5.1 large outlined button: 44 px, fully rounded (22 px), 18 px side
+     padding, 10 px gap, 15 px / 500 text, 18 px icon */
   .wall-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
+    gap: 10px;
     height: 44px;
-    padding: 0 0.5rem;
+    padding: 0 18px;
     border: 1px solid var(--main-color);
-    border-radius: 8px;
+    border-radius: 22px;
     background: transparent;
     color: var(--main-color);
     font: inherit;
-    font-size: 0.95rem;
+    font-size: 15px;
+    font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
   }
 
   .wall-button:not(:disabled):hover {
-    background-color: color-mix(in srgb, var(--main-color) 12%, transparent);
+    background: #5a5a5a;
   }
 
   .wall-button:disabled {
