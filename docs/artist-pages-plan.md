@@ -164,7 +164,7 @@ Background #303030, white text.
   - figures line (A17): 13 px, white 70 %;
   - "See <name>'s photos →" (A19): large filled button, text #303030 on white, 18 px arrow icon after the label, 4 px extra space above;
   - bio: 15 px, line-height 1.6, white 88 %, left-aligned, white-space: pre-line;
-  - links: large outlined buttons with a ↗ icon after the label, centered, wrapping, 10 px gap.
+  - links: large outlined buttons with a ↗ icon after the label, centered, wrapping, 10 px gap, 18 px extra space above (separates them from the bio).
 - Below the header: nothing in v1 (space kept for the phase 2 map). Bottom padding 80 px.
 
 ### 5.3 Detail view, Artist row
