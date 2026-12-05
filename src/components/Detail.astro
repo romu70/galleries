@@ -73,7 +73,7 @@ const alt = isUnknown
     <div class="meta">
       <h2 class="title">{item.data.place}</h2>
       <dl class="fields">
-        <dt>{artists.length === 1 ? "Artist" : "Artists"}</dt>
+        <dt class="artists-label">{artists.length === 1 ? "Artist" : "Artists"}</dt>
         {isUnknown ? (
           <dd class="unknown">Unknown</dd>
         ) : (
@@ -246,7 +246,12 @@ const alt = isUnknown
     text-transform: uppercase;
     letter-spacing: 0.05em;
     opacity: 0.65;
-    /* Lines the label up with the middle of the 32 px artist buttons (5.3) */
+    padding-top: 0.1rem;
+  }
+
+  /* Lines the label up with the middle of the 32 px artist buttons (5.3).
+     Only this row: the other labels stay aligned with their text. */
+  .fields dt.artists-label {
     padding-top: 0.45rem;
   }
 
