@@ -109,6 +109,12 @@ function validateArtistFiles() {
 
 // --- Part 2: the built street art page is unchanged -------------------------
 
+// A 404 needs a body: Chromium turns an empty 404 into a navigation error
+// (net::ERR_HTTP_RESPONSE_CODE_FAILURE) and page.goto() throws.
+function notFound(res) {
+  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
+}
+
 function serveDist() {
   if (!fs.existsSync(path.join(DIST, "index.html"))) {
     console.error("dist/ not found: run `npm run build` first.");
@@ -117,7 +123,7 @@ function serveDist() {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
     if (!url.startsWith(BASE_PATH)) {
-      res.writeHead(404).end();
+      notFound(res);
       return;
     }
     let file = path.join(DIST, url.slice(BASE_PATH.length));
@@ -127,7 +133,7 @@ function serveDist() {
     }
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
     if (!fs.existsSync(file)) {
-      res.writeHead(404).end();
+      notFound(res);
       return;
     }
     res.writeHead(200, {

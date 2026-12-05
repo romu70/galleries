@@ -60,9 +60,11 @@ const streetartUrl = `${import.meta.env.BASE_URL}/streetart/`;
 <script>
   // A16: when the visitor comes from this site's street art gallery, the back
   // link uses history.back() so the browser restores the gallery state.
+  // A page opened in a new tab keeps the gallery as referrer but has no
+  // history to go back to: it follows the plain href instead.
   const backLink = document.getElementById("back-link");
   backLink?.addEventListener("click", (event) => {
-    if (!document.referrer) return;
+    if (!document.referrer || history.length <= 1) return;
     const referrer = new URL(document.referrer);
     const target = new URL(backLink.getAttribute("href") ?? "", location.href);
     if (referrer.origin === location.origin && referrer.pathname === target.pathname) {
