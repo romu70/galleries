@@ -156,7 +156,7 @@ async function checkStreetartPage(browser, baseUrl) {
       errors.push(`streetart page shows ${thumbnails} thumbnails, expected ${expected} (one per entry)`);
     }
     const artistLinks = await page.locator(`a[href*="/artists/"]`).count();
-    if (artistLinks !== 0) errors.push(`streetart page has ${artistLinks} link(s) to /artists/ (PR 1 must show no visible change)`);
+    if (artistLinks !== 0) errors.push(`streetart page has ${artistLinks} link(s) to /artists/ (thumbnail chips must stay non-links)`);
   } finally {
     await context.close();
   }
@@ -194,7 +194,9 @@ async function checkArtistPages(browser, baseUrl) {
     const page = await context.newPage();
     try {
       const response = await page.goto(new URL(`artists/${artist.slug}/`, baseUrl).href, { waitUntil: "networkidle" });
-      if (!artist.data.visible) {
+      // Raw JSON has no zod defaults: visible defaults to true at build time.
+      const visible = artist.data.visible ?? true;
+      if (!visible) {
         if (response.status() !== 404) errors.push(`/artists/${artist.slug}/: expected 404 for an invisible artist, got HTTP ${response.status()}`);
         continue;
       }
