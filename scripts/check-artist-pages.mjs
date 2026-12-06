@@ -345,6 +345,29 @@ async function checkPr3(browser, baseUrl) {
     }
   }
 
+  // Regression: filtering a tag whose artist has no page must hide the About
+  // pill — its display:inline-flex rule must not override the hidden attribute.
+  {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    try {
+      await page.goto(new URL("streetart/", baseUrl).href, { waitUntil: "networkidle" });
+      const chip = page.locator('.tag[data-tag="Rat Hür"]').first();
+      if ((await chip.count()) === 0) {
+        errors.push("no 'Rat Hür' chip found for the hidden-pill regression check");
+      } else {
+        await chip.click();
+        await page.waitForTimeout(200);
+        const about = page.locator("#filter-artist-link");
+        if (!(await about.isHidden())) errors.push("filter on a tag without an artist page: #filter-artist-link still visible (hidden overridden by display)");
+        await page.locator("#filter-clear").click();
+        if (!(await about.isHidden())) errors.push("after clear: #filter-artist-link still visible");
+      }
+    } finally {
+      await context.close();
+    }
+  }
+
   // Artist page: no "See photos" button (removed by decision; ?artist= on the
   // gallery stays supported).
   for (const artist of visible) {
