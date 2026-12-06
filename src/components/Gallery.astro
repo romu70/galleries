@@ -467,6 +467,12 @@ const artistLinks = await getArtistLinksByTag(sorted);
     color: var(--active-background-color);
   }
 
+  /* The display rule below would override the hidden attribute (author
+     styles beat the UA [hidden] rule): keep it explicit. */
+  #filter-artist-link[hidden] {
+    display: none;
+  }
+
   /* A14: pushed to the right end of the bar. Small outlined button (5.1),
      same style as the detail-view artist buttons; 44 px tap area. */
   #filter-artist-link {
