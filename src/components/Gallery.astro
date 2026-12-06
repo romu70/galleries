@@ -23,7 +23,10 @@ const artistLinks = await getArtistLinksByTag(sorted);
       <use xlink:href="#close" />
     </svg>
   </button>
-  <a id="filter-artist-link" hidden></a>
+  <a id="filter-artist-link" hidden>
+    <span id="filter-artist-label"></span>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
+  </a>
 </div>
 
 <script type="application/json" id="artist-links" set:html={JSON.stringify({ base: import.meta.env.BASE_URL, links: artistLinks })}></script>
@@ -154,7 +157,8 @@ const artistLinks = await getArtistLinksByTag(sorted);
     const hit = tags.map(t => artistLinksPayload.links[t]).find(Boolean);
     if (hit) {
       link.href = `${artistLinksPayload.base}/artists/${hit.slug}/`;
-      link.textContent = `About ${hit.name} →`;
+      const label = document.getElementById('filter-artist-label');
+      if (label) label.textContent = `About ${hit.name}`;
       link.hidden = false;
     } else {
       link.hidden = true;
@@ -463,18 +467,33 @@ const artistLinks = await getArtistLinksByTag(sorted);
     color: var(--active-background-color);
   }
 
-  /* A14: pushed to the right end of the bar, text-link style (5.1) */
+  /* A14: pushed to the right end of the bar. Small outlined button (5.1),
+     same style as the detail-view artist buttons; 44 px tap area. */
   #filter-artist-link {
+    position: relative;
     margin-left: auto;
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border: 1px solid var(--main-color);
+    border-radius: 16px;
+    background: transparent;
     color: var(--main-color);
     font-size: 14px;
     font-weight: 500;
-    text-decoration: underline;
-    text-decoration-color: rgba(255, 255, 255, 0.45);
-    text-underline-offset: 0.25em;
+    text-decoration: none;
+  }
+
+  #filter-artist-link::before {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+
+  #filter-artist-link:hover {
+    background: #5a5a5a;
   }
 
   #filter-artist-link:focus-visible {

@@ -314,6 +314,12 @@ async function checkPr3(browser, baseUrl) {
       else {
         const href = await about.getAttribute("href");
         if (href !== `/galleries/artists/${artist.slug}/`) errors.push(`?artist=${artist.slug}: About link href is "${href}"`);
+        const label = (await page.locator("#filter-artist-label").textContent()) ?? "";
+        if (label !== `About ${artist.data.name}`) errors.push(`?artist=${artist.slug}: About label is "${label}", expected "About ${artist.data.name}"`);
+        const aboutBox = await about.boundingBox();
+        if (aboutBox && Math.round(aboutBox.height) !== 32) errors.push(`?artist=${artist.slug}: About pill is ${Math.round(aboutBox.height)} px high, expected 32`);
+        const aboutIcon = await page.locator("#filter-artist-link svg").first().boundingBox();
+        if (aboutIcon && Math.round(aboutIcon.width) !== 14) errors.push(`?artist=${artist.slug}: About icon is ${Math.round(aboutIcon.width)} px, expected 14`);
       }
       // Clear button resets.
       await page.locator("#filter-clear").click();
