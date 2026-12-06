@@ -1,6 +1,6 @@
 # Galleries
 
-Public URL: https://romu70.github.io/galleries
+Public URL: https://streetgalleries.art
 
 This is my hobby project to learn web development. The galleries website is made thanks to the fantastic [Astro](https://astro.build) framework.
 
