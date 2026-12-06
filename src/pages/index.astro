@@ -4,7 +4,8 @@ import HomeButton from '../components/HomeButton.astro';
 
 import fontImg from "../images/font.jpg";
 import saImg from "../images/streetart.jpg";
-const base = import.meta.env.BASE_URL;
+// BASE_URL ends with "/": strip it so base + "/path" is not protocol-relative ("//path")
+const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 ---
 
 <Page title="Galleries">

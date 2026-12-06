@@ -1,11 +1,12 @@
 ---
 import Home from "../assets/Home.svg";
 import GitHub from "../assets/GitHub.svg";
-const base = import.meta.env.BASE_URL;
+// BASE_URL ends with "/": strip it so base + "/path" is not protocol-relative ("//path")
+const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 ---
 
 <div id="menu">
-  <a href={base}>
+  <a href={base + "/"}>
     <Home/>
   </a>
   <a href={base + "/streetart"}>Street Art Gallery</a>
