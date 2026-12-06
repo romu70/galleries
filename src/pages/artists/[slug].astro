@@ -26,7 +26,8 @@ const figuresText =
   figures.count === 0
     ? "No photos published yet."
     : `${figures.count} photo${figures.count === 1 ? "" : "s"} · Last photo ${formatLongDate(figures.lastPubDate as Date)}`;
-const streetartUrl = `${import.meta.env.BASE_URL}/streetart/`;
+// BASE_URL ends with "/": strip it so the concatenation is not protocol-relative ("//streetart/")
+const streetartUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, "")}/streetart/`;
 ---
 
 <Page title={name} heading={false}>
