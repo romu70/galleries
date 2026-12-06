@@ -314,6 +314,12 @@ async function checkPr3(browser, baseUrl) {
       else {
         const href = await about.getAttribute("href");
         if (href !== `/galleries/artists/${artist.slug}/`) errors.push(`?artist=${artist.slug}: About link href is "${href}"`);
+        const label = (await page.locator("#filter-artist-label").textContent()) ?? "";
+        if (label !== `About ${artist.data.name}`) errors.push(`?artist=${artist.slug}: About label is "${label}", expected "About ${artist.data.name}"`);
+        const aboutBox = await about.boundingBox();
+        if (aboutBox && Math.round(aboutBox.height) !== 32) errors.push(`?artist=${artist.slug}: About pill is ${Math.round(aboutBox.height)} px high, expected 32`);
+        const aboutIcon = await page.locator("#filter-artist-link svg").first().boundingBox();
+        if (aboutIcon && Math.round(aboutIcon.width) !== 14) errors.push(`?artist=${artist.slug}: About icon is ${Math.round(aboutIcon.width)} px, expected 14`);
       }
       // Clear button resets.
       await page.locator("#filter-clear").click();
@@ -355,6 +361,69 @@ async function checkPr3(browser, baseUrl) {
   return errors;
 }
 
+// --- Part 5: PR 4 button rule on existing components (section 5.1) ----------
+
+async function checkPr4(browser, baseUrl) {
+  const errors = [];
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(new URL("streetart/", baseUrl).href, { waitUntil: "networkidle" });
+    // Open a detail view to reach the controls, wall buttons and map link.
+    await page.locator(".thumbnail").first().click();
+    await page.waitForTimeout(300);
+
+    const size = async (selector) => {
+      const el = page.locator(selector).first();
+      if ((await el.count()) === 0) return null;
+      const box = await el.boundingBox();
+      const style = await el.evaluate((e) => {
+        const s = getComputedStyle(e);
+        return { radius: s.borderRadius, height: s.height, width: s.width };
+      });
+      return { box, style };
+    };
+
+    // Wall date buttons: 44 px high, fully rounded (22 px), 18 px icon.
+    const wallBtn = await size(".wall-button");
+    if (wallBtn) {
+      if (Math.round(parseFloat(wallBtn.box.height)) !== 44) errors.push(`.wall-button is ${wallBtn.box.height} px high, expected 44`);
+      if (wallBtn.style.radius !== "22px") errors.push(`.wall-button border-radius is ${wallBtn.style.radius}, expected 22px`);
+      const icon = await page.locator(".wall-button svg").first().boundingBox();
+      if (icon && Math.round(icon.width) !== 18) errors.push(`.wall-button icon is ${Math.round(icon.width)} px, expected 18`);
+    }
+
+    // Controls: close icon 18 px; prev/next chevrons at the close icon's optical
+    // size (48 px box for a 6/20 glyph vs 16/20 at 18 px).
+    const closeIcon = await page.locator(".close-svg").first().boundingBox();
+    if (closeIcon && Math.round(closeIcon.width) !== 18) errors.push(`.close-svg is ${Math.round(closeIcon.width)} px, expected 18`);
+    const arrowIcon = await page.locator(".arrow-svg").first().boundingBox();
+    if (arrowIcon && Math.round(arrowIcon.width) !== 48) errors.push(`.arrow-svg is ${Math.round(arrowIcon.width)} px, expected 48 (optical match for the close icon)`);
+
+    // Map link icon 18 px.
+    const mapIcon = await page.locator(".map-link svg").first().boundingBox();
+    if (mapIcon && Math.round(mapIcon.width) !== 18) errors.push(`.map-link icon is ${Math.round(mapIcon.width)} px, expected 18`);
+
+    // Filter clear: 32 px circle with a 14 px icon, no text.
+    await page.locator(".tag").first().click();
+    await page.waitForTimeout(200);
+    const clear = await size("#filter-clear");
+    if (!clear) {
+      errors.push("#filter-clear not found after filtering");
+    } else {
+      if (Math.round(parseFloat(clear.style.width)) !== 32) errors.push(`#filter-clear is ${clear.style.width} wide, expected 32px`);
+      if (clear.style.radius !== "16px" && clear.style.radius !== "50%") errors.push(`#filter-clear border-radius is ${clear.style.radius}, expected a 32px circle`);
+      const clearIcon = await page.locator("#filter-clear svg").first().boundingBox();
+      if (clearIcon && Math.round(clearIcon.width) !== 14) errors.push(`#filter-clear icon is ${Math.round(clearIcon.width)} px, expected 14`);
+      const text = (await page.locator("#filter-clear").textContent()) ?? "";
+      if (text.trim() !== "") errors.push(`#filter-clear still has text "${text.trim()}", expected an icon only`);
+    }
+  } finally {
+    await context.close();
+  }
+  return errors;
+}
+
 async function main() {
   let failed = false;
 
@@ -380,6 +449,11 @@ async function main() {
     for (const err of pr3Errors) console.error(`[pr3] ${err}`);
     console.log(pr3Errors.length === 0 ? "PR 3 wiring: OK" : `PR 3 wiring: ${pr3Errors.length} problem(s)`);
     failed ||= pr3Errors.length > 0;
+
+    const pr4Errors = await checkPr4(browser, local.baseUrl);
+    for (const err of pr4Errors) console.error(`[pr4] ${err}`);
+    console.log(pr4Errors.length === 0 ? "PR 4 button rule: OK" : `PR 4 button rule: ${pr4Errors.length} problem(s)`);
+    failed ||= pr4Errors.length > 0;
   } finally {
     await browser.close();
     local.server.close();
