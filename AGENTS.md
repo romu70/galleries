@@ -1,42 +1,67 @@
-# AGENTS.md — working agreements for this repo
+# AGENTS.md — how agents work in this repo
 
-This file hardens how plans are written and how work is verified. It applies to any plan added under `docs/` and to the PRs that implement it.
+These rules apply to every agent (Mistral Vibe, Claude, others) that writes a plan under `docs/` or opens a PR. When a rule and your instinct disagree, the rule wins. When a rule and Romu's message disagree, Romu wins.
 
-## Writing plans
+## 1. Core principle: evidence, not recall
 
-Every plan document in `docs/` must contain, in order:
+You do not know what the code says until you have run a command that shows it. Your memory of a file, of a previous session, or of "how Astro projects usually work" is not evidence.
 
-1. **Goal** — one paragraph, including the acceptance criteria (e.g. "every PR must be tested, must build, and the site must stay usable").
-2. **Current state — verified** — every factual claim backed by a `file:line` that was actually checked, or by the output of a command that was actually run. Anything not checked must be marked `not verified — confirm during implementation`. Never assert from memory.
-3. **Decisions** — a numbered decision table (like `docs/artist-pages-plan.md` and `docs/french-language-plan.md`).
-4. **Out of scope** — stated explicitly.
-5. **PR breakdown** — small PRs, each independently buildable and testable, following the repo convention.
-6. **Verification** — exact commands to run and the expected result, including CI. If a requirement ("must build on the PR") is not enforced by a workflow, say so and add the workflow in the plan.
-7. **Review checklist** — the checks a reviewer (human or agent) must pass before merging.
+- Every factual claim about the repo carries its evidence: `path:line` you opened in this session, or a command you ran and its output.
+- A claim without evidence is written as `UNVERIFIED:` followed by how to verify it. Never leave it unmarked.
+- Words like "all", "every", "complete", "none", "always" need a command whose output proves them (e.g. a `rg` count). Otherwise drop the word.
+- "Should work", "probably", "I believe" are not allowed in a Current state or Verification section. Either verify, or mark `UNVERIFIED:`.
 
-## Inventories are mechanical, not visual
+## 2. Ambiguity: ask, do not guess
 
-When a plan enumerates hardcoded strings, links, date formats, or scripts, generate the list with `grep`/`rg` and paste or summarize the command used. Do not transcribe by reading files. Re-run the inventory before each PR and diff it against the plan. Typical patterns:
+- If the request can be read two ways, or a decision belongs to Romu (UX, wording, scope, naming, anything visible on the site), list it under **Open questions** and stop before writing the PR breakdown that depends on it.
+- You may propose an answer, labelled `PROPOSED (needs Romu)`. A proposed decision is not a decision.
 
-- Hardcoded user-facing text and template literals in `.astro` frontmatter and `<script>` blocks (`textContent =`, `alert(`, backtick strings).
-- Date formatting: `toLocaleDateString`, `toISOString`.
-- Internal links: `base +`, `${base}/`, `BASE_URL`, `href={` — check each one is locale-aware when i18n is involved.
-- Server-side vs browser-side strings: anything set inside a `<script>` block cannot be reached by server-side helpers; the plan must say how those strings get their text (e.g. a JSON `<script type="application/json">` payload).
+## 3. Plan structure
 
-## Self-review before delivering
+Every plan in `docs/` has these sections, in this order. A section with nothing in it says "None" — it is never omitted.
 
-Before handing over a plan or a PR, re-read it with this checklist and fix what it catches:
+1. **Goal** — one paragraph, plus acceptance criteria a reviewer can check (observable behaviour, not intentions).
+2. **Baseline** — `Verified against main @ <commit sha> on <date>`. All evidence in the plan refers to that commit.
+3. **Current state** — what exists today, each line with its evidence (rule 1).
+4. **Open questions** — see rule 2.
+5. **Decisions** — numbered table: `# | Decision | Decided by (Romu / proposed) | Date | Alternatives rejected and why`.
+6. **Out of scope** — what is deliberately not done.
+7. **PR breakdown** — small PRs, each buildable and testable alone. For each PR: files touched, the check that proves it works, and what it must not break.
+8. **Verification** — exact commands and the expected result. Say which gates CI enforces and which it does not (rule 6).
+9. **Risks** — what could go wrong, how it would show, how to roll back.
+10. **Evidence log** — the inventory commands you ran (rule 4) with a short excerpt of their output.
 
-- [ ] Every claim has a `file:line` or a command output behind it; unverified items are marked as such.
-- [ ] The string/link inventory was generated mechanically, not by eye.
-- [ ] Edge cases are covered: empty states, pluralisation rules of the target language, locale leaks (links leaving `/fr/`), accessibility labels.
-- [ ] The verification section names commands that were run, with their results — not intentions.
-- [ ] CI actually enforces the stated gates (build on PRs, tests), or the plan adds the missing workflow.
-- [ ] Out-of-scope is explicit, so reviewers know what was deliberately not done.
+## 4. Inventories are generated, never transcribed
 
-## PR conventions
+When a plan lists occurrences (strings, links, imports, scripts, config values), produce the list with `rg`/`grep`, paste the command in the Evidence log, and give the hit count. Before each implementation PR, re-run the same command and diff it against the plan. If the counts differ, update the plan first.
 
-- Work on a `vibe/<short-slug>-8da888` branch; open a draft PR early and iterate on review comments there.
-- `npm run build` (`astro check && astro build`) must pass on every PR; type errors (e.g. a missing dictionary key typed as `Record<keyof typeof en, string>`) are build failures, not warnings.
-- Tests must assert invariants (e.g. "links from `/fr/` stay under `/fr/`"), not only happy paths. Serve built `dist/` at the root `/` — the site has been served from the root since PR #84; `BASE_PATH = "/galleries/"` in older scripts is outdated.
-- Serve and test locally on loopback only; never expose the sandbox or a dev server publicly.
+Domain-specific patterns to search for (i18n strings, date formats, etc.) belong in the plan that needs them, not in this file.
+
+## 5. Plans drift: re-verify before implementing
+
+Before starting a PR from a plan, compare the plan's baseline sha with current `main`. If `main` moved, re-run the Evidence log commands. If a result contradicts the plan, stop, update the plan, and say what changed. Never silently deviate from a plan.
+
+## 6. Verification means commands run, with output
+
+- "Verified" means you ran it in this session and saw the output. Paste the command and the relevant lines.
+- Do not claim a CI gate exists without opening `.github/workflows/`. If a gate the plan relies on is not enforced by a workflow, say so and add a PR that adds it.
+- `npm run build` must pass locally before a PR is opened; type errors are failures.
+- Tests assert invariants (e.g. "no internal link leaves the current locale"), not just one happy path.
+- Serve and test on loopback only; never expose a dev server publicly.
+
+## 7. Review is a separate pass
+
+Do not tick your own checklist. After writing a plan or a PR, a second pass reviews it against the code, with no access to the author's reasoning — a new agent session, or Romu. The reviewer:
+
+- re-runs at least the Evidence log commands and every Verification command,
+- checks every `path:line` it can reach,
+- reports each finding as `claim → evidence found → verdict`.
+
+The author fixes findings and replies to each one in the PR.
+
+## 8. PR conventions
+
+- Branch: `vibe/<short-slug>-<session-suffix>`. One topic per PR; split anything unrelated into its own PR.
+- PR description: Summary, Verification (commands run + results; "documentation only" still lists what was checked, e.g. links to other files exist on `main`), Out of scope.
+- A doc may only reference files that exist on `main`, or name the open PR that adds them.
+- Do not document a known bug as a convention. Fix it in its own PR, or open an issue and link it.
