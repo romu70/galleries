@@ -31,6 +31,34 @@ Each line carries its evidence; commands and hit counts are in section 10.
 - No sitemap integration: `rg -ln "sitemap" astro.config.mjs package.json` → 0 hits.
 - Outdated test base path: `scripts/measure-load.mjs:19` and `scripts/check-artist-pages.mjs:21` still serve `dist/` under `BASE_PATH = "/galleries/"` (`rg -n 'BASE_PATH = ' scripts` → 2); the site has been served from the root since PR #84. New tests must serve `dist/` at `/`.
 
+### 3.1 UI string inventory — the future `src/i18n/ui.ts` keys (created in PR 1, F2)
+
+Every user-facing UI string today, with its source. Photo content (`place`, `tag`, alt values, `bio`) is excluded per F5. French values are drafted in PR 2/3 and reviewed by Romu (OQ1).
+
+| Key | English value | Source |
+|---|---|---|
+| `nav.streetart` / `nav.fonts` / `nav.about` | Street Art Gallery / Fonts Gallery / About | `src/components/Menu.astro:12-14` |
+| `home.intro` | "I'm passionate about fonts and street art…" (full paragraph) | `src/pages/index.astro:13` |
+| `home.streetart` / `home.fonts` | Street Art Gallery / Fonts Gallery (button labels + image alt) | `src/pages/index.astro:16-17` |
+| `page.title` / `page.title.fonts` / `page.title.streetart` | Galleries / Fonts Gallery / Street Art Gallery | `src/pages/index.astro:11`, `fonts.astro:26`, `streetart.astro:27` |
+| `about.*` | 5 paragraphs + changelog heading and all entries | `src/pages/about.astro:8-92` |
+| `gallery.filter.clear` | Clear filter (aria-label) | `src/components/Gallery.astro:21` |
+| `gallery.script.aboutArtist` | `About ${name}` (template) | `src/components/Gallery.astro:161` |
+| `gallery.script.filterCleared` | `Artist filter “…” cleared to show this photo.` (template) | `src/components/Gallery.astro:216` |
+| `heading.rss.copied` | `RSS link copied!\n\n${url}` (alert) | `src/components/Heading.astro:57` |
+| `detail.dialog` / `detail.previous` / `detail.next` / `detail.close` | Photo viewer / Previous photo / Next photo / Close (aria-labels) | `src/components/Detail.astro:47,55,60,65` |
+| `detail.artists.one` / `detail.artists.many` / `detail.unknown` | Artist / Artists / Unknown | `src/components/Detail.astro:77,79` |
+| `detail.aboutArtist` | `About ${name}` (aria-label) | `src/components/Detail.astro:87` |
+| `detail.date` | Date | `src/components/Detail.astro:97` |
+| `detail.wall.label` | This wall over time | `src/components/Detail.astro:103` |
+| `detail.wall.group` / `detail.wall.earlier` / `detail.wall.later` | `Same wall, photo N of M` / `Earlier on this wall, ${date}` / `Later on this wall, ${date}` (templates) | `src/components/Detail.astro:101,127,138` |
+| `detail.alt.unknown` / `detail.alt.known` | `Photo taken in ${place} on ${date}` / `Work by ${artists}, ${place}` (templates, F5) | `src/components/Detail.astro:43-45` |
+| `artist.back` / `artist.eyebrow` / `artist.basedIn` | Street art / Artist / `Based in ${basedIn}` | `src/pages/artists/[slug].astro:37,40,42` |
+| `artist.figures.none` / `artist.figures.line` | No photos published yet. / `${n} photo(s) · Last photo ${date}` (F9 pluralisation) | `src/pages/artists/[slug].astro:27` |
+| `rss.fonts.title` / `rss.fonts.description` / `rss.streetart.title` / `rss.streetart.description` | feed title + description strings | `src/pages/fonts/rss.xml.js:8-9`, `src/pages/streetart/rss.xml.js:8-9` (kept English per F6) |
+
+`Date.astro`'s ISO `YYYY-MM-DD` is not a dictionary key — it stays as-is per F3.
+
 ## 4. Open questions
 
 - **OQ1 — French wording of UI strings** (menu, buttons, aria-labels, about page). Visible on the site, so it belongs to Romu. PROPOSED (needs Romu): I draft the French strings in PR 2/3; Romu reviews the wording in the PR. Alternative: Romu writes them himself.
