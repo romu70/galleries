@@ -6,6 +6,8 @@ export { ARTIST_SLUG_PATTERN, normalizeName };
 type Artist = CollectionEntry<"artists">;
 type Streetart = CollectionEntry<"streetarts">;
 
+export type ArtistEntry = Artist;
+
 export interface ArtistFigures {
   count: number;
   lastPubDate: Date | null;
@@ -22,6 +24,21 @@ export async function getArtists(): Promise<Artist[]> {
 
 export async function getVisibleArtists(): Promise<Artist[]> {
   return (await getCollection("artists")).filter((artist) => artist.data.visible);
+}
+
+/**
+ * getStaticPaths for the artist page, shared by the default-locale route
+ * (src/pages/artists/[slug].astro) and the localized ones (src/pages/fr/...).
+ * Fails the build on a malformed slug or a name/alias collision; invisible
+ * artists get no page: their URL 404s.
+ */
+export async function getArtistStaticPaths() {
+  const artists = await getArtists();
+  await checkArtists(artists);
+  return (await getVisibleArtists()).map((artist) => ({
+    params: { slug: artist.id },
+    props: { artist },
+  }));
 }
 
 export async function getArtistBySlug(slug: string): Promise<Artist | undefined> {

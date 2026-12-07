@@ -1,0 +1,187 @@
+---
+import Page from "../layouts/Page.astro";
+import { getArtistFigures, type ArtistEntry } from "../lib/artists";
+import { formatLongDate } from "../lib/walls";
+import { getRelativeLocaleUrl } from "astro:i18n";
+import { currentLocale } from "../lib/i18n";
+
+const { artist } = Astro.props as { artist: ArtistEntry };
+const { name, basedIn, bio, links } = artist.data;
+const figures = await getArtistFigures(artist);
+const figuresText =
+  figures.count === 0
+    ? "No photos published yet."
+    : `${figures.count} photo${figures.count === 1 ? "" : "s"} \u00b7 Last photo ${formatLongDate(figures.lastPubDate as Date)}`;
+const locale = currentLocale(Astro.currentLocale);
+const streetartUrl = getRelativeLocaleUrl(locale, "/streetart/");
+---
+
+<Page title={name} heading={false}>
+  <div class="artist-page">
+    <a id="back-link" class="back-link" href={streetartUrl}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>
+      Street art
+    </a>
+    <header class="artist-header">
+      <p class="eyebrow">Artist</p>
+      <h1>{name}</h1>
+      {basedIn && <p class="based-in">Based in {basedIn}</p>}
+      <p class="figures">{figuresText}</p>
+      {bio && <p class="bio">{bio}</p>}
+      {
+        links.length > 0 && (
+          <div class="links">
+            {links.map((link) => (
+              <a class="link-button" href={link.url} target="_blank" rel="noopener">
+                {link.label}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7" /><path d="M7 7h10v10" /></svg>
+              </a>
+            ))}
+          </div>
+        )
+      }
+    </header>
+  </div>
+</Page>
+
+<script>
+  // A16: when the visitor comes from this site's street art gallery, the back
+  // link uses history.back() so the browser restores the gallery state.
+  // A page opened in a new tab keeps the gallery as referrer but has no
+  // history to go back to: it follows the plain href instead.
+  const backLink = document.getElementById("back-link");
+  backLink?.addEventListener("click", (event) => {
+    if (!document.referrer || history.length <= 1) return;
+    const referrer = new URL(document.referrer);
+    const target = new URL(backLink.getAttribute("href") ?? "", location.href);
+    if (referrer.origin === location.origin && referrer.pathname === target.pathname) {
+      event.preventDefault();
+      history.back();
+    }
+  });
+</script>
+
+<style>
+  .artist-page {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 2rem 80px;
+  }
+
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    color: var(--main-color);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .back-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .back-link svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .artist-header {
+    max-width: 680px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    text-align: center;
+  }
+
+  .artist-header h1 {
+    margin: 0;
+  }
+
+  .eyebrow {
+    margin: 0;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .based-in {
+    margin: 0;
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.8);
+  }
+
+  .figures {
+    margin: 0;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .bio {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: rgba(255, 255, 255, 0.88);
+    text-align: left;
+    white-space: pre-line;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    /* Extra space on top of the header gap, to separate the buttons from the bio. */
+    margin-top: 18px;
+  }
+
+  .link-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--main-color);
+    border-radius: 22px;
+    background: transparent;
+    color: var(--main-color);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .link-button:hover {
+    background: #5a5a5a;
+  }
+
+  .link-button svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .back-link:focus-visible,
+  .link-button:focus-visible {
+    outline: 2px solid var(--main-color);
+    outline-offset: 2px;
+  }
+
+  @media screen and (max-width: 767px) {
+    .artist-page {
+      padding: 0 1rem 80px;
+    }
+
+    .artist-header {
+      gap: 12px;
+    }
+
+    .artist-header h1 {
+      font-size: 40px;
+    }
+  }
+</style>

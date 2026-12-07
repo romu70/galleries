@@ -45,3 +45,17 @@ jobs:
         run: npm run test:scripts
       - name: Check plans changed in this PR
         run: node scripts/check-plan.mjs --changed "origin/${{ github.base_ref }}"
+
+  # i18n smoke test (docs/french-language-plan.md): builds the site and checks
+  # both locales against dist/ served on loopback at the root.
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: node scripts/smoke-i18n.mjs

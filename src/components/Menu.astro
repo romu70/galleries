@@ -1,17 +1,19 @@
 ---
 import Home from "../assets/Home.svg";
 import GitHub from "../assets/GitHub.svg";
-// BASE_URL ends with "/": strip it so base + "/path" is not protocol-relative ("//path")
-const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
+import { getRelativeLocaleUrl } from "astro:i18n";
+import { currentLocale, useTranslations } from "../lib/i18n";
+const locale = currentLocale(Astro.currentLocale);
+const t = useTranslations(locale);
 ---
 
 <div id="menu">
-  <a href={base + "/"}>
+  <a href={getRelativeLocaleUrl(locale, "/")}>
     <Home/>
   </a>
-  <a href={base + "/streetart"}>Street Art Gallery</a>
-  <a href={base + "/fonts"}>Fonts Gallery</a>
-  <a href={`${base}/about`}>About</a>
+  <a href={getRelativeLocaleUrl(locale, "/streetart")}>{t("nav.streetart")}</a>
+  <a href={getRelativeLocaleUrl(locale, "/fonts")}>{t("nav.fonts")}</a>
+  <a href={getRelativeLocaleUrl(locale, "/about")}>{t("nav.about")}</a>
   <a href="https://github.com/romu70/galleries" target="blank">
     <GitHub/>
   </a>

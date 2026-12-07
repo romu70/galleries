@@ -50,11 +50,19 @@ const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
   let rssButton = document.querySelectorAll(".rss-button");
   rssButton[0]?.addEventListener('click', onRssClick);
 
+  // Script-side strings come from the #i18n-strings JSON block rendered by the
+  // layout (plan F7): a server-side t() cannot reach this script.
+  function i18nString(key: string): string | undefined {
+    const el = document.getElementById("i18n-strings");
+    if (!el?.textContent) return undefined;
+    try { return JSON.parse(el.textContent)[key]; } catch { return undefined; }
+  }
+
   function onRssClick(this: HTMLElement, e: Event) {
     let url: string | undefined = "https://" + document.location.host + this.dataset.url;
     if(url) {
       navigator.clipboard.writeText(url);
-      alert(`RSS link copied!\n\n${url}`);
+      alert((i18nString("heading.rss.copied") ?? "RSS link copied!\n\n{url}").replace("{url}", url));
       let element: HTMLElement | null = document?.activeElement as HTMLElement;
       element?.blur();
     }

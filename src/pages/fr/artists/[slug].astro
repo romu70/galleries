@@ -1,0 +1,12 @@
+---
+import ArtistPage from "../../../components/ArtistPage.astro";
+import { getArtistStaticPaths } from "../../../lib/artists";
+
+export async function getStaticPaths() {
+  return getArtistStaticPaths();
+}
+
+const { artist } = Astro.props;
+---
+
+<ArtistPage artist={artist} />
