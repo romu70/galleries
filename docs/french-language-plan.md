@@ -66,10 +66,10 @@ The per-PR build/test/plan gate already exists in CI: `pr-checks.yml` (merged in
 
 | PR | Files touched | Check that proves it works | Must not break |
 |---|---|---|---|
-| PR 1 — i18n foundation | `astro.config.mjs`, `src/i18n/ui.ts` (new), `src/lib/i18n.ts` (new helper), `src/layouts/Page.astro` (`<html lang>` + `noindex` on `/fr/`), `src/components/Menu.astro`, `src/components/Heading.astro`, `src/components/Gallery.astro`, `src/components/Detail.astro`, `src/pages/index.astro`, `src/pages/artists/[slug].astro`, `src/pages/fr/…` routes | `npm run build` green in pr-checks; manual crawl: English pages behavior-identical, `/fr/` routes 200 + `noindex`, links from `/fr/` stay under `/fr/` (automated smoke assertions land in PR 4 — the smoke script does not exist yet) | All existing English URLs and content |
+| PR 1 — i18n foundation + smoke test | `astro.config.mjs`, `src/i18n/ui.ts` (new), `src/lib/i18n.ts` (new helper), `src/layouts/Page.astro` (`<html lang>` + `noindex` on `/fr/`), `src/components/Menu.astro`, `src/components/Heading.astro`, `src/components/Gallery.astro`, `src/components/Detail.astro`, `src/pages/index.astro`, `src/pages/artists/[slug].astro`, `src/pages/fr/…` routes, `scripts/smoke-i18n.mjs` (new, Playwright, serves `dist/` at `/`), `.github/workflows/pr-checks.yml` (new `smoke` job: Playwright browser install + `npm run build` + `node scripts/smoke-i18n.mjs`) | `npm run build` green in pr-checks `build` job; smoke test green in pr-checks `smoke` job asserting from day one: English URLs 200 with unchanged content, `/fr/` routes 200 + `noindex`, links from `/fr/` pages stay under `/fr/`, no 404 in the crawl | All existing English URLs and content |
 | PR 2 — page content | `src/pages/index.astro`, `src/pages/about.astro`, `src/pages/fonts.astro`, `src/pages/streetart.astro`, `src/components/Detail.astro` (alt templates) | `npm run build` green; `/fr/` pages show French strings; OQ1 wording reviewed by Romu | English pages unchanged |
 | PR 3 — detail, artists, dates, switcher + hreflang | `src/components/Detail.astro`, `src/components/Gallery.astro`, `src/pages/artists/[slug].astro`, `src/lib/walls.ts`, `src/components/Menu.astro` (switcher), `src/layouts/Page.astro` (hreflang, remove `noindex` on `/fr/`) | `npm run build` green; French detail/artist pages correct incl. F9 pluralisation; switcher links point at same page in other locale; hreflang present and absolute | `Date.astro` ISO dates untouched; filter/keyboard nav work in both locales |
-| PR 4 — tests + docs | `scripts/smoke-i18n.mjs` (new, Playwright, serves `dist/` at `/`), `.github/workflows/pr-checks.yml` (new `smoke` job: Playwright browser install + `npm run build` + `node scripts/smoke-i18n.mjs`), `src/pages/about.astro` changelog, this plan | Smoke test green in the pr-checks `smoke` job; changelog entry visible on `/about` and `/fr/about` | Existing scripts and workflow jobs otherwise untouched |
+| PR 4 — tests + docs | `scripts/smoke-i18n.mjs` (extend with the remaining assertions: French strings per page, `lang` attributes, hreflang absolute + self, switcher targets, F9 pluralisation, `noindex` removed on `/fr/`), `src/pages/about.astro` changelog, this plan | Smoke test green in the pr-checks `smoke` job (job and script already exist since PR 1); changelog entry visible on `/about` and `/fr/about` | Existing scripts and workflow jobs otherwise untouched |
 
 ## 8. Verification
 
@@ -77,12 +77,11 @@ Exact commands and expected results; CI gates named explicitly (AGENTS.md rule 6
 
 1. `npm run build` (= `astro check && astro build`) — must pass locally before each PR is opened. ENFORCED BY CI: `pr-checks.yml` `build` job on every `pull_request` to main (verified at `.github/workflows/pr-checks.yml`, merged #89). Expected: exit 0.
 2. `npm run check-plans -- docs/french-language-plan.md` — must pass (sections, baseline, decisions format, refs, evidence counts). ENFORCED BY CI: `pr-checks.yml` `plans` job via `check-plan.mjs --changed`. Expected: exit 0.
-3. Smoke test (PR 4): `npm run build && node scripts/smoke-i18n.mjs` — serves `dist/` on loopback at `/` (NOT `/galleries/`; see section 3). Expected assertions:
-   - 200 + French strings on `/fr/`, `/fr/streetart`, `/fr/fonts`, `/fr/about`, one `/fr/artists/<slug>`;
-   - 200 + English strings on `/`, `/streetart`, `/fonts`, `/about`, `/artists/<slug>`, `/fonts/rss.xml`, `/streetart/rss.xml`;
-   - crawl from each locale's home: no 404, and links on `/fr/` pages stay under `/fr/`;
-   - `<html lang>` is `fr` on `/fr/`, `en` on `/`; hreflang alternates present and absolute (from PR 3; before that, `/fr/` pages carry `noindex`);
-   - switcher (from PR 3) points at the same page in the other locale.
+3. Smoke test (exists from PR 1): `npm run build && node scripts/smoke-i18n.mjs` — serves `dist/` on loopback at `/` (NOT `/galleries/`; see section 3), runs in the pr-checks `smoke` job. Assertions, added incrementally per PR:
+   - **from PR 1**: 200 + unchanged English strings on `/`, `/streetart`, `/fonts`, `/about`, `/artists/<slug>`, `/fonts/rss.xml`, `/streetart/rss.xml`; `/fr/` routes 200 with `noindex`; crawl from each locale's home: no 404, and links on `/fr/` pages stay under `/fr/`;
+   - **from PR 2**: 200 + French strings on `/fr/`, `/fr/streetart`, `/fr/fonts`, `/fr/about`;
+   - **from PR 3**: `<html lang>` is `fr` on `/fr/`, `en` on `/`; hreflang alternates present, absolute, self-referencing; `noindex` gone from `/fr/`; switcher points at the same page in the other locale; F9 pluralisation on an artist page;
+   - **from PR 4**: one `/fr/artists/<slug>` French assertions finalized.
 4. Manual usability before merge: navigation, tag filter, detail open/next/previous/close, keyboard nav, `?artist=` filter — once in English, once in French.
 5. CI gates: `pr-checks.yml` on `pull_request` (build + script tests + plan checks, since #89); `deploy.yml` on push to `main` (`deploy.yml:6,9`).
 
@@ -94,10 +93,10 @@ Exact commands and expected results; CI gates named explicitly (AGENTS.md rule 6
 | Internal link left non-locale-aware | link crawl finds a `/fr/` page linking to `/` | Fix in PR 1; test asserts the invariant |
 | Missing French key slips through | would be silent with fallback — prevented by F2 typing; `astro check` fails in pr-checks | Add the key, rebuild |
 | Half-English `/fr/` goes live between PRs | `/fr/` carries `noindex` from PR 1; hreflang + switcher only from PR 3 (F3, F10) — nothing advertises half-translated pages; direct `/fr/` links still reachable but not indexed | Revert the offending PR |
-| `noindex` forgotten on `/fr/` in PRs 1-2, or left on after PR 3 | smoke test asserts `noindex` present on `/fr/` before PR 3 and absent after; search console shows /fr/ indexed early | Fix meta tag in the same PR |
+| `noindex` forgotten on `/fr/` in PRs 1-2, or left on after PR 3 | the smoke test (exists from PR 1) asserts `noindex` present on `/fr/` in PRs 1-2 and absent from PR 3; search console shows /fr/ indexed early | Fix meta tag in the same PR |
 | Playwright smoke test lacks browsers in CI | PR 4 test red in pr-checks | PR 4 adds the browser-install step before enabling the test |
 | `main` moves under the plan | Evidence log counts differ on re-run | Per AGENTS.md rule 5: stop, update plan, say what changed |
-| PR 1 misconfigures routing (`prefixDefaultLocale`) and every existing English URL 404s or redirects — biggest blast radius, those URLs are indexed and directly linked | First hits on `/`, `/streetart`, `/fonts`, `/about` return 404/redirect; smoke test (PR 4) asserts English URLs unchanged; pr-checks build may still pass | Revert PR 1 immediately; fix config before re-merge |
+| PR 1 misconfigures routing (`prefixDefaultLocale`) and every existing English URL 404s or redirects — biggest blast radius, those URLs are indexed and directly linked | First hits on `/`, `/streetart`, `/fonts`, `/about` return 404/redirect; the PR 1 smoke test (in pr-checks `smoke` job) asserts English URLs unchanged, so the PR is red before merge; build may still pass | Revert PR 1 immediately; fix config before re-merge |
 
 ## 10. Evidence log
 
