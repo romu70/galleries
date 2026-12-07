@@ -9,7 +9,7 @@ Goal: serve the site in French in addition to English, without breaking any exis
   - Chrome: `src/components/Menu.astro` (menu entries), `src/components/Heading.astro` (RSS "copied" alert), `src/components/Gallery.astro` (`Clear filter` aria-label, filter labels), `src/layouts/Page.astro` (`lang` attribute).
   - Detail view: `src/components/Detail.astro` ("Photo viewer", "Previous/Next photo", "Close", "Artist"/"Artists", "Unknown", "Date", "This wall over time", wall aria-labels, "About <name>").
   - Pages: `src/pages/index.astro` (intro paragraph, home button labels), `src/pages/about.astro` (whole page incl. changelog), `src/pages/fonts.astro` / `src/pages/streetart.astro` (page titles), `src/pages/artists/[slug].astro` (back link, "Artist" eyebrow, "Based in", figures line).
-  - Dates: `src/lib/walls.ts` `formatShortDate` / `formatLongDate` hardcode `en-GB`.
+  - Dates: `src/components/Date.astro` renders ISO `YYYY-MM-DD` (universal, locale-independent); `src/lib/walls.ts` `formatShortDate` / `formatLongDate` hardcode `en-GB`.
   - RSS: `src/pages/fonts/rss.xml.js`, `src/pages/streetart/rss.xml.js` (title + description in English).
 - Content (photo `place`, `tag`, artist `bio`, image `alt`) is authored data in its original language (many place names are already French proper nouns). It is **not** translated; only UI strings are.
 - No test suite today. `playwright` is already a devDependency and is used by `scripts/measure-load.mjs` (chromium against a locally served build). Build = `npm run build` = `astro check && astro build`; deploy runs on push to `main` (`.github/workflows/deploy.yml`).
@@ -20,7 +20,7 @@ Goal: serve the site in French in addition to English, without breaking any exis
 |---|---|
 | F1 | Use Astro's built-in i18n (no new dependency): `i18n: { defaultLocale: "en", locales: ["en", "fr"], routing: { prefixDefaultLocale: false } }` in `astro.config.mjs`. English URLs stay exactly as today (`/`, `/streetart`, `/fonts`, `/about`, `/artists/<slug>`, RSS) — zero broken links; French lives under `/fr/...`. |
 | F2 | UI strings live in dictionaries `src/i18n/ui.ts` (`en`, `fr`) with a `useTranslations(locale)` helper, following Astro's documented i18n pattern. `astro check` type-checks every key, so a missing French key fails the build. |
-| F3 | `<html lang>` is set from the current locale in `src/layouts/Page.astro`; all date formatting goes through a locale-aware helper (`fr-FR` for French, `en-GB` unchanged for English) in `src/lib/walls.ts`. |
+| F3 | `<html lang>` is set from the current locale in `src/layouts/Page.astro`. The ISO `YYYY-MM-DD` date from `src/components/Date.astro` is universal and stays byte-identical in both languages. Only the long/short dates in `src/lib/walls.ts` (`formatLongDate` / `formatShortDate`, used on artist pages and wall controls) become locale-aware (`fr-FR` for French, `en-GB` unchanged for English). |
 | F4 | A language switcher (EN / FR) is added to the header/menu, built with `getRelativeLocaleUrl` so it always points at the same page in the other language. |
 | F5 | Photo content (`place`, `tag`, `alt`, artist `bio`) is data, not UI: never machine-translated. |
 | F6 | RSS feeds keep their current English URLs and content (they are content feeds); localized feeds are out of scope for phase 1. |
@@ -34,7 +34,7 @@ Out of scope: translating photo content/place names/artist bios, localized RSS f
 
 - **PR 1 — i18n foundation**: `astro.config.mjs` i18n config (F1), `src/i18n/ui.ts` dictionaries with all keys, `useTranslations` helper, `<html lang>` (F3), `/fr/` routes for all existing pages, language switcher in `Menu.astro` (F4), menu + heading strings. English output must be byte-identical in behavior to today.
 - **PR 2 — page content**: French for `index.astro`, `about.astro` (incl. changelog), gallery page titles, RSS titles/descriptions stay English per F6.
-- **PR 3 — detail view, artist pages, dates**: French for `Detail.astro` labels/aria-labels, `Gallery.astro` filter UI, `artists/[slug].astro` strings, locale-aware date formatting (F3).
+- **PR 3 — detail view, artist pages, dates**: French for `Detail.astro` labels/aria-labels, `Gallery.astro` filter UI, `artists/[slug].astro` strings, locale-aware long dates (F3); `Date.astro` `YYYY-MM-DD` untouched.
 - **PR 4 — tests + docs**: Playwright smoke test (section 4), changelog entry on the about page (both languages), this plan marked done.
 
 ## 4. Testing and "site stays usable" requirements (every PR)
