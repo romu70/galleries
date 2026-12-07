@@ -7,7 +7,7 @@ Serve the site in French in addition to English, without breaking any existing U
 Acceptance criteria (observable, checkable by a reviewer):
 
 - `npm run build` (`astro check && astro build`) passes locally and in CI on every implementation PR (CI gate: `.github/workflows/pr-checks.yml`, merged in #89).
-- Every pre-existing URL (`/`, `/streetart`, `/fonts`, `/about`, `/artists/<slug>`, both RSS feeds) returns the same content as before in English.
+- Every pre-existing URL (`/`, `/streetart`, `/fonts`, `/about`, `/artists/<slug>`, both RSS feeds) returns the same visible content as before in English (the `<head>` may additionally gain hreflang link tags).
 - The same pages exist under `/fr/` with French UI strings, `<html lang="fr">`, and hreflang alternates.
 - No internal link rendered on a `/fr/` page points outside `/fr/`.
 - An automated smoke test asserts all of the above; the site remains manually usable in both languages.
@@ -41,16 +41,16 @@ Each line carries its evidence; commands and hit counts are in section 10.
 
 | # | Decision | Decided by | Date | Alternatives rejected |
 |---|---|---|---|---|
-| F1 | Astro built-in i18n, `defaultLocale: "en"`, `locales: ["en","fr"]`, `prefixDefaultLocale: false`: English URLs unchanged, French under `/fr/`. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | Prefixing English too (`/en/…`) — would break every existing link. Third-party i18n lib — unnecessary dependency. |
+| F1 | Astro built-in i18n, `defaultLocale: "en"`, `locales: ["en","fr"]`, `routing: { prefixDefaultLocale: false, redirectToDefaultLocale: false }`: English URLs unchanged at the root, French under `/fr/`. `redirectToDefaultLocale` stays false so `/` never redirects. Config shape verified against Astro i18n docs (docs.astro.build/en/guides/internationalization, 2026-12-07). | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | Prefixing English too (`/en/…`) — would break every existing link. Third-party i18n lib — unnecessary dependency. `redirectToDefaultLocale: true` — `/` would redirect, breaking the home URL. |
 | F2 | Dictionaries in `src/i18n/ui.ts` (new file, added by PR 1 of this plan) with `useTranslations(locale)`; `fr` typed as `Record<keyof typeof en, string>` so a missing key fails `astro check`. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | Silent English fallback (Astro's default pattern) — hides missing translations. |
-| F3 | `<html lang>` from current locale + hreflang alternates (`en`, `fr`, `x-default`) in `Page.astro`. ISO `YYYY-MM-DD` in `Date.astro` stays byte-identical in both languages (universal format). Long/short dates (`walls.ts:39,44`, `Detail.astro:21`) become locale-aware: `fr-FR` / `en-GB`. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | Localizing YYYY-MM-DD — rejected: universal, not language-dependent. |
+| F3 | `<html lang>` from current locale + hreflang alternates in `Page.astro`: **absolute** URLs built from `Astro.site`, one per locale plus `x-default`, **including a self-referencing alternate** on each page (Astro routing alone emits no hreflang — verified in Astro docs, 2026-12-07). ISO `YYYY-MM-DD` in `Date.astro` stays byte-identical in both languages (universal format). Long/short dates (`walls.ts:39,44`, `Detail.astro:21`) become locale-aware: `fr-FR` / `en-GB`. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | Localizing YYYY-MM-DD — rejected: universal, not language-dependent. Relative hreflang URLs — search engines ignore them. |
 | F4 | Every internal link locale-aware from PR 1 via a helper built on `getRelativeLocaleUrl` (12 link sites + `Gallery.astro:32` payload; favicon `Page.astro:8` excepted). Links on `/fr/` must stay under `/fr/`. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | Switcher-only localization — leaves French readers bounced back to English. |
 | F5 | Photo content (`place`, `tag`, `alt` values, artist `bio`) is data, never machine-translated. Exception: the `alt` *templates* in `Detail.astro` ("Photo taken in …", "Work by …") are UI and get translated; names inside stay as authored. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | Translating place names — they are proper nouns. |
-| F6 | RSS feeds keep current English URLs/content in phase 1. | PROPOSED (needs Romu, OQ2) | 2026-12-07 | Localized feeds now — extra scope before the core works. |
+| F6 | RSS feeds keep their current English URLs/content in phase 1, and no `/fr/…/rss.xml` endpoints are generated (the `rss.xml.js` files stay outside the localized folder). | PROPOSED (needs Romu, OQ2) | 2026-12-07 | Localized feeds now — extra scope before the core works. Duplicated English feeds under `/fr/` — confusing and unlinked. |
 | F7 | Browser-script strings (`Gallery.astro:161,216`, `Heading.astro:57`) receive text via a `<script type="application/json" id="i18n-strings">` block rendered by the layout (pattern of the existing `#artist-links` payload). | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | data-* attributes per element — messier; server-side helper only — impossible, scripts can't call it. |
-| F8 | Exact `/fr/` routing mechanism finalized in PR 1; constraint is F1 (default-locale URLs unchanged). | PROPOSED (needs Romu, OQ3) | 2026-12-07 | — |
+| F8 | With `prefixDefaultLocale: false`, Astro requires file structure to match URLs: non-default locale pages live in a localized folder `src/pages/fr/…` mirroring the routes; the default locale stays at the `src/pages/` root (verified in Astro i18n docs, 2026-12-07). | PROPOSED (needs Romu, OQ3) | 2026-12-07 | `[...lang]` catch-all with manual prefixing — more code for the same URLs. |
 | F9 | French pluralisation in `artists/[slug].astro` figures line: singular for 0 and 1 (`0 photo`, `1 photo`), plural otherwise. Code today: "No photos published yet." for 0, "1 photo" for 1 — English rule, wrong for French 0. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | English plural rule. |
-| F10 | Language switcher (EN/FR) shipped only in the last PR, so `/fr/` never goes live half-English between merges. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | Shipping it in PR 1 — intermediate deploys would expose half-translated pages. |
+| F10 | Language switcher (EN/FR) shipped only in the last PR, so `/fr/` never goes live half-English between merges. It sits in the header, visible without expanding the hamburger menu on mobile. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | Shipping it in PR 1 — intermediate deploys would expose half-translated pages. Burying it inside the collapsed mobile menu — unreachable on phones. |
 | F11 | Small PRs, each independently built, tested in PR CI, and not breaking the site (repo convention). | `docs/artist-pages-plan.md` | 2026-12-07 | One big PR — unreviewable, breaks the site on any mistake. |
 
 ## 6. Out of scope
@@ -69,7 +69,7 @@ The per-PR build/test/plan gate already exists in CI: `pr-checks.yml` (merged in
 | PR 1 — i18n foundation | `astro.config.mjs`, `src/i18n/ui.ts` (new), `src/lib/i18n.ts` (new helper), `src/layouts/Page.astro`, `src/components/Menu.astro`, `src/components/Heading.astro`, `src/components/Gallery.astro`, `src/components/Detail.astro`, `src/pages/index.astro`, `src/pages/artists/[slug].astro`, `/fr/` routes | `npm run build` green in pr-checks; manual crawl: English pages behavior-identical, `/fr/` routes 200, links from `/fr/` stay under `/fr/` (automated smoke assertions land in PR 4 — the smoke script does not exist yet) | All existing English URLs and content |
 | PR 2 — page content | `src/pages/index.astro`, `src/pages/about.astro`, `src/pages/fonts.astro`, `src/pages/streetart.astro`, `src/components/Detail.astro` (alt templates) | `npm run build` green; `/fr/` pages show French strings; OQ1 wording reviewed by Romu | English pages unchanged |
 | PR 3 — detail, artists, dates, switcher | `src/components/Detail.astro`, `src/components/Gallery.astro`, `src/pages/artists/[slug].astro`, `src/lib/walls.ts`, `src/components/Menu.astro` (switcher) | `npm run build` green; French detail/artist pages correct incl. F9 pluralisation; switcher links point at same page in other locale | `Date.astro` ISO dates untouched; filter/keyboard nav work in both locales |
-| PR 4 — tests + docs | `scripts/smoke-i18n.mjs` (new, Playwright, serves `dist/` at `/`), `.github/workflows/pr-checks.yml` (add Playwright browser install step for the smoke test), `src/pages/about.astro` changelog, this plan | Smoke test green in pr-checks CI; changelog entry visible on `/about` and `/fr/about` | Existing scripts and workflows otherwise untouched |
+| PR 4 — tests + docs | `scripts/smoke-i18n.mjs` (new, Playwright, serves `dist/` at `/`), `.github/workflows/pr-checks.yml` (new `smoke` job: Playwright browser install + `npm run build` + `node scripts/smoke-i18n.mjs`), `src/pages/about.astro` changelog, this plan | Smoke test green in the pr-checks `smoke` job; changelog entry visible on `/about` and `/fr/about` | Existing scripts and workflow jobs otherwise untouched |
 
 ## 8. Verification
 
@@ -112,7 +112,7 @@ rg -n 'base \+ "|\$\{base\}/' src/pages src/components → 12
 rg -n "BASE_URL" src → 13
 rg -n '>(Street Art Gallery|Fonts Gallery|About)<' src/components/Menu.astro → 3
 rg -n '"playwright"' package.json → 1
-rg -n "pull_request" .github/workflows → 2
+rg -n "pull_request" .github/workflows → 2 (1 comment line + the `on: pull_request:` trigger)
 rg -ln "sitemap" astro.config.mjs package.json → 0
 rg -n 'BASE_PATH = ' scripts → 2
 git grep -n "BASE_URL" -- src → 13
