@@ -24,16 +24,23 @@ Every plan in `docs/` has these sections, in this order. A section with nothing 
 2. **Baseline** — `Verified against main @ <commit sha> on <date>`. All evidence in the plan refers to that commit.
 3. **Current state** — what exists today, each line with its evidence (rule 1).
 4. **Open questions** — see rule 2.
-5. **Decisions** — numbered table: `# | Decision | Decided by (Romu / proposed) | Date | Alternatives rejected and why`.
+5. **Decisions** — numbered table: `# | Decision | Decided by | Date | Alternatives rejected and why`. "Decided by" is one of:
+   - `PROPOSED (needs Romu)`,
+   - `Romu — <link to the PR comment>` or `Romu — chat <tool> <YYYY-MM-DD>` (where he said it, so a reviewer can trace it),
+   - for anything else, a cited file or URL, e.g. ``Repo convention — `AGENTS.md` rule 8``.
 6. **Out of scope** — what is deliberately not done.
-7. **PR breakdown** — small PRs, each buildable and testable alone. For each PR: files touched, the check that proves it works, and what it must not break.
+7. **PR breakdown** — small PRs, each buildable and testable alone. For each PR: files touched, the check that proves it works, and what it must not break. A PR's check may only use what exists once that PR and the ones before it are merged: a test script, a CI step, a browser install. If the check needs something a later PR adds, move it earlier.
 8. **Verification** — exact commands and the expected result. Say which gates CI enforces and which it does not (rule 6).
-9. **Risks** — what could go wrong, how it would show, how to roll back.
-10. **Evidence log** — the inventory commands you ran (rule 4) with a short excerpt of their output.
+9. **Risks** — what could go wrong, how it would show, how to roll back. A mitigation states the mechanism and from which PR it is active ("hidden until PR 4" is not a mechanism if the pages are already built and linked from PR 1).
+10. **Evidence log** — the inventory commands you ran (rule 4), in an ```` ```evidence ```` block, one `command → count` per line, plus a short excerpt of the output where it helps.
 
 ## 4. Inventories are generated, never transcribed
 
 When a plan lists occurrences (strings, links, imports, scripts, config values), produce the list with `rg`/`grep`, paste the command in the Evidence log, and give the hit count. Before each implementation PR, re-run the same command and diff it against the plan. If the counts differ, update the plan first.
+
+- **Two patterns, not one.** Search once by syntax (`base + "`) and once by intent (`BASE_URL`, `href=`). Put both in the Evidence log. If the counts differ, explain every hit that is in one list and not the other.
+- **Read the hits.** A count includes comments, dead code and false positives. Say how many hits are real, and list the ones you excluded and why.
+- **Format.** In the ```` ```evidence ```` block, the count is the number of non-empty output lines. Allowed commands: `rg`, `grep`, `git grep`, `git ls-files`. No pipes, redirections or shell globs (pass a directory, or `rg --glob`). The checker (rule 6) re-runs each line.
 
 Domain-specific patterns to search for (i18n strings, date formats, etc.) belong in the plan that needs them, not in this file.
 
@@ -45,13 +52,15 @@ Before starting a PR from a plan, compare the plan's baseline sha with current `
 
 - "Verified" means you ran it in this session and saw the output. Paste the command and the relevant lines.
 - Do not claim a CI gate exists without opening `.github/workflows/`. If a gate the plan relies on is not enforced by a workflow, say so and add a PR that adds it.
+- `.github/workflows/pr-checks.yml` runs on every PR to `main`: `npm run build`, `npm run test:scripts`, and `scripts/check-plan.mjs` on the plans the PR changes. The checker verifies the sections, the baseline commit, hedge words, "Decided by" sources, every `file:line` against the baseline, and re-runs the Evidence log at the baseline and at HEAD.
+- Before opening a plan PR, run `npm run check-plans -- docs/<name>-plan.md` and fix every error. A green checker proves the plan is well-formed and its counts reproduce. It does not prove the plan is right: that is rule 7.
 - `npm run build` must pass locally before a PR is opened; type errors are failures.
 - Tests assert invariants (e.g. "no internal link leaves the current locale"), not just one happy path.
 - Serve and test on loopback only; never expose a dev server publicly.
 
 ## 7. Review is a separate pass
 
-Do not tick your own checklist. After writing a plan or a PR, a second pass reviews it against the code, with no access to the author's reasoning — a new agent session, or Romu. The reviewer:
+Do not tick your own checklist. After writing a plan or a PR, a second pass reviews it against the code, with no access to the author's reasoning — a new agent session, or Romu. The reviewer follows the `plan-review` skill (`.agents/skills/plan-review/SKILL.md`) and:
 
 - re-runs at least the Evidence log commands and every Verification command,
 - checks every `path:line` it can reach,

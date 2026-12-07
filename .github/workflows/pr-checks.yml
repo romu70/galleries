@@ -1,0 +1,47 @@
+name: PR checks
+
+# Gates every pull request to main (AGENTS.md rule 6):
+#   1. npm run build (astro check + astro build)
+#   2. unit tests for repo scripts
+#   3. mechanical checks on plans changed in the PR (scripts/check-plan.mjs)
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+  plans:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Full history: plan baselines are commits on main, and the checker
+          # re-runs evidence commands at the baseline and at HEAD.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install ripgrep (evidence commands may use rg)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+      - name: Test repo scripts
+        run: npm run test:scripts
+      - name: Check plans changed in this PR
+        run: node scripts/check-plan.mjs --changed "origin/${{ github.base_ref }}"
