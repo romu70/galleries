@@ -100,7 +100,7 @@ Exact commands and expected results; CI gates named explicitly (AGENTS.md rule 6
 
 ## 10. Evidence log
 
-Commands run on this branch (baseline `dfcbced`, 2026-12-07). Re-run before each implementation PR and diff the counts; update this plan first if they differ.
+Commands run on this branch (baseline `dfcbced`, 2026-12-07). Re-run before each implementation PR and diff the counts; update this plan first if they differ. Notes: the `pull_request` count includes 1 comment line plus the actual trigger; the `textContent`/`alert` count includes 1 commented-out line (`Menu.astro:28`, dead code).
 
 ```evidence
 rg -n "i18n" astro.config.mjs → 0
@@ -112,7 +112,7 @@ rg -n 'base \+ "|\$\{base\}/' src/pages src/components → 12
 rg -n "BASE_URL" src → 13
 rg -n '>(Street Art Gallery|Fonts Gallery|About)<' src/components/Menu.astro → 3
 rg -n '"playwright"' package.json → 1
-rg -n "pull_request" .github/workflows → 2 (1 comment line + the `on: pull_request:` trigger)
+rg -n "pull_request" .github/workflows → 2
 rg -ln "sitemap" astro.config.mjs package.json → 0
 rg -n 'BASE_PATH = ' scripts → 2
 git grep -n "BASE_URL" -- src → 13
