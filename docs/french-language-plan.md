@@ -66,7 +66,7 @@ The per-PR build/test/plan gate already exists in CI: `pr-checks.yml` (merged in
 
 | PR | Files touched | Check that proves it works | Must not break |
 |---|---|---|---|
-| PR 1 — i18n foundation | `astro.config.mjs`, `src/i18n/ui.ts` (new), `src/lib/i18n.ts` (new helper), `src/layouts/Page.astro`, `src/components/Menu.astro`, `src/components/Heading.astro`, `src/components/Gallery.astro`, `src/components/Detail.astro`, `src/pages/index.astro`, `src/pages/artists/[slug].astro`, `/fr/` routes | `npm run build` green in pr-checks; smoke test: English pages behavior-identical, `/fr/` routes 200, links from `/fr/` stay under `/fr/` | All existing English URLs and content |
+| PR 1 — i18n foundation | `astro.config.mjs`, `src/i18n/ui.ts` (new), `src/lib/i18n.ts` (new helper), `src/layouts/Page.astro`, `src/components/Menu.astro`, `src/components/Heading.astro`, `src/components/Gallery.astro`, `src/components/Detail.astro`, `src/pages/index.astro`, `src/pages/artists/[slug].astro`, `/fr/` routes | `npm run build` green in pr-checks; manual crawl: English pages behavior-identical, `/fr/` routes 200, links from `/fr/` stay under `/fr/` (automated smoke assertions land in PR 4 — the smoke script does not exist yet) | All existing English URLs and content |
 | PR 2 — page content | `src/pages/index.astro`, `src/pages/about.astro`, `src/pages/fonts.astro`, `src/pages/streetart.astro`, `src/components/Detail.astro` (alt templates) | `npm run build` green; `/fr/` pages show French strings; OQ1 wording reviewed by Romu | English pages unchanged |
 | PR 3 — detail, artists, dates, switcher | `src/components/Detail.astro`, `src/components/Gallery.astro`, `src/pages/artists/[slug].astro`, `src/lib/walls.ts`, `src/components/Menu.astro` (switcher) | `npm run build` green; French detail/artist pages correct incl. F9 pluralisation; switcher links point at same page in other locale | `Date.astro` ISO dates untouched; filter/keyboard nav work in both locales |
 | PR 4 — tests + docs | `scripts/smoke-i18n.mjs` (new, Playwright, serves `dist/` at `/`), `.github/workflows/pr-checks.yml` (add Playwright browser install step for the smoke test), `src/pages/about.astro` changelog, this plan | Smoke test green in pr-checks CI; changelog entry visible on `/about` and `/fr/about` | Existing scripts and workflows otherwise untouched |
@@ -96,6 +96,7 @@ Exact commands and expected results; CI gates named explicitly (AGENTS.md rule 6
 | Half-English `/fr/` goes live between PRs | switcher absent until PR 3 (F10) mitigates; direct `/fr/` links still reachable | Revert the offending PR |
 | Playwright smoke test lacks browsers in CI | PR 4 test red in pr-checks | PR 4 adds the browser-install step before enabling the test |
 | `main` moves under the plan | Evidence log counts differ on re-run | Per AGENTS.md rule 5: stop, update plan, say what changed |
+| PR 1 misconfigures routing (`prefixDefaultLocale`) and every existing English URL 404s or redirects — biggest blast radius, those URLs are indexed and directly linked | First hits on `/`, `/streetart`, `/fonts`, `/about` return 404/redirect; smoke test (PR 4) asserts English URLs unchanged; pr-checks build may still pass | Revert PR 1 immediately; fix config before re-merge |
 
 ## 10. Evidence log
 
