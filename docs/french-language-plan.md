@@ -51,7 +51,7 @@ Each line carries its evidence; commands and hit counts are in section 10.
 | F8 | Exact `/fr/` routing mechanism finalized in PR 1; constraint is F1 (default-locale URLs unchanged). | PROPOSED (needs Romu, OQ3) | 2026-12-07 | — |
 | F9 | French pluralisation in `artists/[slug].astro` figures line: singular for 0 and 1 (`0 photo`, `1 photo`), plural otherwise. Code today: "No photos published yet." for 0, "1 photo" for 1 — English rule, wrong for French 0. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | English plural rule. |
 | F10 | Language switcher (EN/FR) shipped only in the last PR, so `/fr/` never goes live half-English between merges. | Romu — chat mistral-vibe 2026-12-07 | 2026-12-07 | Shipping it in PR 1 — intermediate deploys would expose half-translated pages. |
-| F11 | Small PRs, each independently built, tested in PR CI, and not breaking the site (repo convention). | docs/artist-pages-plan.md | 2026-12-07 | One big PR — unreviewable, breaks the site on any mistake. |
+| F11 | Small PRs, each independently built, tested in PR CI, and not breaking the site (repo convention). | `docs/artist-pages-plan.md` | 2026-12-07 | One big PR — unreviewable, breaks the site on any mistake. |
 
 ## 6. Out of scope
 
