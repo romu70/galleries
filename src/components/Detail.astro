@@ -1,6 +1,8 @@
 ---
 import { Image, getImage } from 'astro:assets';
 import { formatShortDate, formatLongDate, type WallInfo } from '../lib/walls';
+import { getRelativeLocaleUrl } from "astro:i18n";
+import { currentLocale } from "../lib/i18n";
 // import { Debug } from 'astro:components';
 const { item, index, wall, artistLinks } = Astro.props as {
   item: any;
@@ -8,8 +10,7 @@ const { item, index, wall, artistLinks } = Astro.props as {
   wall?: WallInfo;
   artistLinks?: Record<string, { slug: string; name: string }>;
 };
-// BASE_URL ends with "/": strip it so base + "/path" is not protocol-relative ("//path")
-const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
+const locale = currentLocale(Astro.currentLocale);
 let geoUrl = "https://www.openstreetmap.org/?" + item.data.geo;
 const theImage = await getImage({src: item.data.image.file});
 
@@ -84,7 +85,7 @@ const alt = isUnknown
               // artist keeps the .tag class and data-tag so a click filters.
               const link = artistLinks?.[artist];
               return link ? (
-                <a class="artist-link" href={`${base}/artists/${link.slug}/`} aria-label={`About ${link.name}`}>
+                <a class="artist-link" href={getRelativeLocaleUrl(locale, `/artists/${link.slug}/`)} aria-label={`About ${link.name}`}>
                   {artist}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
                 </a>
