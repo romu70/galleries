@@ -1,5 +1,7 @@
 ---
-import FontsPage from "../fonts.astro";
+// Page body shared with src/pages/fonts.astro (plan F14: a component, not a page import,
+// so each route only ships its own CSS).
+import FontsPage from "../../components/FontsPage.astro";
 ---
 
 <FontsPage />

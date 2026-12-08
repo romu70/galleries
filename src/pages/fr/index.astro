@@ -1,5 +1,7 @@
 ---
-import IndexPage from "../index.astro";
+// Page body shared with src/pages/index.astro (plan F14: a component, not a page import,
+// so each route only ships its own CSS).
+import HomePage from "../../components/HomePage.astro";
 ---
 
-<IndexPage />
+<HomePage />
