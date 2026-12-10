@@ -2,7 +2,7 @@
 import { Image, getImage } from 'astro:assets';
 import { formatShortDate, formatLongDate, type WallInfo } from '../lib/walls';
 import { getRelativeLocaleUrl } from "astro:i18n";
-import { currentLocale } from "../lib/i18n";
+import { currentLocale, useTranslations } from "../lib/i18n";
 // import { Debug } from 'astro:components';
 const { item, index, wall, artistLinks } = Astro.props as {
   item: any;
@@ -11,6 +11,7 @@ const { item, index, wall, artistLinks } = Astro.props as {
   artistLinks?: Record<string, { slug: string; name: string }>;
 };
 const locale = currentLocale(Astro.currentLocale);
+const t = useTranslations(locale);
 let geoUrl = "https://www.openstreetmap.org/?" + item.data.geo;
 const theImage = await getImage({src: item.data.image.file});
 
@@ -40,9 +41,11 @@ const dotLeft = (i: number) => showWall ? `left: ${(i / (wall.total - 1)) * 100}
 const detailWidths = [800, 1600];
 const detailSizes = "(min-width: 768px) calc(100vw - 27rem), calc(100vw - 2rem)";
 
+// Alt templates are UI (plan F5); the place and artist names inside stay as
+// authored. longDate stays en-GB until PR 3 localizes dates (plan F3).
 const alt = isUnknown
-  ? `Photo taken in ${item.data.place} on ${longDate}`
-  : `Work by ${artists.join(' and ')}, ${item.data.place}`;
+  ? t("detail.alt.unknown", { place: item.data.place, date: longDate })
+  : t("detail.alt.known", { artists: artists.join(` ${t("detail.alt.and")} `), place: item.data.place });
 ---
 
 <div class="detail" data-index={index} role="dialog" aria-label="Photo viewer">

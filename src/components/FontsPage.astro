@@ -2,6 +2,8 @@
 import Page from '../layouts/Page.astro';
 import Gallery from './Gallery.astro'
 import { getCollection } from "astro:content";
+import { currentLocale, useTranslations } from "../lib/i18n";
+const t = useTranslations(currentLocale(Astro.currentLocale));
 // import { Debug } from 'astro:components';
 // import { AstroErrorData } from 'node_modules/astro/dist/core/errors';
 
@@ -23,7 +25,7 @@ function compare(a: Font, b: Font) {
 
 ---
 
-<Page title="Fonts Gallery" rss="fonts/rss.xml">
+<Page title={t("page.title.fonts")} rss="fonts/rss.xml">
   <Gallery collection={allFonts} compare={compare} />
 </Page>
 

@@ -2,6 +2,8 @@
 import Page from '../layouts/Page.astro';
 import Gallery from './Gallery.astro'
 import { getCollection } from "astro:content";
+import { currentLocale, useTranslations } from "../lib/i18n";
+const t = useTranslations(currentLocale(Astro.currentLocale));
 import { checkWalls } from "../lib/walls";
 const allSa = await getCollection('streetarts');
 // Fails the build on a dangling or malformed wall reference.
@@ -24,6 +26,6 @@ function compare(a: Sa, b: Sa) {
 
 ---
 
-<Page title="Street Art Gallery" rss="streetart/rss.xml">
+<Page title={t("page.title.streetart")} rss="streetart/rss.xml">
   <Gallery collection={allSa} compare={compare} />
 </Page>
