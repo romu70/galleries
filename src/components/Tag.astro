@@ -1,11 +1,17 @@
 ---
+import { currentLocale, useTranslations } from "../lib/i18n";
+
 const { tag } = Astro.props;
 const artists = tag.split('+').map((a: string) => a.trim());
+// The "unknown" sentinel is data (plan F5): data-tag keeps it for the filter,
+// only the visible chip text follows the page language.
+const t = useTranslations(currentLocale(Astro.currentLocale));
+const display = (artist: string) => (artist.toLowerCase() === "unknown" ? t("tag.unknown") : artist);
 ---
 
 <div class="tags">
   {artists.map((artist: string) => (
-    <span class="tag" data-tag={artist}>{artist}</span>
+    <span class="tag" data-tag={artist}>{display(artist)}</span>
   ))}
 </div>
 

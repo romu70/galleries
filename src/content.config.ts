@@ -55,12 +55,18 @@ function getArtistSchema(params: SchemaContext) {
     // Language `bio` is written in, and hand-reviewed translations of it by
     // site locale (plan F13). The artist page falls back to `bio`.
     bioLang: z.enum(locales).default("en"),
-    bioTranslations: z.partialRecord(z.enum(locales), z.string()).default({}),
+    bioTranslations: z.partialRecord(z.enum(locales), z.string().min(1)).default({}),
     links: z.array(z.object({ label: z.string(), url: z.url() })).default([]),
     avatar: params.image().optional(),
     basedIn: z.string().optional(),
     visible: z.boolean().default(true),
     featured: z.boolean().default(false),
+  }).refine((d) => !Object.hasOwn(d.bioTranslations, d.bioLang), {
+    message: "bioTranslations must not have an entry for bioLang: that text belongs in bio",
+    path: ["bioTranslations"],
+  }).refine((d) => d.bio !== "" || Object.keys(d.bioTranslations).length === 0, {
+    message: "bioTranslations needs an original bio to translate",
+    path: ["bio"],
   });
 }
 

@@ -55,6 +55,8 @@ const artistLinks = await getArtistLinksByTag(sorted);
   let rem: number = 0;
   let mobileViewBreakpoint: number = 0;
   let currentFilter: string | null = null;
+  // What the filter bar shows for currentFilter (a chip's visible text).
+  let currentFilterLabel: string | null = null;
   let visibleThumbnails: HTMLElement[] = [];
   // Parsed from #artist-links: { base, links: { tag -> { slug, name } } }
   let artistLinksPayload: { base: string; links: Record<string, { slug: string; name: string }> } = { base: '', links: {} };
@@ -110,13 +112,13 @@ const artistLinks = await getArtistLinksByTag(sorted);
       if (currentFilter === tagName) {
         clearFilter();
       } else {
-        filterByTag(tagName);
+        filterByTag(tagName, tag.textContent?.trim() || tagName);
       }
     });
   }
 
-  function filterByTag(tag: string) {
-    applyFilter([tag], tag);
+  function filterByTag(tag: string, label: string) {
+    applyFilter([tag], label);
   }
 
   // A20: ?artist=<slug> filters on every tag value that maps to the slug.
@@ -137,6 +139,7 @@ const artistLinks = await getArtistLinksByTag(sorted);
   function applyFilter(tags: string[], label: string) {
     hideDetail(currentShownDetail);
     currentFilter = tags.length === 1 ? tags[0] : label;
+    currentFilterLabel = label;
 
     grid?.querySelectorAll<HTMLElement>('.item').forEach(item => {
       const chips = Array.from(item.querySelectorAll<HTMLElement>('.tag'));
@@ -177,6 +180,7 @@ const artistLinks = await getArtistLinksByTag(sorted);
 
   function clearFilter() {
     currentFilter = null;
+    currentFilterLabel = null;
 
     grid?.querySelectorAll<HTMLElement>('.item').forEach(item => {
       item.style.display = '';
@@ -206,7 +210,7 @@ const artistLinks = await getArtistLinksByTag(sorted);
       if (!targetItem) return;
 
       const clearedFilter = currentFilter !== null && targetItem.style.display === 'none'
-        ? currentFilter
+        ? (currentFilterLabel ?? currentFilter)
         : null;
       if (clearedFilter !== null) clearFilter();
 

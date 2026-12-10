@@ -67,7 +67,7 @@ async function serve() {
 // marker cannot be satisfied by the menu or layout shared by every page.
 const EN_PAGES = [
   ["/", ["<title>Galleries</title>", "I'm passionate about fonts and street art"]],
-  ["/streetart", ["<title>Street Art Gallery</title>", 'id="items-grid"', 'alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "See on the map"]],
+  ["/streetart", ["<title>Street Art Gallery</title>", 'id="items-grid"', 'alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "See on the map", ">unknown</span>", 'aria-label="About Ador"']],
   ["/fonts", ["<title>Fonts Gallery</title>", 'id="items-grid"']],
   ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", 'href="https://astro.build"']],
   ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist", ">Artist<", "Based in Nantes", "Website", "Last photo"]],
@@ -82,8 +82,8 @@ const FR_PAGES = [
   ["/fr/", ["<title>Galeries</title>", "Je suis passionné de typographie", "Galerie Street Art"], ["I'm passionate about fonts"]],
   [
     "/fr/streetart",
-    ["<title>Galerie Street Art</title>", 'id="items-grid"', 'alt="Œuvre de ', 'aria-label="Visionneuse de photos"', "Ce mur au fil du temps", "Voir sur la carte"],
-    ['alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "(this photo)", "See on the map"],
+    ["<title>Galerie Street Art</title>", 'id="items-grid"', 'alt="Œuvre de ', 'aria-label="Visionneuse de photos"', "Ce mur au fil du temps", "Voir sur la carte", ">inconnu</span>", 'aria-label="En savoir plus sur Ador"'],
+    ['alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "(this photo)", "See on the map", ">unknown</span>", "À propos de Ador"],
   ],
   ["/fr/fonts", ["<title>Galerie Typo</title>", 'id="items-grid"'], ["<title>Fonts Gallery</title>"]],
   [
@@ -117,6 +117,8 @@ const longDate = (months) => new RegExp(`\\b\\d{1,2} (${months}) \\d{4}\\b`);
 const DATE_PAGES = [
   ["/streetart", longDate(EN_MONTHS), longDate(FR_MONTHS)],
   ["/fr/streetart", longDate(FR_MONTHS), longDate(EN_MONTHS)],
+  ["/artists/ador", longDate(EN_MONTHS), longDate(FR_MONTHS)],
+  ["/fr/artists/ador", longDate(FR_MONTHS), longDate(EN_MONTHS)],
 ];
 
 // Artist files, read directly so the bio check follows the data (plan F13).
@@ -225,7 +227,10 @@ try {
         const attrLang = m?.[1].match(/\blang="([a-z-]+)"/)?.[1];
         check(`F13 ${url}: bio language ${expectedLang}`, (attrLang ?? locale) === expectedLang, `effective ${attrLang ?? locale}`);
       }
-      const fig = decode(body).match(/class="figures"[^>]*>(\d+) (photos?) ·/);
+      // Every visible artist page has a figures line; a count line when it has photos.
+      const figLine = decode(body).match(/<p class="figures"[^>]*>([^<]*)<\/p>/);
+      check(`F9 ${url}: figures line present`, figLine !== null, "no figures line");
+      const fig = figLine?.[1].match(/^(\d+) (photos?) ·/);
       if (fig) {
         const n = Number(fig[1]);
         check(`F9 ${url}: "${n} ${fig[2]}"`, fig[2] === photoWord[locale](n), `expected ${photoWord[locale](n)}`);

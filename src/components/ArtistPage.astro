@@ -4,6 +4,7 @@ import { getArtistFigures, type ArtistEntry } from "../lib/artists";
 import { formatLongDate } from "../lib/walls";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { currentLocale, useTranslations } from "../lib/i18n";
+import { figuresKey, genericLinkKey, pickBio } from "../lib/artist-text";
 
 const { artist } = Astro.props as { artist: ArtistEntry };
 const { name, basedIn, bio, bioLang, bioTranslations, links } = artist.data;
@@ -12,19 +13,17 @@ const t = useTranslations(locale);
 const figures = await getArtistFigures(artist);
 // Plural category from the locale's rules (plan F9): French uses the singular
 // for 0 and 1, English for 1 only. 0 photos has its own sentence in both.
-const plural = new Intl.PluralRules(locale).select(figures.count) === "one" ? "artist.figures.one" : "artist.figures.other";
 const figuresText =
   figures.count === 0
-    ? t("artist.figures.none")
-    : t(plural, { count: figures.count, date: formatLongDate(figures.lastPubDate as Date, locale) });
-// Bio (plan F13): the translation for this locale when there is one, else the
-// original, marked with its own language when it differs from the page's.
-const translatedBio = bioTranslations[locale];
-const bioText = translatedBio ?? bio;
-const bioTextLang = translatedBio !== undefined ? locale : bioLang;
+    ? t(figuresKey(locale, 0))
+    : t(figuresKey(locale, figures.count), { count: figures.count, date: formatLongDate(figures.lastPubDate as Date, locale) });
+// Bio (plan F13), marked with its own language when it differs from the page's.
+const { text: bioText, lang: bioTextLang } = pickBio(locale, bio, bioLang, bioTranslations);
 // Generic link labels are UI (plan F16); brand names stay as authored.
-const GENERIC_LINK_LABELS: Record<string, "artist.link.website"> = { Website: "artist.link.website" };
-const linkLabel = (label: string) => (GENERIC_LINK_LABELS[label] ? t(GENERIC_LINK_LABELS[label]) : label);
+const linkLabel = (label: string) => {
+  const key = genericLinkKey(label);
+  return key ? t(key) : label;
+};
 const streetartUrl = getRelativeLocaleUrl(locale, "/streetart/");
 ---
 
