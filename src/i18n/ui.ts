@@ -23,7 +23,7 @@ export const en = {
     "This work is NOT a professional project nor my portfolio. While I try to respect the best practises as much as possible, I can't say it's perfect. So if you think some things can be made better, please feel free to contact me on GitHub (link here above).",
   "about.p6": "Thanks for reading, happy browsing.",
   "about.changelog.title": "Changelog",
-  "about.changelog.2026-11": "New publication process without a computer, only my photo\nAdded new fonts and street arts",
+  "about.changelog.2026-11": "New publication process without a computer, only my phone\nAdded new fonts and street arts",
   "about.changelog.2026-08": "Added new street arts\nAdded new fonts",
   "about.changelog.2026-05": "Added new street arts\nAdded keyboard navigation\nReworked the UI\nCreated a Claude SKILL to process the new images",
   "about.changelog.2026-04": "Added new street arts\nAdded filters for both galleries",
@@ -67,14 +67,14 @@ export const ui = {
   // Typed so a missing French key is a compile error (plan F2): no silent fallback.
   fr: {
     "nav.streetart": "Galerie Street Art",
-    "nav.fonts": "Galerie Fonts",
+    "nav.fonts": "Galerie Typo",
     "nav.about": "\u00c0 propos",
     "home.intro":
       "Je suis passionn\u00e9 de typographie et de street art, et je les photographie d\u00e8s que j'en d\u00e9couvre. Cette galerie pr\u00e9sente ma collection ainsi que des contributions d'autres personnes. Bonne visite\u00a0! Pour partager ici vos propres photos de typographie ou de street art, contactez-moi sur GitHub (lien dans le menu ci-dessus). Merci de votre visite\u00a0!",
     "home.streetart": "Galerie Street Art",
-    "home.fonts": "Galerie Fonts",
+    "home.fonts": "Galerie Typo",
     "page.title": "Galeries",
-    "page.title.fonts": "Galerie Fonts",
+    "page.title.fonts": "Galerie Typo",
     "page.title.streetart": "Galerie Street Art",
     "page.title.about": "\u00c0 propos",
     "about.p1": "Bonjour,",
@@ -86,7 +86,7 @@ export const ui = {
     "about.p5":
       "Ce travail n'est PAS un projet professionnel ni mon portfolio. M\u00eame si j'essaie de respecter au mieux les bonnes pratiques, je ne peux pas dire qu'il soit parfait. Si vous pensez que certaines choses peuvent \u00eatre am\u00e9lior\u00e9es, n'h\u00e9sitez pas \u00e0 me contacter sur GitHub (lien ci-dessus).",
     "about.p6": "Merci de m'avoir lu, bonne visite.",
-    "about.changelog.title": "Journal des modifications",
+    "about.changelog.title": "Mises \u00e0 jour",
     "about.changelog.2026-11": "Nouveau processus de publication sans ordinateur, uniquement avec mon t\u00e9l\u00e9phone\nAjout de nouvelles typographies et \u0153uvres de street art",
     "about.changelog.2026-08": "Ajout de nouvelles \u0153uvres de street art\nAjout de nouvelles typographies",
     "about.changelog.2026-05": "Ajout de nouvelles \u0153uvres de street art\nAjout de la navigation au clavier\nRefonte de l'interface\nCr\u00e9ation d'un SKILL Claude pour traiter les nouvelles images",

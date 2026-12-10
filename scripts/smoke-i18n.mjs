@@ -79,10 +79,10 @@ const EN_FEEDS = [
 const FR_PAGES = [
   ["/fr/", ["<title>Galeries</title>", "Je suis passionné de typographie", "Galerie Street Art"], ["I'm passionate about fonts"]],
   ["/fr/streetart", ["<title>Galerie Street Art</title>", 'id="items-grid"', 'alt="Œuvre de '], ['alt="Work by ']],
-  ["/fr/fonts", ["<title>Galerie Fonts</title>", 'id="items-grid"'], ["<title>Fonts Gallery</title>"]],
+  ["/fr/fonts", ["<title>Galerie Typo</title>", 'id="items-grid"'], ["<title>Fonts Gallery</title>"]],
   [
     "/fr/about",
-    ["<title>À propos</title>", "Bienvenue sur mon site de galeries.", "Journal des modifications", "Ajout de la navigation au clavier", 'href="https://astro.build"'],
+    ["<title>À propos</title>", "Bienvenue sur mon site de galeries.", "Mises à jour", "Ajout de la navigation au clavier", 'href="https://astro.build"'],
     ["Welcome to my galleries web site.", "Changelog<", "Added new street arts"],
   ],
   ["/fr/artists/ador", ["<title>Ador</title>"], []],
