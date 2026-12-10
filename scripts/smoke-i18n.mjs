@@ -8,7 +8,10 @@
 //   - every pre-existing English URL returns 200 with page-specific English
 //     text (not a word the menu also shows);
 //   - every /fr/ route returns 200, <html lang="fr"> and a noindex meta, shows
-//     its French text and none of the matching English text (PR 2);
+//     its French text and none of the matching English text (PR 2, PR 3a);
+//   - PR 3a: long dates follow the page language, artist figures use the
+//     locale's plural rule (F9), and every artist page shows the bio the
+//     artist files call for, marked with its language (F13).
 //   - on EVERY page of both locales, internal URLs (href, data-route and the
 //     #artist-links payload base used by the gallery script) stay in the
 //     page's locale: under /fr/ on French pages, never under /fr/ on English
@@ -64,10 +67,10 @@ async function serve() {
 // marker cannot be satisfied by the menu or layout shared by every page.
 const EN_PAGES = [
   ["/", ["<title>Galleries</title>", "I'm passionate about fonts and street art"]],
-  ["/streetart", ["<title>Street Art Gallery</title>", 'id="items-grid"', 'alt="Work by ']],
+  ["/streetart", ["<title>Street Art Gallery</title>", 'id="items-grid"', 'alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "See on the map", ">unknown</span>", 'aria-label="About Ador"']],
   ["/fonts", ["<title>Fonts Gallery</title>", 'id="items-grid"']],
   ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", 'href="https://astro.build"']],
-  ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist"]],
+  ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist", ">Artist<", "Based in Nantes", "Website", "Last photo"]],
 ];
 // RSS feeds are XML, not HTML pages: no lang attribute, English content only (plan F6).
 const EN_FEEDS = [
@@ -75,17 +78,24 @@ const EN_FEEDS = [
   ["/streetart/rss.xml", "Street Art Gallery"],
 ];
 // [url, French markers that must appear, English markers that must not].
-// The artist page gets its French strings in PR 3: only its title is checked.
 const FR_PAGES = [
   ["/fr/", ["<title>Galeries</title>", "Je suis passionné de typographie", "Galerie Street Art"], ["I'm passionate about fonts"]],
-  ["/fr/streetart", ["<title>Galerie Street Art</title>", 'id="items-grid"', 'alt="Œuvre de '], ['alt="Work by ']],
+  [
+    "/fr/streetart",
+    ["<title>Galerie Street Art</title>", 'id="items-grid"', 'alt="Œuvre de ', 'aria-label="Visionneuse de photos"', "Ce mur au fil du temps", "Voir sur la carte", ">inconnu</span>", 'aria-label="En savoir plus sur Ador"'],
+    ['alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "(this photo)", "See on the map", ">unknown</span>", "À propos de Ador"],
+  ],
   ["/fr/fonts", ["<title>Galerie Typo</title>", 'id="items-grid"'], ["<title>Fonts Gallery</title>"]],
   [
     "/fr/about",
     ["<title>À propos</title>", "Bienvenue sur mon site de galeries.", "Mises à jour", "Ajout de la navigation au clavier", 'href="https://astro.build"'],
     ["Welcome to my galleries web site.", "Changelog<", "Added new street arts"],
   ],
-  ["/fr/artists/ador", ["<title>Ador</title>"], []],
+  [
+    "/fr/artists/ador",
+    ["<title>Ador</title>", ">Artiste<", "Basé.e à Nantes", "Site web", "Dernière photo", "Ador est un street artiste français"],
+    [">Artist<", "Based in", "Website", "Last photo", "Ador is a French street artist"],
+  ],
 ];
 
 // Astro escapes ' and & in expressions ({t("…")}): undo the entities so a
@@ -99,6 +109,29 @@ function decode(html) {
     .replaceAll("&gt;", ">")
     .replaceAll("&amp;", "&");
 }
+
+// Long dates in the page language (plan F3): "7 September 2025" vs "7 septembre 2025".
+const EN_MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December";
+const FR_MONTHS = "janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre";
+const longDate = (months) => new RegExp(`\\b\\d{1,2} (${months}) \\d{4}\\b`);
+const DATE_PAGES = [
+  ["/streetart", longDate(EN_MONTHS), longDate(FR_MONTHS)],
+  ["/fr/streetart", longDate(FR_MONTHS), longDate(EN_MONTHS)],
+  ["/artists/ador", longDate(EN_MONTHS), longDate(FR_MONTHS)],
+  ["/fr/artists/ador", longDate(FR_MONTHS), longDate(EN_MONTHS)],
+];
+
+// Artist files, read directly so the bio check follows the data (plan F13).
+async function loadArtists() {
+  const dir = path.resolve("src/content/artists");
+  const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".json"));
+  return Promise.all(
+    files.map(async (f) => ({ slug: f.replace(/\.json$/, ""), ...JSON.parse(await fs.readFile(path.join(dir, f), "utf8")) })),
+  );
+}
+// Plural form of "photo" by locale, written out (not Intl) so the test does
+// not reuse the page's own logic: French singular for 0 and 1 (F9).
+const photoWord = { en: (n) => (n === 1 ? "photo" : "photos"), fr: (n) => (n <= 1 ? "photo" : "photos") };
 
 const failures = [];
 function check(name, cond, detail = "") {
@@ -170,6 +203,39 @@ try {
   for (const u of [...found].filter((u) => !u.endsWith("/artists/")).sort()) {
     const resp = await ctx.get(u);
     check(`resolves ${u}`, resp.status() === 200, `status ${resp.status()}`);
+  }
+
+  for (const [url, wanted, unwanted] of DATE_PAGES) {
+    const text = decode(await (await ctx.get(url)).text());
+    check(`dates ${url}: long dates in the page language`, wanted.test(text), "none found");
+    check(`dates ${url}: no long date in the other language`, !unwanted.test(text), String(text.match(unwanted)?.[0]));
+  }
+
+  for (const artist of await loadArtists()) {
+    if (artist.visible === false) continue;
+    for (const locale of ["en", "fr"]) {
+      const url = `${locale === "fr" ? "/fr" : ""}/artists/${artist.slug}/`;
+      const body = await (await ctx.get(url)).text();
+      const translated = artist.bioTranslations?.[locale];
+      const expected = translated ?? artist.bio ?? "";
+      const expectedLang = translated !== undefined ? locale : (artist.bioLang ?? "en");
+      const m = body.match(/<p ([^>]*class="bio"[^>]*)>([\s\S]*?)<\/p>/);
+      if (!expected) {
+        check(`F13 ${url}: no bio element`, !m, "bio rendered");
+      } else {
+        check(`F13 ${url}: bio text`, m !== null && decode(m[2]) === expected, m ? "different text" : "no bio element");
+        const attrLang = m?.[1].match(/\blang="([a-z-]+)"/)?.[1];
+        check(`F13 ${url}: bio language ${expectedLang}`, (attrLang ?? locale) === expectedLang, `effective ${attrLang ?? locale}`);
+      }
+      // Every visible artist page has a figures line; a count line when it has photos.
+      const figLine = decode(body).match(/<p class="figures"[^>]*>([^<]*)<\/p>/);
+      check(`F9 ${url}: figures line present`, figLine !== null, "no figures line");
+      const fig = figLine?.[1].match(/^(\d+) (photos?) ·/);
+      if (fig) {
+        const n = Number(fig[1]);
+        check(`F9 ${url}: "${n} ${fig[2]}"`, fig[2] === photoWord[locale](n), `expected ${photoWord[locale](n)}`);
+      }
+    }
   }
 } finally {
   await ctx.dispose();

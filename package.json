@@ -12,7 +12,7 @@
     "measure-load": "node scripts/measure-load.mjs",
     "check-artist-pages": "node scripts/check-artist-pages.mjs",
     "check-plans": "node scripts/check-plan.mjs",
-    "test:scripts": "node --test scripts/check-plan.test.mjs"
+    "test:scripts": "node --test scripts/check-plan.test.mjs scripts/artist-text.test.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",

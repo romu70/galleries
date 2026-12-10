@@ -1,6 +1,7 @@
 import { z } from "astro/zod";
 import { defineCollection, reference, type SchemaContext } from "astro:content";
 import { glob } from "astro/loaders";
+import { locales } from "./i18n/ui";
 
 // Fields shared by fonts and street art.
 function getBaseSchema(params: SchemaContext) {
@@ -51,11 +52,21 @@ function getArtistSchema(params: SchemaContext) {
     name: z.string(),
     aliases: z.array(z.string()).default([]),
     bio: z.string().default(""),
+    // Language `bio` is written in, and hand-reviewed translations of it by
+    // site locale (plan F13). The artist page falls back to `bio`.
+    bioLang: z.enum(locales).default("en"),
+    bioTranslations: z.partialRecord(z.enum(locales), z.string().min(1)).default({}),
     links: z.array(z.object({ label: z.string(), url: z.url() })).default([]),
     avatar: params.image().optional(),
     basedIn: z.string().optional(),
     visible: z.boolean().default(true),
     featured: z.boolean().default(false),
+  }).refine((d) => !Object.hasOwn(d.bioTranslations, d.bioLang), {
+    message: "bioTranslations must not have an entry for bioLang: that text belongs in bio",
+    path: ["bioTranslations"],
+  }).refine((d) => d.bio !== "" || Object.keys(d.bioTranslations).length === 0, {
+    message: "bioTranslations needs an original bio to translate",
+    path: ["bio"],
   });
 }
 

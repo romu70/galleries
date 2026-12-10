@@ -3,16 +3,27 @@ import Page from "../layouts/Page.astro";
 import { getArtistFigures, type ArtistEntry } from "../lib/artists";
 import { formatLongDate } from "../lib/walls";
 import { getRelativeLocaleUrl } from "astro:i18n";
-import { currentLocale } from "../lib/i18n";
+import { currentLocale, useTranslations } from "../lib/i18n";
+import { figuresKey, genericLinkKey, pickBio } from "../lib/artist-text";
 
 const { artist } = Astro.props as { artist: ArtistEntry };
-const { name, basedIn, bio, links } = artist.data;
+const { name, basedIn, bio, bioLang, bioTranslations, links } = artist.data;
+const locale = currentLocale(Astro.currentLocale);
+const t = useTranslations(locale);
 const figures = await getArtistFigures(artist);
+// Plural category from the locale's rules (plan F9): French uses the singular
+// for 0 and 1, English for 1 only. 0 photos has its own sentence in both.
 const figuresText =
   figures.count === 0
-    ? "No photos published yet."
-    : `${figures.count} photo${figures.count === 1 ? "" : "s"} \u00b7 Last photo ${formatLongDate(figures.lastPubDate as Date)}`;
-const locale = currentLocale(Astro.currentLocale);
+    ? t(figuresKey(locale, 0))
+    : t(figuresKey(locale, figures.count), { count: figures.count, date: formatLongDate(figures.lastPubDate as Date, locale) });
+// Bio (plan F13), marked with its own language when it differs from the page's.
+const { text: bioText, lang: bioTextLang } = pickBio(locale, bio, bioLang, bioTranslations);
+// Generic link labels are UI (plan F16); brand names stay as authored.
+const linkLabel = (label: string) => {
+  const key = genericLinkKey(label);
+  return key ? t(key) : label;
+};
 const streetartUrl = getRelativeLocaleUrl(locale, "/streetart/");
 ---
 
@@ -20,20 +31,20 @@ const streetartUrl = getRelativeLocaleUrl(locale, "/streetart/");
   <div class="artist-page">
     <a id="back-link" class="back-link" href={streetartUrl}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>
-      Street art
+      {t("artist.back")}
     </a>
     <header class="artist-header">
-      <p class="eyebrow">Artist</p>
+      <p class="eyebrow">{t("artist.eyebrow")}</p>
       <h1>{name}</h1>
-      {basedIn && <p class="based-in">Based in {basedIn}</p>}
+      {basedIn && <p class="based-in">{t("artist.basedIn", { basedIn })}</p>}
       <p class="figures">{figuresText}</p>
-      {bio && <p class="bio">{bio}</p>}
+      {bioText && <p class="bio" lang={bioTextLang !== locale ? bioTextLang : undefined}>{bioText}</p>}
       {
         links.length > 0 && (
           <div class="links">
             {links.map((link) => (
               <a class="link-button" href={link.url} target="_blank" rel="noopener">
-                {link.label}
+                {linkLabel(link.label)}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7" /><path d="M7 7h10v10" /></svg>
               </a>
             ))}
