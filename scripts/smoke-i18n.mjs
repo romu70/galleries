@@ -93,7 +93,7 @@ const FR_PAGES = [
   ],
   [
     "/fr/artists/ador",
-    ["<title>Ador</title>", ">Artiste<", "Basé à Nantes", "Site web", "Dernière photo", "Ador est un street artiste français"],
+    ["<title>Ador</title>", ">Artiste<", "Basé.e à Nantes", "Site web", "Dernière photo", "Ador est un street artiste français"],
     [">Artist<", "Based in", "Website", "Last photo", "Ador is a French street artist"],
   ],
 ];

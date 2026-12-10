@@ -129,7 +129,7 @@ export const ui = {
     "detail.alt.and": "et",
     "artist.back": "Street art",
     "artist.eyebrow": "Artiste",
-    "artist.basedIn": "Bas\u00e9 \u00e0 {basedIn}",
+    "artist.basedIn": "Bas\u00e9.e \u00e0 {basedIn}",
     "artist.figures.none": "Aucune photo publi\u00e9e pour le moment.",
     "artist.figures.one": "{count} photo \u00b7 Derni\u00e8re photo {date}",
     "artist.figures.other": "{count} photos \u00b7 Derni\u00e8re photo {date}",
