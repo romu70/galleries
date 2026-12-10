@@ -1,0 +1,29 @@
+---
+import Page from '../layouts/Page.astro';
+import Gallery from './Gallery.astro'
+import { getCollection } from "astro:content";
+import { checkWalls } from "../lib/walls";
+const allSa = await getCollection('streetarts');
+// Fails the build on a dangling or malformed wall reference.
+checkWalls(allSa, await getCollection('walls'));
+// console.log(allSa);
+
+// // Get type
+type Sa = typeof allSa[0];
+// // Most recent item first
+function compare(a: Sa, b: Sa) {
+  if(a.data.pubDate > b.data.pubDate) {
+    return -1;
+  }
+  if(a.data.pubDate < b.data.pubDate) {
+    return 1;
+  }
+
+  return 0;
+}
+
+---
+
+<Page title="Street Art Gallery" rss="streetart/rss.xml">
+  <Gallery collection={allSa} compare={compare} />
+</Page>

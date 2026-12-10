@@ -1,13 +1,17 @@
 #!/usr/bin/env node
-// Smoke test for the i18n routes (plan docs/french-language-plan.md, PR 1).
+// Smoke test for the i18n routes (plan docs/french-language-plan.md, PR 1,
+// widened in PR 1b per F14).
 // Serves dist/ on loopback at the ROOT "/" (the site is served from the root
 // since PR #84 — do not copy the outdated BASE_PATH = "/galleries/" from
 // measure-load.mjs / check-artist-pages.mjs), then asserts over HTTP with
 // Playwright's request API (no browser needed, the site is static):
-//   - every pre-existing English URL returns 200 with its English content;
+//   - every pre-existing English URL returns 200 with page-specific English
+//     text (not a word the menu also shows);
 //   - every /fr/ route returns 200, <html lang="fr"> and a noindex meta;
-//   - crawling internal links from both locale homes: no 404, links found on
-//     /fr/ pages stay under /fr/, links on / pages do not point into /fr/.
+//   - on EVERY page of both locales, internal URLs (href, data-route and the
+//     #artist-links payload base used by the gallery script) stay in the
+//     page's locale: under /fr/ on French pages, never under /fr/ on English
+//     ones; every internal URL found returns 200.
 // Usage: npm run build && node scripts/smoke-i18n.mjs
 
 import { request } from "playwright";
@@ -55,12 +59,14 @@ async function serve() {
   return { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
 }
 
+// [url, page-specific English markers]: text that only this page renders, so a
+// marker cannot be satisfied by the menu or layout shared by every page.
 const EN_PAGES = [
-  ["/", "Galleries"],
-  ["/streetart", "Street Art Gallery"],
-  ["/fonts", "Fonts Gallery"],
-  ["/about", "About"],
-  ["/artists/ador", "Ador"],
+  ["/", ["<title>Galleries</title>", "I'm passionate about fonts and street art"]],
+  ["/streetart", ["<title>Street Art Gallery</title>", 'id="items-grid"']],
+  ["/fonts", ["<title>Fonts Gallery</title>", 'id="items-grid"']],
+  ["/about", ["<title>About</title>", "Welcome to my galleries web site."]],
+  ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist"]],
 ];
 // RSS feeds are XML, not HTML pages: no lang attribute, English content only (plan F6).
 const EN_FEEDS = [
@@ -78,19 +84,28 @@ function check(name, cond, detail = "") {
   }
 }
 
-function internalLinks(html) {
-  const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-  return [...new Set(hrefs.filter((h) => h.startsWith("/") && !h.startsWith("//") && h !== "#"))];
+// Internal URLs a page exposes: href and data-route attributes starting with a
+// single "/", plus the base of the #artist-links payload (the gallery script
+// builds artist URLs from it at runtime, so it never appears as an href).
+function internalUrls(html) {
+  const attrs = [...html.matchAll(/(?:href|data-route)="([^"]+)"/g)].map((m) => m[1]);
+  const urls = attrs.filter((h) => h.startsWith("/") && !h.startsWith("//"));
+  const payload = html.match(/<script type="application\/json" id="artist-links">([^<]*)<\/script>/);
+  if (payload) urls.push(`${JSON.parse(payload[1]).base}/artists/`);
+  return [...new Set(urls)];
 }
+
+// Shared assets (favicon, /_astro/) are intentionally root-based, not locale links.
+const isPageUrl = (u) => !u.startsWith("/_astro/") && u !== "/favicon.svg";
 
 const { server, baseUrl } = await serve();
 const ctx = await request.newContext({ baseURL: baseUrl });
 try {
-  for (const [url, marker] of EN_PAGES) {
+  for (const [url, markers] of EN_PAGES) {
     const resp = await ctx.get(url);
     const body = await resp.text();
     check(`EN 200 ${url}`, resp.status() === 200, `status ${resp.status()}`);
-    check(`EN content ${url}`, body.includes(marker), `missing "${marker}"`);
+    for (const marker of markers) check(`EN content ${url}: ${marker}`, body.includes(marker), "missing");
     check(`EN lang ${url}`, body.includes('lang="en"'), "missing lang=en");
   }
 
@@ -109,24 +124,25 @@ try {
     check(`FR noindex ${url}`, /name="robots" content="noindex"/.test(body), "missing noindex");
   }
 
-  const homeLinks = {};
-  for (const home of ["/", "/fr/"]) {
-    const resp = await ctx.get(home);
-    homeLinks[home] = internalLinks(await resp.text());
-    check(`crawl ${home}: found internal links`, homeLinks[home].length > 0, "no links found");
+  // Locale invariant on every page, not only the homes (plan F14).
+  const found = new Set();
+  const pages = [...EN_PAGES.map(([url]) => [url, "en"]), ...FR_PAGES.map((url) => [url, "fr"])];
+  for (const [url, locale] of pages) {
+    const urls = internalUrls(await (await ctx.get(url)).text());
+    urls.forEach((u) => found.add(u));
+    const pageUrls = urls.filter(isPageUrl);
+    check(`${url}: found internal page URLs`, pageUrls.length > 0, "none found");
+    const wrong =
+      locale === "fr"
+        ? pageUrls.filter((u) => !u.startsWith("/fr/"))
+        : pageUrls.filter((u) => u.startsWith("/fr/") || u === "/fr"); // switcher ships in PR 3
+    check(`${url}: page URLs stay in locale "${locale}"`, wrong.length === 0, wrong.join(", "));
   }
-  for (const home of ["/", "/fr/"]) {
-    for (const href of homeLinks[home]) {
-      const resp = await ctx.get(href);
-      check(`crawl ${home} -> ${href}`, resp.status() === 200, `status ${resp.status()}`);
-    }
+  // Every internal URL found resolves (the payload base is a prefix, not a page).
+  for (const u of [...found].filter((u) => !u.endsWith("/artists/")).sort()) {
+    const resp = await ctx.get(u);
+    check(`resolves ${u}`, resp.status() === 200, `status ${resp.status()}`);
   }
-  // Shared assets (favicon, /_astro/) are intentionally root-based, not locale links.
-  const isPageLink = (h) => !h.startsWith("/_astro/") && h !== "/favicon.svg";
-  const frOutside = homeLinks["/fr/"].filter((h) => isPageLink(h) && !h.startsWith("/fr/"));
-  check("crawl /fr/: all page links stay under /fr/", frOutside.length === 0, frOutside.join(", "));
-  const enIntoFr = homeLinks["/"].filter((h) => isPageLink(h) && h.startsWith("/fr/"));
-  check("crawl /: no page links point into /fr/ (switcher ships in PR 3)", enIntoFr.length === 0, enIntoFr.join(", "));
 } finally {
   await ctx.dispose();
   server.close();
