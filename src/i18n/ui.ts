@@ -64,6 +64,7 @@ export const en = {
   "artist.figures.one": "{count} photo \u00b7 Last photo {date}",
   "artist.figures.other": "{count} photos \u00b7 Last photo {date}",
   "artist.link.website": "Website",
+  "switcher.label": "Language",
   "rss.fonts.title": "Fonts Gallery",
   "rss.fonts.description": "Galleries of nice fonts found in real life.",
   "rss.streetart.title": "Street Art Gallery",
@@ -136,6 +137,7 @@ export const ui = {
     "artist.figures.one": "{count} photo \u00b7 Derni\u00e8re photo {date}",
     "artist.figures.other": "{count} photos \u00b7 Derni\u00e8re photo {date}",
     "artist.link.website": "Site web",
+    "switcher.label": "Langue",
     // RSS stays English in phase 1 (plan F6).
     "rss.fonts.title": "Fonts Gallery",
     "rss.fonts.description": "Galleries of nice fonts found in real life.",
