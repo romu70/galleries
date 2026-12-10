@@ -118,7 +118,18 @@ const artistLinks = await getArtistLinksByTag(sorted);
   }
 
   function filterByTag(tag: string, label: string) {
+    dropArtistParam();
     applyFilter([tag], label);
+  }
+
+  // ?artist= is the only view state in the URL (plan F12 c). Once the
+  // visitor clears that filter or picks another one, drop it from the URL so
+  // a reload or the language switcher does not bring it back.
+  function dropArtistParam() {
+    const url = new URL(location.href);
+    if (!url.searchParams.has('artist')) return;
+    url.searchParams.delete('artist');
+    history.replaceState(history.state, '', url);
   }
 
   // A20: ?artist=<slug> filters on every tag value that maps to the slug.
@@ -181,6 +192,7 @@ const artistLinks = await getArtistLinksByTag(sorted);
   function clearFilter() {
     currentFilter = null;
     currentFilterLabel = null;
+    dropArtistParam();
 
     grid?.querySelectorAll<HTMLElement>('.item').forEach(item => {
       item.style.display = '';

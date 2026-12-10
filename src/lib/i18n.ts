@@ -53,6 +53,8 @@ export function splitPlaceholders(text: string): Array<string | { name: string }
 /**
  * Path of a page without its locale prefix, for building the same page in
  * another locale: "/fr/streetart/" → "/streetart/", "/fr" → "/", "/about/" → "/about/".
+ * Assumes `base` is "/" (astro.config.mjs): with another base the path would
+ * keep it and getRelativeLocaleUrl would add it a second time.
  */
 export function pathWithoutLocale(pathname: string): string {
   for (const l of locales) {

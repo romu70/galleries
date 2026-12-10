@@ -188,10 +188,12 @@ async function browserChecks(baseUrl) {
     for (const url of ["/streetart/", "/fr/streetart/"]) {
       await phone.goto(baseUrl + url);
       check(`browser 375px ${url}: switcher visible, menu closed`, (await visible(phone)) && !(await phone.locator("#menu.expanded").count()), "hidden or covered");
-      await phone.locator(".thumbnail").first().click();
+      // A photo far down the page: the window is scrolled, so only the pinned
+      // (fixed) switcher can still be on screen.
+      await phone.locator(".thumbnail").nth(6).click();
       await phone.waitForSelector("body.detail-open");
-      await phone.mouse.wheel(0, 1500);
-      check(`browser 375px ${url}: switcher visible with a photo open`, await visible(phone), "hidden or covered");
+      const scrollY = await phone.evaluate(() => scrollY);
+      check(`browser 375px ${url}: switcher visible with a photo open (scrollY ${scrollY})`, scrollY > 0 && (await visible(phone)), "hidden, covered or page not scrolled");
     }
     for (const [from, to] of [["/streetart/?artist=ador", "/fr/streetart/?artist=ador"], ["/fr/streetart/?artist=ador", "/streetart/?artist=ador"]]) {
       await phone.goto(baseUrl + from);
@@ -199,6 +201,16 @@ async function browserChecks(baseUrl) {
       await Promise.all([phone.waitForURL((u) => u.pathname === toPath), phone.locator(".language-switcher a").click()]);
       check(`browser switch ${from} -> ${to}`, phone.url() === baseUrl + to, phone.url());
     }
+    // The link carries ?artist= only, from page load (middle-click, copy link).
+    await phone.goto(baseUrl + "/streetart/?artist=ador&utm_source=x");
+    const href = await phone.locator(".language-switcher a").getAttribute("href");
+    check(`browser switcher href keeps ?artist= only`, href === "/fr/streetart/?artist=ador", String(href));
+    // A cleared filter leaves the URL, so the switch does not bring it back.
+    await phone.goto(baseUrl + "/streetart/?artist=ador");
+    await phone.locator("#filter-clear").click();
+    const toPath = "/fr/streetart/";
+    await Promise.all([phone.waitForURL((u) => u.pathname === toPath), phone.locator(".language-switcher a").click()]);
+    check(`browser switch after clearing the filter`, phone.url() === baseUrl + toPath, phone.url());
     await phone.close();
 
     // No overlap with the header's other controls, from small phones to wide screens.

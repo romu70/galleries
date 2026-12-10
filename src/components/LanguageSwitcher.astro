@@ -27,11 +27,22 @@ const path = pathWithoutLocale(Astro.url.pathname);
 
 <script>
   // Keep the ?artist= filter across the switch (F12 c): it is the only view
-  // state in the URL. Without JavaScript the plain link still works.
+  // state in the URL, and no other query parameter is carried. The href is
+  // set on load and refreshed before any use (hover, focus, touch, click,
+  // context menu), so middle-click, "open in new tab" and "copy link" get it
+  // too. The gallery drops ?artist= from the URL when that filter is cleared
+  // or replaced (Gallery.astro), so a cleared filter does not come back.
+  // Without JavaScript the plain link still works.
   document.querySelectorAll<HTMLAnchorElement>("a[data-switch-locale]").forEach((a) => {
-    a.addEventListener("click", () => {
-      if (location.search) a.href = a.pathname + location.search;
-    });
+    const path = a.pathname;
+    const sync = () => {
+      const artist = new URLSearchParams(location.search).get("artist");
+      a.href = artist ? `${path}?artist=${encodeURIComponent(artist)}` : path;
+    };
+    sync();
+    for (const type of ["pointerenter", "focus", "touchstart", "mousedown", "contextmenu", "click"]) {
+      a.addEventListener(type, sync, { passive: true });
+    }
   });
 </script>
 
@@ -74,6 +85,7 @@ const path = pathWithoutLocale(Astro.url.pathname);
   @media screen and (max-width: 767px) {
     :global(body.detail-open) .language-switcher {
       position: fixed;
+      background-color: var(--active-background-color);
     }
   }
 
