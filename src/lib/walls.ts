@@ -34,14 +34,19 @@ function compareMembers(a: WallMember, b: WallMember): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-/** "26 Nov 2023" (UTC). Node's ICU may write "Sept" for September; accepted. */
-export function formatShortDate(date: Date): string {
-  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+// Date formats per site locale (plan F3): English keeps en-GB, French uses fr-FR.
+// ISO YYYY-MM-DD (Date.astro, <time datetime>) is not affected.
+const DATE_LOCALES: Record<string, string> = { en: "en-GB", fr: "fr-FR" };
+const dateLocale = (locale: string) => DATE_LOCALES[locale] ?? "en-GB";
+
+/** "26 Nov 2023" / "26 nov. 2023" (UTC). Node's ICU may write "Sept" for September; accepted. */
+export function formatShortDate(date: Date, locale = "en"): string {
+  return date.toLocaleDateString(dateLocale(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
-/** "7 September 2025" (UTC), as used elsewhere in the detail view. */
-export function formatLongDate(date: Date): string {
-  return date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+/** "7 September 2025" / "7 septembre 2025" (UTC), as used elsewhere in the detail view. */
+export function formatLongDate(date: Date, locale = "en"): string {
+  return date.toLocaleDateString(dateLocale(locale), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 /**

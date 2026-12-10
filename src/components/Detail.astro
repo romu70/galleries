@@ -20,9 +20,7 @@ const isUnknown = artists.length === 1 && artists[0].toLowerCase() === "unknown"
 
 const pubDate: Date = item.data.pubDate;
 const isoDate = pubDate.toISOString().slice(0, 10);
-const longDate = pubDate.toLocaleDateString('en-GB', {
-  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
-});
+const longDate = formatLongDate(pubDate, locale);
 
 // "This wall over time": only for a wall with at least 2 photos
 const showWall = wall !== undefined && wall.total >= 2;
@@ -42,13 +40,13 @@ const detailWidths = [800, 1600];
 const detailSizes = "(min-width: 768px) calc(100vw - 27rem), calc(100vw - 2rem)";
 
 // Alt templates are UI (plan F5); the place and artist names inside stay as
-// authored. longDate stays en-GB until PR 3 localizes dates (plan F3).
+// authored. longDate follows the page locale (plan F3).
 const alt = isUnknown
   ? t("detail.alt.unknown", { place: item.data.place, date: longDate })
   : t("detail.alt.known", { artists: artists.join(` ${t("detail.alt.and")} `), place: item.data.place });
 ---
 
-<div class="detail" data-index={index} role="dialog" aria-label="Photo viewer">
+<div class="detail" data-index={index} role="dialog" aria-label={t("detail.dialog")}>
   <div class="detail-left">
     <a href={theImage.src} target="_blank" rel="noreferrer noopener">
       <Image src={item.data.image.file} alt={alt} data-index={index} widths={detailWidths} sizes={detailSizes} />
@@ -56,17 +54,17 @@ const alt = isUnknown
   </div>
   <div class="detail-right">
     <div class="controls">
-      <button class="previous-button" type="button" aria-label="Previous photo" data-index={index} disabled>
+      <button class="previous-button" type="button" aria-label={t("detail.previous")} data-index={index} disabled>
         <svg class="arrow-svg" width="48px" height="48px" aria-hidden="true">
           <use xlink:href="#left" />
         </svg>
       </button>
-      <button class="next-button" type="button" aria-label="Next photo" data-index={index}>
+      <button class="next-button" type="button" aria-label={t("detail.next")} data-index={index}>
         <svg class="arrow-svg" width="48px" height="48px" aria-hidden="true">
           <use xlink:href="#right" />
         </svg>
       </button>
-      <button class="close-button" type="button" aria-label="Close">
+      <button class="close-button" type="button" aria-label={t("detail.close")}>
         <svg class="close-svg" width="18px" height="18px" aria-hidden="true">
           <use xlink:href="#close" />
         </svg>
@@ -78,9 +76,9 @@ const alt = isUnknown
     <div class="meta">
       <h2 class="title">{item.data.place}</h2>
       <dl class="fields">
-        <dt class="artists-label">{artists.length === 1 ? "Artist" : "Artists"}</dt>
+        <dt class="artists-label">{artists.length === 1 ? t("detail.artists.one") : t("detail.artists.many")}</dt>
         {isUnknown ? (
-          <dd class="unknown">Unknown</dd>
+          <dd class="unknown">{t("detail.unknown")}</dd>
         ) : (
           <dd class="artists">
             {artists.map((artist: string) => {
@@ -88,7 +86,7 @@ const alt = isUnknown
               // artist keeps the .tag class and data-tag so a click filters.
               const link = artistLinks?.[artist];
               return link ? (
-                <a class="artist-link" href={getRelativeLocaleUrl(locale, `/artists/${link.slug}/`)} aria-label={`About ${link.name}`}>
+                <a class="artist-link" href={getRelativeLocaleUrl(locale, `/artists/${link.slug}/`)} aria-label={t("detail.aboutArtist", { name: link.name })}>
                   {artist}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
                 </a>
@@ -98,23 +96,23 @@ const alt = isUnknown
             })}
           </dd>
         )}
-        <dt>Date</dt>
+        <dt>{t("detail.date")}</dt>
         <dd><time datetime={isoDate}>{longDate}</time></dd>
       </dl>
       {showWall && (
-        <section class="wall" role="group" aria-label={`Same wall, photo ${wall.position + 1} of ${wall.total}`}>
+        <section class="wall" role="group" aria-label={t("detail.wall.group", { position: wall.position + 1, total: wall.total })}>
           <div class="wall-header">
-            <span class="wall-label">This wall over time</span>
-            <span class="wall-count">{wall.position + 1} of {wall.total}</span>
+            <span class="wall-label">{t("detail.wall.label")}</span>
+            <span class="wall-count">{t("detail.wall.count", { position: wall.position + 1, total: wall.total })}</span>
           </div>
           <div class:list={["wall-timeline", { compact: !wallClickable }]}>
             <ol class="wall-track">
               {wall.members.map((member, i) => (
                 <li class="wall-step" style={dotLeft(i)}>
                   {i === wall.position ? (
-                    <span class="wall-dot current" aria-current="true"><span class="visually-hidden">{formatLongDate(member.pubDate)} (this photo)</span></span>
+                    <span class="wall-dot current" aria-current="true"><span class="visually-hidden">{formatLongDate(member.pubDate, locale)} {t("detail.wall.thisPhoto")}</span></span>
                   ) : wallClickable ? (
-                    <button type="button" class="wall-dot" data-wall-target={member.index} aria-label={formatLongDate(member.pubDate)}></button>
+                    <button type="button" class="wall-dot" data-wall-target={member.index} aria-label={formatLongDate(member.pubDate, locale)}></button>
                   ) : (
                     <span class="wall-dot"></span>
                   )}
@@ -128,24 +126,24 @@ const alt = isUnknown
           </div>
           <div class="wall-nav">
             {wallPrev ? (
-              <button type="button" class="wall-button wall-prev" data-wall-target={wallPrev.index} aria-label={`Earlier on this wall, ${formatLongDate(wallPrev.pubDate)}`}>
+              <button type="button" class="wall-button wall-prev" data-wall-target={wallPrev.index} aria-label={t("detail.wall.earlier", { date: formatLongDate(wallPrev.pubDate, locale) })}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-                {formatShortDate(wallPrev.pubDate)}
+                {formatShortDate(wallPrev.pubDate, locale)}
               </button>
             ) : (
               <button type="button" class="wall-button wall-prev" disabled>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
-                Earlier
+                {t("detail.wall.earlierButton")}
               </button>
             )}
             {wallNext ? (
-              <button type="button" class="wall-button wall-next" data-wall-target={wallNext.index} aria-label={`Later on this wall, ${formatLongDate(wallNext.pubDate)}`}>
-                {formatShortDate(wallNext.pubDate)}
+              <button type="button" class="wall-button wall-next" data-wall-target={wallNext.index} aria-label={t("detail.wall.later", { date: formatLongDate(wallNext.pubDate, locale) })}>
+                {formatShortDate(wallNext.pubDate, locale)}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
               </button>
             ) : (
               <button type="button" class="wall-button wall-next" disabled>
-                Later
+                {t("detail.wall.laterButton")}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
               </button>
             )}
@@ -155,7 +153,7 @@ const alt = isUnknown
       )}
       <a class="map-link" href={geoUrl} target="_blank" rel="noreferrer noopener">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-        See on the map
+        {t("detail.map")}
       </a>
     </div>
   </div>
