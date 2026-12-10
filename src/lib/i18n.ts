@@ -31,3 +31,21 @@ export function useTranslations(locale: string | undefined) {
     return out;
   };
 }
+
+/**
+ * Splits a translated string around its `{placeholder}` tokens, so a page can
+ * render markup (e.g. a link) in their place without putting HTML in the
+ * dictionary: "made with the {astro} framework" →
+ * ["made with the ", { name: "astro" }, " framework"].
+ */
+export function splitPlaceholders(text: string): Array<string | { name: string }> {
+  const parts: Array<string | { name: string }> = [];
+  let last = 0;
+  for (const m of text.matchAll(/\{(\w+)\}/g)) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    parts.push({ name: m[1] });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}

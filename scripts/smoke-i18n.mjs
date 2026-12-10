@@ -7,7 +7,8 @@
 // Playwright's request API (no browser needed, the site is static):
 //   - every pre-existing English URL returns 200 with page-specific English
 //     text (not a word the menu also shows);
-//   - every /fr/ route returns 200, <html lang="fr"> and a noindex meta;
+//   - every /fr/ route returns 200, <html lang="fr"> and a noindex meta, shows
+//     its French text and none of the matching English text (PR 2);
 //   - on EVERY page of both locales, internal URLs (href, data-route and the
 //     #artist-links payload base used by the gallery script) stay in the
 //     page's locale: under /fr/ on French pages, never under /fr/ on English
@@ -63,9 +64,9 @@ async function serve() {
 // marker cannot be satisfied by the menu or layout shared by every page.
 const EN_PAGES = [
   ["/", ["<title>Galleries</title>", "I'm passionate about fonts and street art"]],
-  ["/streetart", ["<title>Street Art Gallery</title>", 'id="items-grid"']],
+  ["/streetart", ["<title>Street Art Gallery</title>", 'id="items-grid"', 'alt="Work by ']],
   ["/fonts", ["<title>Fonts Gallery</title>", 'id="items-grid"']],
-  ["/about", ["<title>About</title>", "Welcome to my galleries web site."]],
+  ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", 'href="https://astro.build"']],
   ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist"]],
 ];
 // RSS feeds are XML, not HTML pages: no lang attribute, English content only (plan F6).
@@ -73,7 +74,31 @@ const EN_FEEDS = [
   ["/fonts/rss.xml", "Fonts Gallery"],
   ["/streetart/rss.xml", "Street Art Gallery"],
 ];
-const FR_PAGES = ["/fr/", "/fr/streetart", "/fr/fonts", "/fr/about", "/fr/artists/ador"];
+// [url, French markers that must appear, English markers that must not].
+// The artist page gets its French strings in PR 3: only its title is checked.
+const FR_PAGES = [
+  ["/fr/", ["<title>Galeries</title>", "Je suis passionné de typographie", "Galerie Street Art"], ["I'm passionate about fonts"]],
+  ["/fr/streetart", ["<title>Galerie Street Art</title>", 'id="items-grid"', 'alt="Œuvre de '], ['alt="Work by ']],
+  ["/fr/fonts", ["<title>Galerie Fonts</title>", 'id="items-grid"'], ["<title>Fonts Gallery</title>"]],
+  [
+    "/fr/about",
+    ["<title>À propos</title>", "Bienvenue sur mon site de galeries.", "Journal des modifications", "Ajout de la navigation au clavier", 'href="https://astro.build"'],
+    ["Welcome to my galleries web site.", "Changelog<", "Added new street arts"],
+  ],
+  ["/fr/artists/ador", ["<title>Ador</title>"], []],
+];
+
+// Astro escapes ' and & in expressions ({t("…")}): undo the entities so a
+// marker matches the text a visitor reads, wherever it comes from.
+function decode(html) {
+  return html
+    .replaceAll("&#39;", "'")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+}
 
 const failures = [];
 function check(name, cond, detail = "") {
@@ -105,7 +130,7 @@ try {
     const resp = await ctx.get(url);
     const body = await resp.text();
     check(`EN 200 ${url}`, resp.status() === 200, `status ${resp.status()}`);
-    for (const marker of markers) check(`EN content ${url}: ${marker}`, body.includes(marker), "missing");
+    for (const marker of markers) check(`EN content ${url}: ${marker}`, decode(body).includes(marker), "missing");
     check(`EN lang ${url}`, body.includes('lang="en"'), "missing lang=en");
   }
 
@@ -116,17 +141,20 @@ try {
     check(`EN feed content ${url}`, body.includes(marker), `missing "${marker}"`);
   }
 
-  for (const url of FR_PAGES) {
+  for (const [url, present, absent] of FR_PAGES) {
     const resp = await ctx.get(url);
     const body = await resp.text();
+    const text = decode(body);
     check(`FR 200 ${url}`, resp.status() === 200, `status ${resp.status()}`);
+    for (const marker of present) check(`FR content ${url}: ${marker}`, text.includes(marker), "missing");
+    for (const marker of absent) check(`FR no English ${url}: ${marker}`, !text.includes(marker), "still present");
     check(`FR lang ${url}`, body.includes('lang="fr"'), "missing lang=fr");
     check(`FR noindex ${url}`, /name="robots" content="noindex"/.test(body), "missing noindex");
   }
 
   // Locale invariant on every page, not only the homes (plan F14).
   const found = new Set();
-  const pages = [...EN_PAGES.map(([url]) => [url, "en"]), ...FR_PAGES.map((url) => [url, "fr"])];
+  const pages = [...EN_PAGES.map(([url]) => [url, "en"]), ...FR_PAGES.map(([url]) => [url, "fr"])];
   for (const [url, locale] of pages) {
     const urls = internalUrls(await (await ctx.get(url)).text());
     urls.forEach((u) => found.add(u));
