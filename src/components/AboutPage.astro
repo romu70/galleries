@@ -5,7 +5,7 @@ const locale = currentLocale(Astro.currentLocale);
 const t = useTranslations(locale);
 // Changelog months, newest first. Month headings stay ISO YYYY-MM in both
 // locales (plan F3); each month's entries are one dictionary key, one line each.
-const months = ["2026-11", "2026-08", "2026-05", "2026-04", "2025-12", "2025-10", "2025-06", "2024-08"] as const;
+const months = ["2026-12", "2026-11", "2026-08", "2026-05", "2026-04", "2025-12", "2025-10", "2025-06", "2024-08"] as const;
 // Links inside the about.p4 paragraph, rendered in place of its placeholders.
 const links: Record<string, { href: string; text: string }> = {
   astro: { href: "https://astro.build", text: "Astro" },

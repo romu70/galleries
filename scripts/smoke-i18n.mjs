@@ -78,7 +78,7 @@ const EN_PAGES = [
   ["/", ["<title>Galleries</title>", "I'm passionate about fonts and street art"]],
   ["/streetart", ["<title>Street Art Gallery</title>", 'id="items-grid"', 'alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "See on the map", ">unknown</span>", 'aria-label="About Ador"']],
   ["/fonts", ["<title>Fonts Gallery</title>", 'id="items-grid"']],
-  ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", 'href="https://astro.build"']],
+  ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", "Added a French version of the site, with a language switcher", 'href="https://astro.build"']],
   ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist", ">Artist<", "Based in Nantes", "Website", "Last photo"]],
 ];
 // RSS feeds are XML, not HTML pages: no lang attribute, English content only (plan F6).
@@ -97,8 +97,8 @@ const FR_PAGES = [
   ["/fr/fonts", ["<title>Galerie Typo</title>", 'id="items-grid"'], ["<title>Fonts Gallery</title>"]],
   [
     "/fr/about",
-    ["<title>À propos</title>", "Bienvenue sur mon site de galeries.", "Mises à jour", "Ajout de la navigation au clavier", 'href="https://astro.build"'],
-    ["Welcome to my galleries web site.", "Changelog<", "Added new street arts"],
+    ["<title>À propos</title>", "Bienvenue sur mon site de galeries.", "Mises à jour", "Ajout de la navigation au clavier", "Ajout d'une version française du site, avec un sélecteur de langue", 'href="https://astro.build"'],
+    ["Welcome to my galleries web site.", "Changelog<", "Added new street arts", "Added a French version"],
   ],
   [
     "/fr/artists/ador",
