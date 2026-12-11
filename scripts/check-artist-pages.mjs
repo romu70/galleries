@@ -426,12 +426,15 @@ async function checkPr4(browser, baseUrl) {
       if (icon && Math.round(icon.width) !== 18) errors.push(`.wall-button icon is ${Math.round(icon.width)} px, expected 18`);
     }
 
-    // Controls: close icon 18 px; prev/next chevrons at the close icon's optical
-    // size (48 px box for a 6/20 glyph vs 16/20 at 18 px).
+    // Controls: close icon 18 px; prev/next chevrons render at 42 px: the 48 px
+    // SVG shrinks inside the 44 px button (1 px border). Romu preferred 42 px to
+    // the 48 px optical match of plan section 5.1 (PR #103, 2026-12-11).
     const closeIcon = await open.locator(".close-svg").first().boundingBox();
-    if (closeIcon && Math.round(closeIcon.width) !== 18) errors.push(`.close-svg is ${Math.round(closeIcon.width)} px, expected 18`);
+    if (!closeIcon) errors.push(".close-svg not visible in the open detail view");
+    else if (Math.round(closeIcon.width) !== 18) errors.push(`.close-svg is ${Math.round(closeIcon.width)} px, expected 18`);
     const arrowIcon = await open.locator(".arrow-svg").first().boundingBox();
-    if (arrowIcon && Math.round(arrowIcon.width) !== 48) errors.push(`.arrow-svg is ${Math.round(arrowIcon.width)} px, expected 48 (optical match for the close icon)`);
+    if (!arrowIcon) errors.push(".arrow-svg not visible in the open detail view");
+    else if (Math.round(arrowIcon.width) !== 42) errors.push(`.arrow-svg is ${Math.round(arrowIcon.width)} px, expected 42`);
 
     // Map link icon 18 px.
     const mapIcon = await open.locator(".map-link svg").first().boundingBox();
