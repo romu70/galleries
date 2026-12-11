@@ -2,6 +2,7 @@
 
 Single, self-contained reference for implementing artist pages. Decisions taken with Romu on 2026-12-02 and 2026-12-04 win over any older notes. Section 5 is the visual spec; it is complete without the design canvas. The canvas ("Galleries — Artist pages UI", Romu's claude.ai artifacts) is background only.
 
+Revision 5 (2026-12-11): section 4, PR 4 item 3: the previous / next arrows stay as they render, 42 px, not the 48 px optical match that PR 4 aimed for (Romu — chat claude 2026-12-11, #103). No change to the site.
 Revision 4 (2026-12-04): O1 decided yes. The artist page gets a filled "See <name>'s photos →" button that opens the street art gallery filtered on the artist through ?artist=<slug> (A19, A20). Both are added to PR 3. O2 confirmed.
 Revision 3 (2026-12-04): design review. The artist page has no photo grid; it shows a figures line instead (photo count, date of the last photo). In the detail view, each artist is a small button: "Ador →" opens the artist page when the artist has one, a plain "Gaëts" filters the gallery otherwise; label "Artist" / "Artists". "About <name> →" is right-aligned in the filter bar. A site-wide button rule (section 5.1) is added, with its own PR for the components that already exist. Dropped: Gallery reuse on the artist page, the showWalls and currentArtist props, the wall-section rule (rev 2 A8, A15).
 Revision 2 (2026-12-04): chips always filter; artist page reached through separate links; ?artist= dropped; back link added.
@@ -122,7 +123,7 @@ Done when (Playwright):
 Brings the existing UI in line with section 5.1. No behaviour change.
 1. Wall date buttons (.wall-button in Detail.astro): border-radius 8px → 22px (fully rounded); their arrow icons 16 → 18 px.
 2. Map link (.map-link): icon 16 → 18 px.
-3. Close button: icon 16 → 18 px. Previous / next: their arrow symbols render at 24 px today; bring them to the same optical size as the close icon (18 px if the symbol has no inner padding; check side by side).
+3. Close button: icon 16 → 18 px. Previous / next: their arrow symbols render at 24 px today; bring them to the same optical size as the close icon (18 px if the symbol has no inner padding; check side by side). As built: the arrow SVG is 48 px (`src/components/Detail.astro:58,63`) but renders at 42 px, shrunk inside the 44 px button with its 1 px border, so the chevron is slightly smaller than the optical match. Romu prefers it at 42 px (Romu — chat claude 2026-12-11, #103); `scripts/check-artist-pages.mjs` asserts 42 px.
 4. Filter clear (#filter-clear in Gallery.astro): 1.4rem → 32 px circle; replace the "✕" character with a 14 px stroke icon (same drawing as the close icon).
 
 Done when (Playwright): every element listed above has the size and radius of section 5.1; the "This wall over time" states still render as in docs/wall-design/ apart from the corner radius; keyboard use unchanged.
