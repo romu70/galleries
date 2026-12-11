@@ -57,5 +57,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # The switcher checks (plan F12, PR 3b) run in Chromium; the version
+      # matches the playwright package installed by npm ci.
+      - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: node scripts/smoke-i18n.mjs

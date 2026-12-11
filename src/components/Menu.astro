@@ -85,6 +85,14 @@ const t = useTranslations(locale);
     }
   }
 
+  /* Room for the language switcher at the right end of the row
+     (LanguageSwitcher.astro): from 1024px the centred menu leaves enough. */
+  @media (min-width: 768px) and (max-width: 1023px) {
+    #menu {
+      margin-right: max(10%, 7rem);
+    }
+  }
+
   @media (min-width: 1024px) {
     #menu {
       width: 70%;

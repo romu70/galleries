@@ -1,0 +1,102 @@
+---
+// Language switcher (plan F12): "EN · FR", the current locale as plain text
+// marked aria-current, the other one a link to the same page in that locale.
+// Rendered by Header.astro outside #menu, so it stays visible on phones
+// without opening the hamburger. No language detection, redirect or stored
+// preference (F12 d).
+import { getRelativeLocaleUrl } from "astro:i18n";
+import { currentLocale, locales, pathWithoutLocale, useTranslations } from "../lib/i18n";
+
+const locale = currentLocale(Astro.currentLocale);
+const t = useTranslations(locale);
+const path = pathWithoutLocale(Astro.url.pathname);
+---
+
+<nav class="language-switcher" aria-label={t("switcher.label")}>
+  {locales.map((l, i) => (
+    <>
+      {i > 0 && <span class="separator" aria-hidden="true">·</span>}
+      {l === locale ? (
+        <span class="current" aria-current="true" lang={l}>{l.toUpperCase()}</span>
+      ) : (
+        <a href={getRelativeLocaleUrl(l, path)} hreflang={l} lang={l} data-switch-locale>{l.toUpperCase()}</a>
+      )}
+    </>
+  ))}
+</nav>
+
+<script>
+  // Keep the ?artist= filter across the switch (F12 c): it is the only view
+  // state in the URL, and no other query parameter is carried. The href is
+  // set on load and refreshed before any use (hover, focus, touch, click,
+  // context menu), so middle-click, "open in new tab" and "copy link" get it
+  // too. The gallery drops ?artist= from the URL when that filter is cleared
+  // or replaced (Gallery.astro), so a cleared filter does not come back.
+  // Without JavaScript the plain link still works.
+  document.querySelectorAll<HTMLAnchorElement>("a[data-switch-locale]").forEach((a) => {
+    const path = a.pathname;
+    const sync = () => {
+      const artist = new URLSearchParams(location.search).get("artist");
+      a.href = artist ? `${path}?artist=${encodeURIComponent(artist)}` : path;
+    };
+    sync();
+    for (const type of ["pointerenter", "focus", "touchstart", "mousedown", "contextmenu", "click"]) {
+      a.addEventListener(type, sync, { passive: true });
+    }
+  });
+</script>
+
+<style>
+  .language-switcher {
+    position: absolute;
+    top: 0;
+    right: 0.5rem;
+    z-index: 99;
+    display: flex;
+    align-items: center;
+    font-size: 1.2rem;
+    font-weight: 200;
+    color: var(--main-color);
+  }
+
+  .language-switcher a,
+  .language-switcher .current {
+    padding: 0.5rem;
+    color: var(--main-color);
+  }
+
+  .language-switcher a {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .language-switcher a:hover,
+  .language-switcher a:focus {
+    background-color: var(--main-color);
+    color: var(--active-background-color);
+  }
+
+  .language-switcher .current {
+    font-weight: 500;
+  }
+
+  /* On phones the open photo is full screen and the header is pinned above
+     it (Header.astro): pin the switcher the same way so it stays reachable. */
+  @media screen and (max-width: 767px) {
+    :global(body.detail-open) .language-switcher {
+      position: fixed;
+      background-color: var(--active-background-color);
+    }
+  }
+
+  @media screen and (min-width: 768px) {
+    .language-switcher {
+      right: 1rem;
+    }
+
+    .language-switcher a,
+    .language-switcher .current {
+      padding: 1rem 0.5rem;
+    }
+  }
+</style>

@@ -4,21 +4,30 @@
 // Serves dist/ on loopback at the ROOT "/" (the site is served from the root
 // since PR #84 — do not copy the outdated BASE_PATH = "/galleries/" from
 // measure-load.mjs / check-artist-pages.mjs), then asserts over HTTP with
-// Playwright's request API (no browser needed, the site is static):
+// Playwright's request API, plus a short Chromium pass for the switcher (PR 3b):
 //   - every pre-existing English URL returns 200 with page-specific English
 //     text (not a word the menu also shows);
-//   - every /fr/ route returns 200, <html lang="fr"> and a noindex meta, shows
-//     its French text and none of the matching English text (PR 2, PR 3a);
+//   - every /fr/ route returns 200 and <html lang="fr">, shows its French text
+//     and none of the matching English text (PR 2, PR 3a); since PR 3b no page
+//     is noindex, and every page has absolute hreflang alternates (en, fr,
+//     x-default) including itself, and the language switcher (F12) pointing
+//     at the same page in the other locale;
 //   - PR 3a: long dates follow the page language, artist figures use the
 //     locale's plural rule (F9), and every artist page shows the bio the
 //     artist files call for, marked with its language (F13).
 //   - on EVERY page of both locales, internal URLs (href, data-route and the
 //     #artist-links payload base used by the gallery script) stay in the
 //     page's locale: under /fr/ on French pages, never under /fr/ on English
-//     ones; every internal URL found returns 200.
+//     ones; every internal URL found returns 200. The switcher's link is the
+//     one exception, checked on its own;
+//   - in Chromium at 375px: the switcher is visible without opening the
+//     hamburger, also with a photo open; it keeps ?artist= across the switch;
+//     at 320-1920px it overlaps no menu item, hamburger, heading or back link.
 // Usage: npm run build && node scripts/smoke-i18n.mjs
+// The Chromium pass needs a browser: `npx playwright install chromium` (CI
+// does it); CHROMIUM_PATH=<binary> uses another one.
 
-import { request } from "playwright";
+import { chromium, request } from "playwright";
 import http from "node:http";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -145,8 +154,11 @@ function check(name, cond, detail = "") {
 // Internal URLs a page exposes: href and data-route attributes starting with a
 // single "/", plus the base of the #artist-links payload (the gallery script
 // builds artist URLs from it at runtime, so it never appears as an href).
+// The language switcher is left out: its link leaves the locale on purpose
+// (F12) and is checked on its own below.
+const SWITCHER = /<nav class="language-switcher"[^>]*>([\s\S]*?)<\/nav>/;
 function internalUrls(html) {
-  const attrs = [...html.matchAll(/(?:href|data-route)="([^"]+)"/g)].map((m) => m[1]);
+  const attrs = [...html.replace(SWITCHER, "").matchAll(/(?:href|data-route)="([^"]+)"/g)].map((m) => m[1]);
   const urls = attrs.filter((h) => h.startsWith("/") && !h.startsWith("//"));
   const payload = html.match(/<script type="application\/json" id="artist-links">([^<]*)<\/script>/);
   if (payload) urls.push(`${JSON.parse(payload[1]).base}/artists/`);
@@ -156,6 +168,75 @@ function internalUrls(html) {
 // Shared assets (favicon, /_astro/) are intentionally root-based, not locale links.
 const isPageUrl = (u) => !u.startsWith("/_astro/") && u !== "/favicon.svg";
 
+const SITE = "https://streetgalleries.art"; // astro.config.mjs `site`
+
+// F12 in a real browser: what the request API cannot see (layout, script).
+async function browserChecks(baseUrl) {
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  try {
+    const visible = (page) =>
+      page.evaluate(() => {
+        const el = document.querySelector(".language-switcher");
+        if (!el) return false;
+        const r = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && style.visibility === "visible" && el.contains(top);
+      });
+
+    const phone = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    for (const url of ["/streetart/", "/fr/streetart/"]) {
+      await phone.goto(baseUrl + url);
+      check(`browser 375px ${url}: switcher visible, menu closed`, (await visible(phone)) && !(await phone.locator("#menu.expanded").count()), "hidden or covered");
+      // A photo far down the page: the window is scrolled, so only the pinned
+      // (fixed) switcher can still be on screen.
+      await phone.locator(".thumbnail").nth(6).click();
+      await phone.waitForSelector("body.detail-open");
+      const scrollY = await phone.evaluate(() => scrollY);
+      check(`browser 375px ${url}: switcher visible with a photo open (scrollY ${scrollY})`, scrollY > 0 && (await visible(phone)), "hidden, covered or page not scrolled");
+    }
+    for (const [from, to] of [["/streetart/?artist=ador", "/fr/streetart/?artist=ador"], ["/fr/streetart/?artist=ador", "/streetart/?artist=ador"]]) {
+      await phone.goto(baseUrl + from);
+      const toPath = new URL(baseUrl + to).pathname;
+      await Promise.all([phone.waitForURL((u) => u.pathname === toPath), phone.locator(".language-switcher a").click()]);
+      check(`browser switch ${from} -> ${to}`, phone.url() === baseUrl + to, phone.url());
+    }
+    // The link carries ?artist= only, from page load (middle-click, copy link).
+    await phone.goto(baseUrl + "/streetart/?artist=ador&utm_source=x");
+    const href = await phone.locator(".language-switcher a").getAttribute("href");
+    check(`browser switcher href keeps ?artist= only`, href === "/fr/streetart/?artist=ador", String(href));
+    // A cleared filter leaves the URL, so the switch does not bring it back.
+    await phone.goto(baseUrl + "/streetart/?artist=ador");
+    await phone.locator("#filter-clear").click();
+    const toPath = "/fr/streetart/";
+    await Promise.all([phone.waitForURL((u) => u.pathname === toPath), phone.locator(".language-switcher a").click()]);
+    check(`browser switch after clearing the filter`, phone.url() === baseUrl + toPath, phone.url());
+    await phone.close();
+
+    // No overlap with the header's other controls, from small phones to wide screens.
+    for (const url of ["/", "/streetart/", "/fr/streetart/", "/fr/about/", "/fr/artists/ador/"]) {
+      for (const width of [320, 375, 768, 900, 1024, 1280, 1920]) {
+        const page = await browser.newPage({ viewport: { width, height: 800 } });
+        await page.goto(baseUrl + url);
+        const overlaps = await page.evaluate(() => {
+          const sw = document.querySelector(".language-switcher").getBoundingClientRect();
+          return [...document.querySelectorAll("#menu a, #hamburger, .rss-button, h1, .back-link")]
+            .filter((e) => {
+              const r = e.getBoundingClientRect();
+              const hidden = getComputedStyle(e).visibility !== "visible" || r.width === 0;
+              return !hidden && !(r.right <= sw.left || r.left >= sw.right || r.bottom <= sw.top || r.top >= sw.bottom);
+            })
+            .map((e) => e.outerHTML.slice(0, 60));
+        });
+        check(`browser ${width}px ${url}: switcher overlaps nothing`, overlaps.length === 0, overlaps.join(" | "));
+        await page.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
 const { server, baseUrl } = await serve();
 const ctx = await request.newContext({ baseURL: baseUrl });
 try {
@@ -164,7 +245,7 @@ try {
     const body = await resp.text();
     check(`EN 200 ${url}`, resp.status() === 200, `status ${resp.status()}`);
     for (const marker of markers) check(`EN content ${url}: ${marker}`, decode(body).includes(marker), "missing");
-    check(`EN lang ${url}`, body.includes('lang="en"'), "missing lang=en");
+    check(`EN lang ${url}`, body.includes('<html lang="en"'), "missing <html lang=en>");
   }
 
   for (const [url, marker] of EN_FEEDS) {
@@ -181,23 +262,49 @@ try {
     check(`FR 200 ${url}`, resp.status() === 200, `status ${resp.status()}`);
     for (const marker of present) check(`FR content ${url}: ${marker}`, text.includes(marker), "missing");
     for (const marker of absent) check(`FR no English ${url}: ${marker}`, !text.includes(marker), "still present");
-    check(`FR lang ${url}`, body.includes('lang="fr"'), "missing lang=fr");
-    check(`FR noindex ${url}`, /name="robots" content="noindex"/.test(body), "missing noindex");
+    check(`FR lang ${url}`, body.includes('<html lang="fr"'), "missing <html lang=fr>");
   }
 
   // Locale invariant on every page, not only the homes (plan F14).
   const found = new Set();
   const pages = [...EN_PAGES.map(([url]) => [url, "en"]), ...FR_PAGES.map(([url]) => [url, "fr"])];
   for (const [url, locale] of pages) {
-    const urls = internalUrls(await (await ctx.get(url)).text());
+    const html = await (await ctx.get(url)).text();
+    const urls = internalUrls(html);
     urls.forEach((u) => found.add(u));
     const pageUrls = urls.filter(isPageUrl);
     check(`${url}: found internal page URLs`, pageUrls.length > 0, "none found");
     const wrong =
       locale === "fr"
         ? pageUrls.filter((u) => !u.startsWith("/fr/"))
-        : pageUrls.filter((u) => u.startsWith("/fr/") || u === "/fr"); // switcher ships in PR 3
+        : pageUrls.filter((u) => u.startsWith("/fr/") || u === "/fr");
     check(`${url}: page URLs stay in locale "${locale}"`, wrong.length === 0, wrong.join(", "));
+
+    // Same page in each locale: "/fr/streetart" <-> "/streetart/".
+    const enPath = (url.replace(/^\/fr(?=\/|$)/, "") || "/").replace(/\/?$/, "/");
+    const pathIn = { en: enPath, fr: enPath === "/" ? "/fr/" : `/fr${enPath}` };
+    const other = locale === "fr" ? "en" : "fr";
+
+    // PR 3b: no noindex; hreflang alternates absolute, self included (F3).
+    check(`${url}: no noindex`, !/name="robots" content="noindex"/.test(html), "noindex still present");
+    const alternates = Object.fromEntries([...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)].map((m) => [m[1], m[2]]));
+    const expectedAlt = { en: SITE + pathIn.en, fr: SITE + pathIn.fr, "x-default": SITE + pathIn.en };
+    check(`${url}: hreflang alternates`, JSON.stringify(alternates) === JSON.stringify(expectedAlt), JSON.stringify(alternates));
+
+    // PR 3b: the switcher (F12) on every page.
+    const sw = html.match(SWITCHER);
+    check(`${url}: switcher present`, sw !== null, "no switcher");
+    const label = { en: "Language", fr: "Langue" }[locale];
+    check(`${url}: switcher label`, sw !== null && sw[0].includes(`aria-label="${label}"`), `expected ${label}`);
+    const current = sw?.[1].match(/<span class="current" aria-current="true" lang="([a-z]+)"[^>]*>([A-Z]+)<\/span>/);
+    check(`${url}: switcher marks ${locale} as current`, current?.[1] === locale && current?.[2] === locale.toUpperCase(), String(current?.[0]));
+    const swLinks = [...(sw?.[1] ?? "").matchAll(/<a href="([^"]+)" hreflang="([a-z]+)" lang="([a-z]+)"/g)];
+    check(
+      `${url}: switcher links to ${pathIn[other]}`,
+      swLinks.length === 1 && swLinks[0][1] === pathIn[other] && swLinks[0][2] === other && swLinks[0][3] === other,
+      JSON.stringify(swLinks.map((m) => m.slice(1))),
+    );
+    if (swLinks[0]) found.add(swLinks[0][1]);
   }
   // Every internal URL found resolves (the payload base is a prefix, not a page).
   for (const u of [...found].filter((u) => !u.endsWith("/artists/")).sort()) {
@@ -237,6 +344,8 @@ try {
       }
     }
   }
+
+  await browserChecks(baseUrl);
 } finally {
   await ctx.dispose();
   server.close();
