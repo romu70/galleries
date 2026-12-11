@@ -4,6 +4,8 @@ name: PR checks
 #   1. npm run build (astro check + astro build)
 #   2. unit tests for repo scripts
 #   3. mechanical checks on plans changed in the PR (scripts/check-plan.mjs)
+#   4. i18n smoke test and artist pages checks on the built site, in Chromium
+#      (scripts/smoke-i18n.mjs, scripts/check-artist-pages.mjs)
 
 on:
   pull_request:
