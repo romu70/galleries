@@ -62,3 +62,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: node scripts/smoke-i18n.mjs
+      # Artist pages, detail view and button-size checks (docs/artist-pages-plan.md).
+      - run: node scripts/check-artist-pages.mjs
