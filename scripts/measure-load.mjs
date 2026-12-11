@@ -4,9 +4,9 @@
 //
 // Usage (from the site repo root):
 //   npm run build && node scripts/measure-load.mjs
-//   node scripts/measure-load.mjs https://romu70.github.io/galleries/
+//   node scripts/measure-load.mjs https://streetgalleries.art/
 //
-// Without an argument, dist/ is served locally under /galleries/.
+// Without an argument, dist/ is served locally at the root, like the site.
 // Each scenario runs in a fresh browser context (cold cache).
 
 import fs from "node:fs";
@@ -16,7 +16,7 @@ import { chromium, devices } from "playwright";
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
-const BASE_PATH = "/galleries/";
+const BASE_PATH = "/"; // the site is served at the domain root (streetgalleries.art)
 const PAGES = ["streetart/", "fonts/"];
 const DEVICES = {
   "Desktop 1440×900": { viewport: { width: 1440, height: 900 } },
@@ -43,7 +43,7 @@ const MIME = {
   ".woff": "font/woff",
 };
 
-// Static server for dist/, mounted under BASE_PATH like GitHub Pages.
+// Static server for dist/, mounted at BASE_PATH like the live site.
 function serveDist() {
   if (!fs.existsSync(path.join(DIST, "index.html"))) {
     console.error("dist/ not found: run `npm run build` first, or pass a base URL.");
@@ -138,7 +138,7 @@ async function main() {
     baseUrl = local.baseUrl;
   }
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const rows = [];
   try {
     for (const p of PAGES) {

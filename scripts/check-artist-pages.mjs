@@ -18,7 +18,7 @@ import { ARTIST_SLUG_PATTERN, normalizeName, normalizedNameKeys } from "../src/l
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
-const BASE_PATH = "/galleries/";
+const BASE_PATH = "/"; // the site is served at the domain root (streetgalleries.art)
 const ARTISTS_DIR = path.join(ROOT, "src/content/artists");
 const STREETARTS_DIR = path.join(ROOT, "src/content/streetarts");
 
@@ -225,7 +225,7 @@ async function checkArtistPages(browser, baseUrl) {
         errors.push(`/artists/${artist.slug}/: expected one .bio element`);
       }
       const backHref = await page.locator("#back-link").getAttribute("href");
-      if (backHref !== "/galleries/streetart/") errors.push(`/artists/${artist.slug}/: back link href is "${backHref}", expected "/galleries/streetart/"`);
+      if (backHref !== "/streetart/") errors.push(`/artists/${artist.slug}/: back link href is "${backHref}", expected "/streetart/"`);
       const linkButtons = page.locator(".link-button");
       const nLinks = linkButtons.count();
       if ((await nLinks) !== (artist.data.links ?? []).length) {
@@ -287,9 +287,13 @@ async function checkPr3(browser, baseUrl) {
           errors.push("detail of an Ador photo: no a.artist-link");
         } else {
           const href = await link.getAttribute("href");
-          if (href !== "/galleries/artists/ador/") errors.push(`detail artist link href is "${href}", expected "/galleries/artists/ador/"`);
-          const box = await link.boundingBox();
-          if (box && Math.round(box.height) !== 32) errors.push(`detail artist link is ${Math.round(box.height)} px high, expected 32`);
+          if (href !== "/artists/ador/") errors.push(`detail artist link href is "${href}", expected "/artists/ador/"`);
+          // Measured in the open detail view: in a hidden one the box is null.
+          await adorItem.locator(".thumbnail").click();
+          await page.locator(".detail.open").waitFor({ state: "visible", timeout: 5000 });
+          const box = await page.locator(".detail.open a.artist-link").first().boundingBox();
+          if (!box) errors.push("detail artist link not visible in the open detail view");
+          else if (Math.round(box.height) !== 32) errors.push(`detail artist link is ${Math.round(box.height)} px high, expected 32`);
         }
       }
     } finally {
@@ -313,7 +317,7 @@ async function checkPr3(browser, baseUrl) {
       if (await about.isHidden()) errors.push(`?artist=${artist.slug}: #filter-artist-link hidden, expected visible`);
       else {
         const href = await about.getAttribute("href");
-        if (href !== `/galleries/artists/${artist.slug}/`) errors.push(`?artist=${artist.slug}: About link href is "${href}"`);
+        if (href !== `/artists/${artist.slug}/`) errors.push(`?artist=${artist.slug}: About link href is "${href}"`);
         const label = (await page.locator("#filter-artist-label").textContent()) ?? "";
         if (label !== `About ${artist.data.name}`) errors.push(`?artist=${artist.slug}: About label is "${label}", expected "About ${artist.data.name}"`);
         const aboutBox = await about.boundingBox();
@@ -392,53 +396,69 @@ async function checkPr4(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.goto(new URL("streetart/", baseUrl).href, { waitUntil: "networkidle" });
-    // Open a detail view to reach the controls, wall buttons and map link.
-    await page.locator(".thumbnail").first().click();
-    await page.waitForTimeout(300);
+    // Open the detail view of a photo that is on a wall and has an artist chip
+    // (.tag, clicked below to show #filter-clear), to reach the controls, wall
+    // buttons and map link. Every photo has a hidden .detail in the page, so
+    // the selectors below are scoped to the open one.
+    const candidates = page.locator(".detail:has(.wall-button):has(.tag)");
+    if ((await candidates.count()) === 0) {
+      errors.push("no photo on a wall with an artist chip: the PR 4 checks cannot run");
+      return errors;
+    }
+    const wallIndex = await candidates.first().getAttribute("data-index");
+    await page.locator(`.thumbnail[data-index="${wallIndex}"]`).click();
+    const open = page.locator(".detail.open");
+    await open.waitFor({ state: "visible", timeout: 5000 });
 
-    const size = async (selector) => {
-      const el = page.locator(selector).first();
-      if ((await el.count()) === 0) return null;
-      const box = await el.boundingBox();
-      const style = await el.evaluate((e) => {
-        const s = getComputedStyle(e);
-        return { radius: s.borderRadius, height: s.height, width: s.width };
-      });
-      return { box, style };
+    // Box of the first match, or null when it is missing or hidden (no 30 s
+    // wait on a missing element, and the errors found so far are kept).
+    const boxOf = async (locator) => ((await locator.count()) === 0 ? null : locator.first().boundingBox());
+    const radiusOf = (locator) => locator.first().evaluate((e) => getComputedStyle(e).borderRadius);
+    const iconSize = async (selector, expected, root = open) => {
+      const box = await boxOf(root.locator(selector));
+      if (!box) errors.push(`${selector} not visible`);
+      else if (Math.round(box.width) !== expected) errors.push(`${selector} is ${Math.round(box.width)} px, expected ${expected}`);
     };
 
     // Wall date buttons: 44 px high, fully rounded (22 px), 18 px icon.
-    const wallBtn = await size(".wall-button");
-    if (wallBtn) {
-      if (Math.round(parseFloat(wallBtn.box.height)) !== 44) errors.push(`.wall-button is ${wallBtn.box.height} px high, expected 44`);
-      if (wallBtn.style.radius !== "22px") errors.push(`.wall-button border-radius is ${wallBtn.style.radius}, expected 22px`);
-      const icon = await page.locator(".wall-button svg").first().boundingBox();
-      if (icon && Math.round(icon.width) !== 18) errors.push(`.wall-button icon is ${Math.round(icon.width)} px, expected 18`);
+    const wallBtn = open.locator(".wall-button");
+    const wallBox = await boxOf(wallBtn);
+    if (!wallBox) {
+      errors.push(".wall-button not visible in the open detail view");
+    } else {
+      if (Math.round(wallBox.height) !== 44) errors.push(`.wall-button is ${wallBox.height} px high, expected 44`);
+      const radius = await radiusOf(wallBtn);
+      if (radius !== "22px") errors.push(`.wall-button border-radius is ${radius}, expected 22px`);
+      await iconSize(".wall-button svg", 18);
     }
 
-    // Controls: close icon 18 px; prev/next chevrons at the close icon's optical
-    // size (48 px box for a 6/20 glyph vs 16/20 at 18 px).
-    const closeIcon = await page.locator(".close-svg").first().boundingBox();
-    if (closeIcon && Math.round(closeIcon.width) !== 18) errors.push(`.close-svg is ${Math.round(closeIcon.width)} px, expected 18`);
-    const arrowIcon = await page.locator(".arrow-svg").first().boundingBox();
-    if (arrowIcon && Math.round(arrowIcon.width) !== 48) errors.push(`.arrow-svg is ${Math.round(arrowIcon.width)} px, expected 48 (optical match for the close icon)`);
+    // Controls: close icon 18 px; prev/next chevrons render at 42 px: the 48 px
+    // SVG shrinks inside the 44 px button (1 px border). Romu preferred 42 px to
+    // the 48 px optical match of plan section 5.1 (Romu, chat 2026-12-11).
+    await iconSize(".close-svg", 18);
+    await iconSize(".arrow-svg", 42);
 
     // Map link icon 18 px.
-    const mapIcon = await page.locator(".map-link svg").first().boundingBox();
-    if (mapIcon && Math.round(mapIcon.width) !== 18) errors.push(`.map-link icon is ${Math.round(mapIcon.width)} px, expected 18`);
+    await iconSize(".map-link svg", 18);
 
-    // Filter clear: 32 px circle with a 14 px icon, no text.
-    await page.locator(".tag").first().click();
+    // Filter clear: 32 px circle with a 14 px icon, no text. It is in the
+    // gallery bar, not in the detail view.
+    await open.locator(".tag").first().click();
     await page.waitForTimeout(200);
-    const clear = await size("#filter-clear");
-    if (!clear) {
-      errors.push("#filter-clear not found after filtering");
+    const clearBtn = page.locator("#filter-clear");
+    const clearBox = await boxOf(clearBtn);
+    if (!clearBox) {
+      errors.push("#filter-clear not visible after filtering");
     } else {
-      if (Math.round(parseFloat(clear.style.width)) !== 32) errors.push(`#filter-clear is ${clear.style.width} wide, expected 32px`);
-      if (clear.style.radius !== "16px" && clear.style.radius !== "50%") errors.push(`#filter-clear border-radius is ${clear.style.radius}, expected a 32px circle`);
-      const clearIcon = await page.locator("#filter-clear svg").first().boundingBox();
-      if (clearIcon && Math.round(clearIcon.width) !== 14) errors.push(`#filter-clear icon is ${Math.round(clearIcon.width)} px, expected 14`);
-      const text = (await page.locator("#filter-clear").textContent()) ?? "";
+      const w = Math.round(clearBox.width);
+      const h = Math.round(clearBox.height);
+      // A circle: a square box and a radius of at least half its side (100% is one too).
+      const r = await radiusOf(clearBtn);
+      const isCircle = w === h && (r.endsWith("%") ? parseFloat(r) >= 50 : parseFloat(r) >= w / 2);
+      if (w !== 32 || h !== 32) errors.push(`#filter-clear is ${w}×${h} px, expected 32×32`);
+      if (!isCircle) errors.push(`#filter-clear border-radius is ${r} on ${w}×${h} px, expected a circle`);
+      await iconSize("#filter-clear svg", 14, page);
+      const text = (await clearBtn.textContent()) ?? "";
       if (text.trim() !== "") errors.push(`#filter-clear still has text "${text.trim()}", expected an icon only`);
     }
   } finally {
@@ -456,7 +476,7 @@ async function main() {
   failed ||= fileErrors.length > 0;
 
   const local = await serveDist();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
     const pageErrors = await checkStreetartPage(browser, local.baseUrl);
     for (const err of pageErrors) console.error(`[streetart] ${err}`);

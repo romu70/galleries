@@ -2,8 +2,7 @@
 // Smoke test for the i18n routes (plan docs/french-language-plan.md, PR 1,
 // widened in PR 1b per F14).
 // Serves dist/ on loopback at the ROOT "/" (the site is served from the root
-// since PR #84 — do not copy the outdated BASE_PATH = "/galleries/" from
-// measure-load.mjs / check-artist-pages.mjs), then asserts over HTTP with
+// since PR #84), then asserts over HTTP with
 // Playwright's request API, plus a short Chromium pass for the switcher (PR 3b):
 //   - every pre-existing English URL returns 200 with page-specific English
 //     text (not a word the menu also shows);
