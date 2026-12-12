@@ -4,9 +4,11 @@ import { formatShortDate, formatLongDate, type WallInfo } from '../lib/walls';
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { currentLocale, useTranslations } from "../lib/i18n";
 // import { Debug } from 'astro:components';
-const { item, index, wall, artistLinks } = Astro.props as {
+const { item, index, wall, artistLinks, place } = Astro.props as {
   item: any;
   index: number;
+  // As shown: the country in the page language on street art (Item.astro).
+  place: string;
   wall?: WallInfo;
   artistLinks?: Record<string, { slug: string; name: string }>;
 };
@@ -39,11 +41,11 @@ const dotLeft = (i: number) => showWall ? `left: ${(i / (wall.total - 1)) * 100}
 const detailWidths = [800, 1600];
 const detailSizes = "(min-width: 768px) calc(100vw - 27rem), calc(100vw - 2rem)";
 
-// Alt templates are UI (plan F5); the place and artist names inside stay as
-// authored. longDate follows the page locale (plan F3).
+// Alt templates are UI (plan F5); the city and artist names inside stay as
+// authored, the country follows the page on street art (search plan D16). longDate follows the page locale (plan F3).
 const alt = isUnknown
-  ? t("detail.alt.unknown", { place: item.data.place, date: longDate })
-  : t("detail.alt.known", { artists: artists.join(` ${t("detail.alt.and")} `), place: item.data.place });
+  ? t("detail.alt.unknown", { place, date: longDate })
+  : t("detail.alt.known", { artists: artists.join(` ${t("detail.alt.and")} `), place });
 ---
 
 <div class="detail" data-index={index} role="dialog" aria-label={t("detail.dialog")}>
@@ -74,7 +76,7 @@ const alt = isUnknown
     <hr class="divider" />
 
     <div class="meta">
-      <h2 class="title">{item.data.place}</h2>
+      <h2 class="title">{place}</h2>
       <dl class="fields">
         <dt class="artists-label">{artists.length === 1 ? t("detail.artists.one") : t("detail.artists.many")}</dt>
         {isUnknown ? (

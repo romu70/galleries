@@ -6,7 +6,8 @@ import { getArtistLinksByTag } from "../lib/artists";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { currentLocale, useTranslations } from "../lib/i18n";
 
-const { collection, compare } = Astro.props;
+// search: street art only (search plan D11). Fonts render as before.
+const { collection, compare, search = false } = Astro.props;
 const locale = currentLocale(Astro.currentLocale);
 const t = useTranslations(locale);
 // Sort once: the index of each item is the data-index used by the script,
@@ -39,7 +40,7 @@ const artistLinks = await getArtistLinksByTag(sorted);
   {
     sorted.map((item: any, index: number) => (
       // <Debug {item}/>
-      <Item item={item} index={index} wall={wallInfo.get(item.id)} artistLinks={artistLinks} />
+      <Item item={item} index={index} wall={wallInfo.get(item.id)} artistLinks={artistLinks} search={search} />
     ))
   }
 </div>

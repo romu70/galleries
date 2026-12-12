@@ -5,6 +5,7 @@ import {
   COUNTRY_CODES,
   PLACE_PLACEHOLDER,
   countryCode,
+  localizePlace,
   splitPlace,
   streetartPlaceError,
 } from "../src/lib/countries.mjs";
@@ -60,4 +61,19 @@ test("D10: an unknown country is rejected and points to the table", () => {
 test("a malformed place is rejected", () => {
   assert.match(streetartPlaceError("Nantes"), /must be "City, Country"/);
   assert.match(streetartPlaceError("Nantes, Pays de la Loire, France"), /must be "City, Country"/);
+});
+
+test("D16: localizePlace keeps the city and shows the country in the page language", () => {
+  assert.equal(localizePlace("Napoli, Italia", "en"), "Napoli, Italy");
+  assert.equal(localizePlace("Napoli, Italia", "fr"), "Napoli, Italie");
+  assert.equal(localizePlace("Zaragoza, España", "en"), "Zaragoza, Spain");
+  assert.equal(localizePlace("Zaragoza, España", "fr"), "Zaragoza, Espagne");
+  assert.equal(localizePlace("Rezé, France", "en"), "Rezé, France");
+  assert.equal(localizePlace("Rezé, France", "fr"), "Rezé, France");
+});
+
+test("D16: localizePlace returns an unparsable or unknown place as stored", () => {
+  for (const place of ["Pamplona, Spain", "City, Country", "Nantes", "A, B, C"]) {
+    for (const locale of ["en", "fr"]) assert.equal(localizePlace(place, locale), place, `${locale} ${place}`);
+  }
 });
