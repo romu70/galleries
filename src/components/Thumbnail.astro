@@ -4,7 +4,7 @@ import Date from '../components/Date.astro';
 import Location from '../components/Location.astro';
 import Tag from '../components/Tag.astro';
 
-const { item, index } = Astro.props;
+const { item, index, place } = Astro.props;
 
 // Responsive thumbnail: the browser picks the smallest file that is sharp for
 // the displayed size and the screen density. The visible part of a thumbnail
@@ -50,7 +50,7 @@ const sizes = columns
     </div>
     <div class="thumbnail-metadata-bottom">
       <Date date={item.data.pubDate} />
-      <Location geo={item.data.geo} place={item.data.place} />
+      <Location geo={item.data.geo} place={place} />
     </div>
   </div>
 </div>

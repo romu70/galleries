@@ -1,13 +1,20 @@
 ---
 import Thumbnail from '../components/Thumbnail.astro';
 import Detail from '../components/Detail.astro';
+import { localizePlace } from '../lib/countries.mjs';
+import { currentLocale } from '../lib/i18n';
 // import { Debug } from 'astro:components';
 
-const { item, index, wall, artistLinks } = Astro.props;
+const { item, index, wall, artistLinks, search = false } = Astro.props;
+// The place as shown in the thumbnail, the detail title and the alt text:
+// on street art, the country in the page language (search plan D16).
+const place: string = search
+  ? localizePlace(item.data.place, currentLocale(Astro.currentLocale))
+  : item.data.place;
 ---
 <div class="item" data-index={index} >
-  <Thumbnail item={item} index={index} />
-  <Detail item={item} index={index} wall={wall} artistLinks={artistLinks} />
+  <Thumbnail item={item} index={index} place={place} />
+  <Detail item={item} index={index} wall={wall} artistLinks={artistLinks} place={place} />
 </div>
 
 <script>

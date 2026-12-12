@@ -64,3 +64,20 @@ export function streetartPlaceError(place) {
   }
   return null;
 }
+
+/**
+ * The place as shown on a street-art page: the city as stored, the country in
+ * the page language (plan D10, D16). "Napoli, Italia" -> "Napoli, Italy" (en),
+ * "Napoli, Italie" (fr). A place that does not split, or whose country is not
+ * in the table, is returned as stored (the build rejects those for street art).
+ * @param {string} place
+ * @param {string} locale
+ * @returns {string}
+ */
+export function localizePlace(place, locale) {
+  const parts = splitPlace(place);
+  const code = parts && countryCode(parts.country);
+  if (!parts || !code) return place;
+  const country = new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? parts.country;
+  return `${parts.city}, ${country}`;
+}

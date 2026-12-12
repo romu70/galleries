@@ -14,6 +14,9 @@
 //   - PR 3a: long dates follow the page language, artist figures use the
 //     locale's plural rule (F9), and every artist page shows the bio the
 //     artist files call for, marked with its language (F13).
+//   - search plan PR 2 (D16): on street art the country is in the page
+//     language (thumbnail place, detail title, alt text); fonts keep the
+//     stored place;
 //   - on EVERY page of both locales, internal URLs (href, data-route and the
 //     #artist-links payload base used by the gallery script) stay in the
 //     page's locale: under /fr/ on French pages, never under /fr/ on English
@@ -127,6 +130,19 @@ const DATE_PAGES = [
   ["/fr/streetart", longDate(FR_MONTHS), longDate(EN_MONTHS)],
   ["/artists/ador", longDate(EN_MONTHS), longDate(FR_MONTHS)],
   ["/fr/artists/ador", longDate(FR_MONTHS), longDate(EN_MONTHS)],
+];
+
+// Search plan PR 2 (D16): on street art, the country follows the page language
+// in the thumbnail place, the detail title and the alt text; the city stays as
+// stored. Fonts keep the stored place. [url, places that must show in all
+// three spots (fonts: thumbnail and title, the alt has no place there), stored
+// country spellings that must not show].
+const re = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const PLACE_PAGES = [
+  ["/streetart", ["Napoli, Italy", "Zaragoza, Spain"], [", Italia", ", España", "Italie", "Espagne"]],
+  ["/fr/streetart", ["Napoli, Italie", "Zaragoza, Espagne"], [", Italia", ", España", "Italy", "Spain"]],
+  ["/fonts", ["Pamplona, Spain", "Napoli, Italia"], ["Napoli, Italy", "Napoli, Italie", "Espagne"]],
+  ["/fr/fonts", ["Pamplona, Spain", "Napoli, Italia"], ["Napoli, Italy", "Napoli, Italie", "Espagne"]],
 ];
 
 // Artist files, read directly so the bio check follows the data (plan F13).
@@ -315,6 +331,17 @@ try {
     const text = decode(await (await ctx.get(url)).text());
     check(`dates ${url}: long dates in the page language`, wanted.test(text), "none found");
     check(`dates ${url}: no long date in the other language`, !unwanted.test(text), String(text.match(unwanted)?.[0]));
+  }
+
+  for (const [url, places, absent] of PLACE_PAGES) {
+    const text = decode(await (await ctx.get(url)).text());
+    const streetart = url.endsWith("streetart");
+    for (const place of places) {
+      check(`place ${url}: thumbnail shows "${place}"`, new RegExp(`<div class="location"[^>]*>\\s*<a [^>]*>${re(place)}</a>`).test(text), "missing");
+      check(`place ${url}: detail title shows "${place}"`, new RegExp(`<h2 class="title"[^>]*>${re(place)}</h2>`).test(text), "missing");
+      if (streetart) check(`place ${url}: alt text shows "${place}"`, new RegExp(`alt="[^"]*${re(place)}[^"]*"`).test(text), "missing");
+    }
+    for (const word of absent) check(`place ${url}: no "${word}"`, !text.includes(word), "still present");
   }
 
   for (const artist of await loadArtists()) {
