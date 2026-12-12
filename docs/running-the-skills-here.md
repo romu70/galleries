@@ -1,9 +1,10 @@
 # Running the skills in a plain agent session
 
-How to run the behavior described by `.claude/skills/gallery-ingest` and
-`.claude/skills/gallery-walls` outside a Claude Code cloud session — e.g. in any
-agent environment with a shell, `gh`, and image reading. The `SKILL.md` files
-remain the behavior spec; this page is the plumbing around them.
+How to run the behavior described by `.claude/skills/gallery-ingest`,
+`.claude/skills/gallery-walls` and `.claude/skills/artist-bio` outside a Claude
+Code cloud session — e.g. in any agent environment with a shell, `gh`, and
+image reading. The `SKILL.md` files remain the behavior spec; this page is the
+plumbing around them.
 
 ## Prerequisites
 
@@ -67,6 +68,16 @@ of one wall. The agent drives `scripts/walls.mjs` (`status`, `batch`, `near`,
 shows contact sheets inline in chat for the user's per-group decisions. Before
 committing: `npx astro build` must pass and `node scripts/walls.mjs check` must
 print `"ok": true`. Same branch/PR flow as above (`walls/<YYYY-MM-DD>-<HHMM>`).
+
+## Running artist-bio
+
+Say "here is the bio for <artist>" (or equivalent) and paste the raw bio.
+The agent follows `.claude/skills/artist-bio/SKILL.md`: clean the URLs out of
+the bio, move the Website/Instagram lines into link buttons, write the bio plus
+its French translation to `src/content/artists/<slug>.json` (slug from the
+street-art tag casing), run `npm run build` and `npm run test:scripts`, then
+branch, push and open a draft PR. Only the new artist file is committed —
+never `git add -A`.
 
 ## Safety rails (do not bypass)
 
