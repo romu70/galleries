@@ -2,7 +2,8 @@
 import Item from '../components/Item.astro';
 import Symbols from "../components/Symbols.astro";
 import { getWallMembers } from "../lib/walls";
-import { getArtistLinksByTag } from "../lib/artists";
+import { getArtistLinksByTag, getVisibleArtists } from "../lib/artists";
+import { buildHaystack } from "../lib/gallery-search.mjs";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { currentLocale, useTranslations } from "../lib/i18n";
 
@@ -17,6 +18,10 @@ const wallInfo = getWallMembers(sorted);
 // tag value -> visible artist { slug, name }, for the detail view, the
 // filter bar link and the ?artist= param.
 const artistLinks = await getArtistLinksByTag(sorted);
+// Search (plan PR 3): each photo's normalised searchable text, street art only.
+// Aliases come from visible artist files only: the page never carries an alias
+// of an artist without a page (the name on the photo is on its chip anyway).
+const searchArtists = search ? (await getVisibleArtists()).map((artist) => artist.data) : [];
 ---
 
 <Symbols />
@@ -40,7 +45,7 @@ const artistLinks = await getArtistLinksByTag(sorted);
   {
     sorted.map((item: any, index: number) => (
       // <Debug {item}/>
-      <Item item={item} index={index} wall={wallInfo.get(item.id)} artistLinks={artistLinks} search={search} />
+      <Item item={item} index={index} wall={wallInfo.get(item.id)} artistLinks={artistLinks} search={search} searchText={search ? buildHaystack(item.data, searchArtists) : undefined} />
     ))
   }
 </div>
