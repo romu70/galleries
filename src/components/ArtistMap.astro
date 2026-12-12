@@ -1,0 +1,115 @@
+---
+// Map of an artist's works (docs/artist-map-plan.md, PR 2). Rendered by
+// ArtistPage after the header, only when the artist has at least one pin
+// (D10, D13). Pins are computed at build time (D4) and embedded as JSON; the
+// map library, its style and the tiles load when the section nears the
+// viewport (D6).
+import { getImage } from "astro:assets";
+import { getRelativeLocaleUrl } from "astro:i18n";
+import type { CollectionEntry } from "astro:content";
+import { bounds, type Pin } from "../lib/artist-map.mjs";
+import { formatLongDate } from "../lib/walls";
+import { currentLocale, useTranslations } from "../lib/i18n";
+
+type Streetart = CollectionEntry<"streetarts">;
+export interface MapPhoto {
+  id: string;
+  pubDate: Date;
+  geo: string;
+  wall?: string | null;
+  image: Streetart["data"]["image"]["file"];
+}
+
+interface Props {
+  name: string;
+  slug: string;
+  pins: Pin<MapPhoto>[];
+}
+
+const { name, slug, pins } = Astro.props;
+const locale = currentLocale(Astro.currentLocale);
+const t = useTranslations(locale);
+const label = t("artistMap.label", { name });
+
+const data = {
+  bounds: bounds(pins),
+  galleryUrl: `${getRelativeLocaleUrl(locale, "/streetart/")}?artist=${encodeURIComponent(slug)}`,
+  // MapLibre UI strings (map option `locale`), keys as in maplibre-gl 6.22
+  // src/ui/default_locale.ts.
+  maplibreLocale: {
+    "Map.Title": label,
+    "Marker.Title": t("artistMap.marker"),
+    "Popup.Close": t("artistMap.popupClose"),
+    "AttributionControl.ToggleAttribution": t("artistMap.toggleAttribution"),
+    "AttributionControl.MapFeedback": t("artistMap.mapFeedback"),
+    "CooperativeGesturesHandler.WindowsHelpText": t("artistMap.gesture.windows"),
+    "CooperativeGesturesHandler.MacHelpText": t("artistMap.gesture.mac"),
+    "CooperativeGesturesHandler.MobileHelpText": t("artistMap.gesture.mobile"),
+  },
+  pins: await Promise.all(
+    pins.map(async (pin) => ({
+      lat: pin.lat,
+      lon: pin.lon,
+      photos: await Promise.all(
+        pin.photos.map(async (photo) => {
+          const thumb = await getImage({ src: photo.image, width: 160, format: "webp" });
+          return {
+            id: photo.id,
+            date: photo.pubDate.toISOString().slice(0, 10),
+            dateText: formatLongDate(photo.pubDate, locale),
+            thumb: thumb.src,
+          };
+        }),
+      ),
+    })),
+  ),
+};
+---
+
+<section id="artist-map" class="artist-map" aria-label={label}>
+  <div class="artist-map-canvas"></div>
+</section>
+<script type="application/json" id="artist-map-data" set:html={JSON.stringify(data)}></script>
+
+<script>
+  import { initArtistMap } from "../lib/artist-map-client";
+
+  const section = document.getElementById("artist-map");
+  const dataElement = document.getElementById("artist-map-data");
+  if (section && dataElement) {
+    // D6: nothing is requested until the section is close to the viewport.
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        initArtistMap(section, JSON.parse(dataElement.textContent ?? "{}"));
+      },
+      { rootMargin: "100px 0px" },
+    );
+    observer.observe(section);
+  }
+</script>
+
+<style>
+  .artist-map {
+    max-width: 1100px;
+    /* D14: fixed height, so the page does not move when the map loads. */
+    height: 480px;
+    margin: 56px auto 0;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #383838;
+  }
+
+  .artist-map-canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  @media screen and (max-width: 767px) {
+    .artist-map {
+      height: 400px;
+      margin-top: 40px;
+    }
+  }
+</style>

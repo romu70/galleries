@@ -1,6 +1,9 @@
 ---
 import Page from "../layouts/Page.astro";
-import { getArtistFigures, type ArtistEntry } from "../lib/artists";
+import ArtistMap, { type MapPhoto } from "./ArtistMap.astro";
+import { getCollection } from "astro:content";
+import { getArtistFigures, getWorksForArtist, type ArtistEntry } from "../lib/artists";
+import { buildPins } from "../lib/artist-map.mjs";
 import { formatLongDate } from "../lib/walls";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { currentLocale, useTranslations } from "../lib/i18n";
@@ -25,6 +28,17 @@ const linkLabel = (label: string) => {
   return key ? t(key) : label;
 };
 const streetartUrl = getRelativeLocaleUrl(locale, "/streetart/");
+// Map of the artist's works (docs/artist-map-plan.md): one pin per place,
+// no section when no photo is located (D9, D10).
+const mapPhotos: MapPhoto[] = (await getWorksForArtist(artist)).map((entry) => ({
+  id: entry.id,
+  pubDate: entry.data.pubDate,
+  geo: entry.data.geo,
+  wall: entry.data.wall?.id ?? null,
+  image: entry.data.image.file,
+}));
+const walls = (await getCollection("walls")).map((wall) => ({ id: wall.id, lat: wall.data.lat, lon: wall.data.lon }));
+const pins = buildPins(mapPhotos, walls);
 ---
 
 <Page title={name} heading={false}>
@@ -52,6 +66,7 @@ const streetartUrl = getRelativeLocaleUrl(locale, "/streetart/");
         )
       }
     </header>
+    {pins.length > 0 && <ArtistMap name={name} slug={artist.id} pins={pins} />}
   </div>
 </Page>
 
