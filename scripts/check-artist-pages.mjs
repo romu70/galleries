@@ -349,6 +349,34 @@ async function checkPr3(browser, baseUrl) {
     }
   }
 
+  // Search plan PR 4 (D17): ?artist=<tag as on the photo> filters on an artist
+  // without a page; matching ignores case and accents, like the tag/name match.
+  {
+    const TAG = "Shino";
+    const hasFile = fs.readdirSync(ARTISTS_DIR).some((f) => {
+      const data = JSON.parse(fs.readFileSync(path.join(ARTISTS_DIR, f), "utf-8"));
+      return normalizedNameKeys(data).includes(normalizeName(TAG));
+    });
+    if (hasFile) errors.push(`D17 check: "${TAG}" now has an artist file; pick another tag without a page`);
+    const { count } = expectedFigures({ name: TAG });
+    if (count === 0) errors.push(`D17 check: no photo tagged "${TAG}"`);
+    for (const param of [TAG, "shino", "SHÍNO"]) {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await context.newPage();
+      try {
+        await page.goto(new URL(`streetart/?artist=${encodeURIComponent(param)}`, baseUrl).href, { waitUntil: "networkidle" });
+        await page.waitForTimeout(300);
+        const shown = await page.locator(".item").evaluateAll((els) => els.filter((el) => el.style.display !== "none").length);
+        if (shown !== count) errors.push(`?artist=${param}: ${shown} thumbnails shown, expected ${count} (D17, tag without a page)`);
+        const label = await page.locator("#filter-label").textContent();
+        if (label !== TAG) errors.push(`?artist=${param}: filter label is "${label}", expected "${TAG}"`);
+        if (!(await page.locator("#filter-artist-link").isHidden())) errors.push(`?artist=${param}: About link visible for an artist without a page`);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
   // Regression: filtering a tag whose artist has no page must hide the About
   // pill — its display:inline-flex rule must not override the hidden attribute.
   {

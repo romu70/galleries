@@ -5,9 +5,12 @@ import { getCollection } from "astro:content";
 import { currentLocale, useTranslations } from "../lib/i18n";
 const t = useTranslations(currentLocale(Astro.currentLocale));
 import { checkWalls } from "../lib/walls";
+import { checkTagSlugCollisions, getArtists } from "../lib/artists";
 const allSa = await getCollection('streetarts');
 // Fails the build on a dangling or malformed wall reference.
 checkWalls(allSa, await getCollection('walls'));
+// Fails the build on a tag that ?artist= could confuse with another artist's slug.
+checkTagSlugCollisions(allSa, await getArtists());
 // console.log(allSa);
 
 // // Get type
