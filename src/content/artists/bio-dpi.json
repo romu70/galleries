@@ -1,0 +1,20 @@
+{
+  "name": "Bio Dpi",
+  "aliases": ["Fabio Della Ratta"],
+  "basedIn": "Naples",
+  "bio": "Bio Dpi is the tag of Fabio Della Ratta, an Italian street artist and graphic designer born in 1976 in Caserta, « under the sign of the dragon. » Working as a graphic designer since 2000, he is considered one of the pioneers of stencil art in Italy: since 2004 he has taken his work into public space, starting with stickers, paste-ups and posters that ended up in every corner of the city, then moving to large-scale murals and interventions. His site also sells unique stencil works on canvas, hand-signed, and his pieces in Naples are mapped on Street Art Cities.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Bio Dpi est le tag de Fabio Della Ratta, street artiste et graphiste italien né en 1976 à Caserte, « sous le signe du dragon ». Graphiste depuis 2000, il est considéré comme l’un des pionniers du pochoir en Italie : depuis 2004, il porte son travail dans l’espace public, en commençant par des stickers, des collages et des affiches qui ont fini par investir tous les coins de la ville, puis en passant aux fresques et interventions de grande échelle. Son site vend aussi des œuvres uniques au pochoir sur toile, signées à la main, et ses pièces à Naples sont cartographiées sur Street Art Cities."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://biodpi.com/en"
+    },
+    {
+      "label": "Instagram",
+      "url": "https://www.instagram.com/biodpi"
+    }
+  ]
+}

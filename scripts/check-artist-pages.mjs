@@ -356,9 +356,9 @@ async function checkPr3(browser, baseUrl) {
     const page = await context.newPage();
     try {
       await page.goto(new URL("streetart/", baseUrl).href, { waitUntil: "networkidle" });
-      const chip = page.locator('.tag[data-tag="Godelu"]').first();
+      const chip = page.locator('.tag[data-tag="Shino"]').first();
       if ((await chip.count()) === 0) {
-        errors.push("no 'Godelu' chip found for the hidden-pill regression check");
+        errors.push("no 'Shino' chip found for the hidden-pill regression check");
       } else {
         await chip.click();
         await page.waitForTimeout(200);

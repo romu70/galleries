@@ -1,0 +1,15 @@
+{
+  "name": "IPDO",
+  "aliases": ["I Pixel di Oplontis", "I Puffi di Oplontis"],
+  "bio": "IPDO (« I Pixel di Oplontis ») is a Franco-Italian duo formed around 2018 by Francesco, from Torre Annunziata near Naples (his original street name was « I Puffi di Oplontis »), and Bruno, a Parisian. The name references the Roman archaeological site of Oplontis and its ancient mosaics, linking their Italian roots to their digital technique. They install pixel-art mosaics in the streets, mainly Smurfs but also other real or fictional characters, in the acknowledged wake of Invader, in Paris, Naples, Vannes, Los Angeles and 20+ countries; they also repair and recycle damaged or torn mosaics, including other artists’ works. They developed the iflashipdo app (iOS/Android) so passers-by can hunt and collect their pieces.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "IPDO (« I Pixel di Oplontis ») est un duo franco-italien formé vers 2018 par Francesco, de Torre Annunziata près de Naples (son premier nom de rue était « I Puffi di Oplontis »), et Bruno, Parisien. Le nom fait référence au site archéologique romain d’Oplontis et à ses mosaïques antiques, reliant leurs racines italiennes à leur technique numérique. Ils installent des mosaïques en pixel art dans les rues, principalement des Schtroumpfs mais aussi d’autres personnages réels ou fictifs, dans le sillage assumé d’Invader, à Paris, Naples, Vannes, Los Angeles et dans plus de 20 pays ; ils réparent et recyclent aussi les mosaïques endommagées ou déchirées, y compris celles d’autres artistes. Ils ont développé l’application iflashipdo (iOS/Android) pour que les passants puissent chasser et collectionner leurs pièces."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://ipdo.net/en"
+    }
+  ]
+}

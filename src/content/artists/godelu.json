@@ -1,0 +1,15 @@
+{
+  "name": "Godelu",
+  "basedIn": "Nantes",
+  "bio": "Godelu is an artist based in Nantes whose work revolves around a single motif: the face. His enigmatic, sometimes frankly unsettling figures cover entire walls and are characterized by gazes that hold the passer-by at a distance rather than welcome them; this is a deliberate contrast with the decorative trend of many commissioned murals, introducing unease and ambiguity that forces you to stop. His expressionist pieces include « Deux visages tourmentés » (2024), and he regularly paints in duo with Ben Alpha in Nantes, mixing their registers in joint works.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Godelu est un artiste basé à Nantes dont le travail tourne autour d’un seul motif : le visage. Ses figures énigmatiques, parfois franchement dérangeantes, couvrent des murs entiers et se caractérisent par des regards qui tiennent le passant à distance plutôt que de l’accueillir ; c’est un contraste délibéré avec la tendance décorative de nombreuses fresques commanditées, introduisant malaise et ambiguïté qui obligent à s’arrêter. Ses pièces expressionnistes comprennent « Deux visages tourmentés » (2024), et il peint régulièrement en duo avec Ben Alpha à Nantes, mêlant leurs registres dans des œuvres communes."
+  },
+  "links": [
+    {
+      "label": "Instagram",
+      "url": "https://www.instagram.com/godelu_"
+    }
+  ]
+}
