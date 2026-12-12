@@ -1,6 +1,7 @@
 ---
 import Item from '../components/Item.astro';
 import Symbols from "../components/Symbols.astro";
+import SearchBar from "../components/SearchBar.astro";
 import { getWallMembers } from "../lib/walls";
 import { getArtistLinksByTag, getVisibleArtists } from "../lib/artists";
 import { buildHaystack } from "../lib/gallery-search.mjs";
@@ -26,6 +27,8 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
 
 <Symbols />
 
+{search && <SearchBar total={sorted.length} />}
+
 <div id="filter-indicator" class="filter-indicator">
   <span id="filter-label"></span>
   <button id="filter-clear" aria-label={t("gallery.filter.clear")}>
@@ -38,6 +41,13 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
   </a>
 </div>
+
+{search && (
+  <div id="gallery-empty" class="gallery-empty" hidden>
+    <p>{t("gallery.search.empty")}</p>
+    <button type="button" id="gallery-clear-all">{t("gallery.search.clearAll")}</button>
+  </div>
+)}
 
 <script type="application/json" id="artist-links" set:html={JSON.stringify({ base: getRelativeLocaleUrl(locale, "/").replace(/\/+$/, ""), links: artistLinks })}></script>
 
@@ -73,6 +83,11 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     artistLabel: string | null;
   }
   const state: FilterState = { q: '', artistTags: null, artistLabel: null };
+  // Search toolbar (PR 5), street art only: null on fonts.
+  let searchInput: HTMLInputElement | null = null;
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  let liveTimer: ReturnType<typeof setTimeout> | undefined;
+  let visibleCount = 0;
   let visibleThumbnails: HTMLElement[] = [];
   // Parsed from #artist-links: { base, links: { tag -> { slug, name } } }
   let artistLinksPayload: { base: string; links: Record<string, { slug: string; name: string }> } = { base: '', links: {} };
@@ -101,7 +116,10 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     addDetailClick('.previous-button', onDetailPreviousClick);
     document.getElementById('filter-clear')?.addEventListener('click', clearArtist);
     window.addEventListener('resize', onWindowResize);
+    addSearch();
     applyArtistParam();
+    // A value the browser restored on back navigation.
+    if (state.q) applyState();
   });
 
   // Read the CSS variables when needed, not at DOMContentLoaded: Safari can fire
@@ -185,9 +203,12 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     applyState();
   }
 
-  // Every filter off (the wall navigation; PR 5's "Clear filters").
+  // Every filter off: the wall navigation and the empty state's "Clear filters".
   function clearAll() {
     dropArtistParam();
+    clearTimeout(searchTimer);
+    if (searchInput) searchInput.value = '';
+    updateSearchClear();
     state.q = '';
     state.artistTags = null;
     state.artistLabel = null;
@@ -212,6 +233,7 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     visibleThumbnails = Array.from(thumbnails || []).filter(
       t => (t.closest('.item') as HTMLElement | null)?.style.display !== 'none'
     );
+    updateResults(visibleThumbnails.length);
 
     const labelEl = document.getElementById('filter-label');
     if (labelEl) labelEl.textContent = state.artistLabel ?? '';
@@ -222,6 +244,75 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     });
 
     updateFilterArtistLink(tags ?? []);
+  }
+
+  // The field narrows the grid as you type, debounced by 100 ms; the visible
+  // count follows, and the live region gets it 1 s after the last keystroke.
+  function addSearch() {
+    searchInput = document.getElementById('gallery-search') as HTMLInputElement | null;
+    if (!searchInput) return;
+    const input = searchInput;
+    state.q = input.value;
+    updateSearchClear();
+    input.addEventListener('input', () => {
+      updateSearchClear();
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { state.q = input.value; applyState(); }, 100);
+      scheduleAnnounce();
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      clearTimeout(searchTimer);
+      state.q = input.value;
+      applyState();
+    });
+    document.getElementById('gallery-search-clear')?.addEventListener('click', () => {
+      clearTimeout(searchTimer);
+      input.value = '';
+      updateSearchClear();
+      state.q = '';
+      applyState();
+      scheduleAnnounce();
+      input.focus();
+    });
+    document.getElementById('gallery-clear-all')?.addEventListener('click', () => {
+      clearAll();
+      scheduleAnnounce();
+      input.focus();
+    });
+  }
+
+  function updateSearchClear() {
+    const clear = document.getElementById('gallery-search-clear');
+    if (clear) clear.hidden = !searchInput?.value;
+  }
+
+  const plural = new Intl.PluralRules(document.documentElement.lang || 'en');
+  function countText(n: number): string {
+    const key = plural.select(n) === 'one' ? 'gallery.search.count.one' : 'gallery.search.count.other';
+    return (i18nString(key) ?? (n === 1 ? '{count} photo' : '{count} photos')).replace('{count}', String(n));
+  }
+
+  // Visible count and empty state, after every applyState().
+  function updateResults(n: number) {
+    visibleCount = n;
+    const count = document.getElementById('gallery-count');
+    if (count) count.textContent = countText(n);
+    const empty = document.getElementById('gallery-empty');
+    if (empty) empty.hidden = n > 0;
+  }
+
+  function scheduleAnnounce() {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => {
+      const live = document.getElementById('gallery-count-live');
+      if (!live) return;
+      // Emptied first so the same text is announced again.
+      live.textContent = '';
+      setTimeout(() => {
+        live.textContent = visibleCount === 0 ? (i18nString('gallery.search.empty') ?? 'No photos match.') : countText(visibleCount);
+      }, 50);
+    }, 1000);
   }
 
   // A14: "About <name> →" at the right end of the filter bar, only when the
@@ -560,6 +651,44 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
   }
 
   #filter-artist-link:focus-visible {
+    outline: 2px solid var(--main-color);
+    outline-offset: 2px;
+  }
+
+  /* Empty state in place of the grid (PR 5). */
+  .gallery-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 4rem 2rem;
+    color: var(--main-color);
+    text-align: center;
+  }
+
+  .gallery-empty[hidden] {
+    display: none;
+  }
+
+  /* Large outlined button (artist plan 5.1). */
+  #gallery-clear-all {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid var(--main-color);
+    border-radius: 22px;
+    background: transparent;
+    color: var(--main-color);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  #gallery-clear-all:hover {
+    background: #5a5a5a;
+  }
+
+  #gallery-clear-all:focus-visible {
     outline: 2px solid var(--main-color);
     outline-offset: 2px;
   }

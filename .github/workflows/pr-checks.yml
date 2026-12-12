@@ -6,7 +6,7 @@ name: PR checks
 #   3. mechanical checks on plans changed in the PR (scripts/check-plan.mjs)
 #   4. i18n smoke test and artist pages checks on the built site, in Chromium
 #      (scripts/smoke-i18n.mjs, scripts/check-artist-pages.mjs,
-#      scripts/check-artist-map.mjs)
+#      scripts/check-artist-map.mjs, scripts/check-search.mjs)
 
 on:
   pull_request:
@@ -70,3 +70,5 @@ jobs:
       # Map of an artist's works (docs/artist-map-plan.md); loads tiles from
       # tiles.openfreemap.org.
       - run: node scripts/check-artist-map.mjs
+      # Gallery search, street art (docs/search-plan.md, PR 5).
+      - run: node scripts/check-search.mjs

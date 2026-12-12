@@ -1,0 +1,353 @@
+#!/usr/bin/env node
+// Gallery search checks (docs/search-plan.md, PR 5): the criteria marked
+// [PR 4] and [PR 5] in section 1, on the street-art gallery in both locales,
+// and no toolbar on the fonts gallery. Runs in Chromium against dist/ served
+// on loopback.
+//
+// Expected counts come from the content files through the rules of plan D5
+// and D19, written out again here (not imported from src/lib/gallery-search.mjs)
+// so a bug in the page's module cannot make its own test pass.
+//
+// Usage: npm run build && node scripts/check-search.mjs
+// Needs Chromium: `npx playwright install chromium` (CI does it);
+// CHROMIUM_PATH=<binary> uses another one.
+
+import { chromium } from "playwright";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+
+const ROOT = process.cwd();
+const DIST = path.join(ROOT, "dist");
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".xml": "application/xml",
+};
+
+function serve() {
+  const server = http.createServer((req, res) => {
+    let file = path.join(DIST, decodeURIComponent(new URL(req.url, "http://x").pathname));
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
+    if (!fs.existsSync(file)) {
+      res.writeHead(404).end("not found");
+      return;
+    }
+    res.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream" });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ server, baseUrl: `http://127.0.0.1:${server.address().port}` })));
+}
+
+// --- Expected results, from the content files --------------------------------
+
+const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const COUNTRY_NAMES = { France: ["France"], Italia: ["Italy", "Italie"], España: ["Spain", "Espagne"] };
+
+const artistFiles = fs
+  .readdirSync(path.join(ROOT, "src/content/artists"))
+  .filter((f) => f.endsWith(".json"))
+  .map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, "src/content/artists", f), "utf8")))
+  .filter((a) => a.visible ?? true);
+
+const entries = fs
+  .readdirSync(path.join(ROOT, "src/content/streetarts"))
+  .filter((f) => f.endsWith(".json"))
+  .map((f) => {
+    const e = JSON.parse(fs.readFileSync(path.join(ROOT, "src/content/streetarts", f), "utf8"));
+    const artists = e.tag.split("+").map((a) => a.trim());
+    const [city, country] = e.place.split(", ");
+    const words = [city, country, ...(COUNTRY_NAMES[country] ?? []), String(new Date(e.pubDate).getUTCFullYear())];
+    for (const a of artists) {
+      if (fold(a) === "unknown") {
+        words.push("unknown", "inconnu");
+        continue;
+      }
+      words.push(a);
+      const file = artistFiles.find((f) => [f.name, ...(f.aliases ?? [])].map(fold).includes(fold(a)));
+      if (file) words.push(file.name, ...(file.aliases ?? []));
+    }
+    return { artists: artists.map(fold), city, year: new Date(e.pubDate).getUTCFullYear(), text: words.map(fold) };
+  });
+
+const TOTAL = entries.length;
+// Every word of the query is a substring of one of the photo's values (D5).
+const expected = (query) => entries.filter((e) => fold(query).split(" ").filter(Boolean).every((w) => e.text.some((v) => v.includes(w)))).length;
+
+// --- Checks ------------------------------------------------------------------
+
+const failures = [];
+function check(name, cond, detail = "") {
+  if (cond) console.log(`ok   ${name}`);
+  else {
+    failures.push(name);
+    console.log(`FAIL ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+const STRINGS = {
+  en: { placeholder: "Artist, city, country or year", one: "photo", other: "photos", zero: "photos", empty: "No photos match.", clearAll: "Clear filters", cleared: "Filters cleared to show this photo." },
+  fr: { placeholder: "Artiste, ville, pays ou année", one: "photo", other: "photos", zero: "photo", empty: "Aucune photo ne correspond.", clearAll: "Effacer les filtres", cleared: "Filtres effacés pour afficher cette photo." },
+};
+const countLabel = (locale, n) => `${n} ${n === 0 ? STRINGS[locale].zero : n === 1 ? STRINGS[locale].one : STRINGS[locale].other}`;
+
+const visibleCount = (page) => page.locator(".item").evaluateAll((els) => els.filter((e) => e.style.display !== "none").length);
+const visibleIdx = (page) => page.locator(".item").evaluateAll((els) => els.filter((e) => e.style.display !== "none").map((e) => Number(e.dataset.index)));
+const openIdx = (page) => page.evaluate(() => Number(document.querySelector(".detail.open")?.dataset.index ?? -1));
+const countText = (page) => page.locator("#gallery-count").textContent();
+
+// Types like a visitor and waits for the 100 ms debounce.
+async function search(page, query) {
+  await page.fill("#gallery-search", "");
+  await page.locator("#gallery-search").pressSequentially(query, { delay: 20 });
+  await page.waitForTimeout(250);
+}
+
+async function galleryChecks(browser, baseUrl, locale) {
+  const prefix = locale === "fr" ? "/fr" : "";
+  const url = `${baseUrl}${prefix}/streetart/`;
+  const S = STRINGS[locale];
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const L = (name) => `${locale} ${name}`;
+  try {
+    await page.goto(url);
+
+    // [PR 5] Toolbar between the heading and the grid; one field, nothing else.
+    const order = await page.evaluate(() => {
+      const h1 = document.querySelector("h1").getBoundingClientRect();
+      const bar = document.querySelector(".search-bar").getBoundingClientRect();
+      const grid = document.querySelector("#items-grid").getBoundingClientRect();
+      return h1.bottom <= bar.top && bar.bottom <= grid.top;
+    });
+    check(L("toolbar between the heading and the grid"), order);
+    const controls = await page.locator(".search-bar").evaluate((bar) => ({
+      inputs: bar.querySelectorAll("input").length,
+      selects: bar.querySelectorAll("select").length,
+    }));
+    check(L("toolbar has one field and no select"), controls.inputs === 1 && controls.selects === 0, JSON.stringify(controls));
+    check(L("placeholder"), (await page.getAttribute("#gallery-search", "placeholder")) === S.placeholder);
+    check(L(`count at load "${countLabel(locale, TOTAL)}"`), (await countText(page)) === countLabel(locale, TOTAL), await countText(page));
+
+    // [PR 5] Case and accents ignored; matches as you type.
+    const reze = expected("reze");
+    for (const q of ["rezé", "Reze", "REZÉ"]) {
+      await search(page, q);
+      const n = await visibleCount(page);
+      check(L(`"${q}" shows ${reze} photos`), n === reze && reze > 0, `${n}`);
+    }
+    const places = await page.locator(".item").evaluateAll((els) => els.filter((e) => e.style.display !== "none").map((e) => e.querySelector(".location a").textContent));
+    check(L(`"REZÉ": every photo shown is in Rezé`), places.every((p) => p.startsWith("Rezé,")), places.find((p) => !p.startsWith("Rezé,")));
+    // Partial word, while typing.
+    await page.fill("#gallery-search", "");
+    await page.locator("#gallery-search").pressSequentially("nap", { delay: 20 });
+    await page.waitForTimeout(250);
+    check(L(`"nap" narrows as you type (${expected("nap")})`), (await visibleCount(page)) === expected("nap"));
+
+    // [PR 5] Country in either language, on either locale.
+    const italian = entries.filter((e) => e.text.includes("italia")).length;
+    for (const q of ["italie", "italy", "italia"]) {
+      await search(page, q);
+      check(L(`"${q}" finds the ${italian} Italian photos`), (await visibleCount(page)) === italian && italian > 0, `${await visibleCount(page)}`);
+    }
+
+    // [PR 5] Several words: AND.
+    await search(page, "nantes 2025");
+    const nantes2025 = entries.filter((e) => e.city === "Nantes" && e.year === 2025).length;
+    check(L(`"nantes 2025" shows the ${nantes2025} photos of Nantes in 2025`), (await visibleCount(page)) === nantes2025 && nantes2025 === expected("nantes 2025"), `${await visibleCount(page)}`);
+    await search(page, "ador nantes");
+    const adorNantes = entries.filter((e) => e.artists.includes("ador") && e.city === "Nantes").length;
+    check(L(`"ador nantes" shows Ador's ${adorNantes} photos in Nantes`), (await visibleCount(page)) === adorNantes && adorNantes > 0, `${await visibleCount(page)}`);
+    await search(page, "shok");
+    const withShok = await page.locator(".item").evaluateAll((els) =>
+      els.filter((e) => e.style.display !== "none").some((e) => {
+        const tags = [...e.querySelectorAll(".thumbnail .tag")].map((t) => t.dataset.tag);
+        return tags.includes("Ador") && tags.includes("Shok");
+      }),
+    );
+    check(L(`"shok" finds the photo tagged "Ador + Shok"`), withShok);
+
+    // [PR 5] Count: singular, plural, zero; empty state and "Clear filters".
+    await search(page, "zaragoza");
+    check(L(`"zaragoza": "${countLabel(locale, 1)}"`), (await countText(page)) === countLabel(locale, 1), await countText(page));
+    await search(page, "zzzz");
+    check(L(`"zzzz": "${countLabel(locale, 0)}"`), (await countText(page)) === countLabel(locale, 0), await countText(page));
+    check(L("empty state shown"), await page.locator("#gallery-empty").isVisible());
+    check(L("empty state text"), (await page.locator("#gallery-empty p").textContent()) === S.empty);
+    const clearAll = page.locator("#gallery-clear-all");
+    check(L("Clear filters button"), (await clearAll.textContent()) === S.clearAll);
+    await clearAll.click();
+    check(L("Clear filters: every photo back, field empty, empty state gone"),
+      (await visibleCount(page)) === TOTAL && (await page.inputValue("#gallery-search")) === "" && (await page.locator("#gallery-empty").isHidden()));
+
+    // [PR 5] Screen readers: the live region waits for typing to pause 1 s.
+    await page.fill("#gallery-search", "");
+    await page.waitForTimeout(1300);
+    await page.locator("#gallery-search").pressSequentially("napoli", { delay: 30 });
+    await page.waitForTimeout(400);
+    const early = (await page.locator("#gallery-count-live").textContent()) ?? "";
+    await page.waitForTimeout(1000);
+    const late = (await page.locator("#gallery-count-live").textContent()) ?? "";
+    const want = countLabel(locale, expected("napoli"));
+    check(L("live region silent while typing"), early !== want, JSON.stringify(early));
+    check(L(`live region says "${want}" after the pause`), late === want, JSON.stringify(late));
+
+    // [PR 5] The field's ✕ clears it.
+    await page.locator("#gallery-search-clear").click();
+    check(L("field ✕ clears the search"), (await page.inputValue("#gallery-search")) === "" && (await visibleCount(page)) === TOTAL);
+
+    // [PR 4] A chip filters through the same state; the bar's ✕ keeps the text.
+    await search(page, "nantes");
+    const chip = page.locator('.item:not([style*="none"]) .thumbnail .tag[data-tag="Ador"]').first();
+    await chip.click();
+    const nantesAdor = entries.filter((e) => e.text.some((v) => v.includes("nantes")) && e.artists.includes("ador")).length;
+    check(L(`"nantes" + Ador chip shows ${nantesAdor}`), (await visibleCount(page)) === nantesAdor, `${await visibleCount(page)}`);
+    check(L("filter bar shows Ador"), (await page.locator("#filter-label").textContent()) === "Ador" && (await page.locator("#filter-indicator").isVisible()));
+    check(L("count follows the chip"), (await countText(page)) === countLabel(locale, nantesAdor), await countText(page));
+    await page.locator("#filter-clear").click();
+    check(L("bar ✕ removes the artist, keeps the search"), (await page.inputValue("#gallery-search")) === "nantes" && (await visibleCount(page)) === expected("nantes"));
+
+    // [PR 4] Arrow keys and previous/next skip hidden photos.
+    await search(page, "napoli");
+    const vis = await visibleIdx(page);
+    await page.locator(`.item[data-index="${vis[0]}"] .thumbnail-image`).click();
+    await page.locator(".detail.open").waitFor();
+    await page.keyboard.press("ArrowRight");
+    check(L("ArrowRight goes to the next photo shown"), (await openIdx(page)) === vis[1], `${await openIdx(page)} vs ${vis[1]}`);
+    await page.locator(".detail.open .next-button").click();
+    check(L("next button goes to the next photo shown"), (await openIdx(page)) === vis[2], `${await openIdx(page)} vs ${vis[2]}`);
+    await page.locator(".detail.open .previous-button").click();
+    check(L("previous button goes to the previous photo shown"), (await openIdx(page)) === vis[1]);
+
+    // [PR 4] Arrow keys typed in the field never switch photos.
+    const before = await openIdx(page);
+    await page.focus("#gallery-search");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    check(L("arrows in the field leave the photo alone"), (await openIdx(page)) === before, `${before} -> ${await openIdx(page)}`);
+
+    // [PR 4] Opening a photo of the same wall that the search hides clears the
+    // filters and says so.
+    await page.goto(url);
+    const wallCase = await page.evaluate(() => {
+      for (const btn of document.querySelectorAll(".detail [data-wall-target]")) {
+        const item = btn.closest(".item");
+        const target = document.querySelector(`.item[data-index="${btn.dataset.wallTarget}"]`);
+        const word = item.dataset.search.split(" ").find((w) => w.length > 2 && !target.dataset.search.includes(w));
+        if (word) return { index: item.dataset.index, target: btn.dataset.wallTarget, word };
+      }
+      return null;
+    });
+    check(L("a wall photo with a partner the search can hide exists"), wallCase !== null);
+    if (wallCase) {
+      await search(page, wallCase.word);
+      await page.locator(`.item[data-index="${wallCase.index}"] .thumbnail-image`).click();
+      await page.locator(`.detail.open [data-wall-target="${wallCase.target}"]`).first().click();
+      check(L(`wall jump (search "${wallCase.word}") opens the hidden photo`), (await openIdx(page)) === Number(wallCase.target));
+      check(L("wall jump clears the search"), (await page.inputValue("#gallery-search")) === "" && (await visibleCount(page)) === TOTAL);
+      check(L("wall jump says so"), (await page.locator(".detail.open .wall-status").textContent()) === S.cleared);
+    }
+
+    // [PR 4] ?artist= from artist pages and the artist map still works.
+    const ador = entries.filter((e) => e.artists.includes("ador")).length;
+    await page.goto(`${url}?artist=ador`);
+    await page.waitForTimeout(200);
+    check(L(`?artist=ador shows ${ador}`), (await visibleCount(page)) === ador && (await countText(page)) === countLabel(locale, ador), `${await visibleCount(page)}`);
+  } finally {
+    await page.close();
+  }
+}
+
+// Phone: the field takes the width, the count goes below, nothing overflows.
+async function phoneChecks(browser, baseUrl) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    for (const u of ["/streetart/", "/fr/streetart/"]) {
+      await page.goto(baseUrl + u);
+      const box = await page.evaluate(() => {
+        const field = document.querySelector("#gallery-search").getBoundingClientRect();
+        const count = document.querySelector("#gallery-count").getBoundingClientRect();
+        const bar = document.querySelector(".search-bar").getBoundingClientRect();
+        return { fieldW: field.width, fieldH: field.height, countBelow: count.top >= field.bottom, barRight: bar.right, vw: innerWidth };
+      });
+      check(`phone ${u}: field fills the row (${Math.round(box.fieldW)} px), 44 px high`, box.fieldW >= box.vw - 64 - 1 && Math.round(box.fieldH) >= 44, JSON.stringify(box));
+      check(`phone ${u}: count below the field`, box.countBelow);
+      check(`phone ${u}: toolbar inside the viewport`, box.barRight <= box.vw);
+    }
+  } finally {
+    await page.close();
+  }
+}
+
+async function fontsChecks(browser, baseUrl) {
+  const page = await browser.newPage();
+  try {
+    for (const u of ["/fonts/", "/fr/fonts/"]) {
+      await page.goto(baseUrl + u);
+      check(`${u}: no toolbar`, (await page.locator(".search-bar, #gallery-search, #gallery-count").count()) === 0);
+    }
+  } finally {
+    await page.close();
+  }
+}
+
+// Typing lag on a slow phone (plan risk): time from the input event to the
+// count update, minus the 100 ms debounce, with 4x CPU throttling. Reported,
+// not enforced.
+async function timing(browser, baseUrl) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(baseUrl + "/streetart/");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    const times = [];
+    for (const q of ["n", "nantes", "nantes 2025", "ador", ""]) {
+      const ms = await page.evaluate(
+        (q) =>
+          new Promise((resolve) => {
+            const input = document.querySelector("#gallery-search");
+            const count = document.querySelector("#gallery-count");
+            const t0 = performance.now();
+            new MutationObserver((_, obs) => {
+              obs.disconnect();
+              resolve(performance.now() - t0 - 100);
+            }).observe(count, { childList: true, characterData: true, subtree: true });
+            input.value = q;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          }),
+        q,
+      );
+      times.push([q, Math.round(ms)]);
+    }
+    console.log(`info typing cost at 4x CPU throttling (ms after the 100 ms debounce): ${times.map(([q, ms]) => `"${q}" ${ms}`).join(", ")}`);
+  } finally {
+    await page.close();
+  }
+}
+
+const { server, baseUrl } = await serve();
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+try {
+  console.log(`info ${TOTAL} street-art entries, ${artistFiles.length} visible artist files`);
+  for (const locale of ["en", "fr"]) await galleryChecks(browser, baseUrl, locale);
+  await phoneChecks(browser, baseUrl);
+  await fontsChecks(browser, baseUrl);
+  await timing(browser, baseUrl);
+} finally {
+  await browser.close();
+  server.close();
+}
+
+if (failures.length > 0) {
+  console.error(`\n${failures.length} check(s) failed`);
+  process.exit(1);
+}
+console.log("\nall checks passed");
