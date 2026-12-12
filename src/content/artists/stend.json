@@ -1,0 +1,20 @@
+{
+  "name": "Stend",
+  "aliases": ["Stend ACK"],
+  "basedIn": "Nantes",
+  "bio": "Stend ACK was born in 1992 in Paris and is now based in Nantes. Passionate about spray paint, graffiti and painting, he directed his higher studies toward graphic design at École Brassart and then made his passion his profession. Constantly driven by the need to renew his creations, his work today mixes murals, graphic pieces and typography, creating dynamic, unique compositions that synthesize the codes of graffiti without being tags: blockletters, graffiti-futurism, geometric abstraction and post-graffiti.\n\nHis murals reinterpret graffiti codes through rigorous geometric abstraction, where the dynamism of the spray-can gesture meets the precision of graphic design; he collaborated with muralist Sébastien Bouchard on the « Uranie » fresco in Nantes (2026) and painted a 130 m² « Gang of Squash » wall for the Open Squash de Nantes 2022 at the Hangar 24, as well as a wall for Opium Nantes' Opium Garden. He also designs a wallpaper and mural collection for Acte-Deco, inspired by graffiti energy but built on a precise compositional logic, and has exhibited at L'Art est aux Nefs.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Stend ACK est né en 1992 à Paris et est aujourd'hui basé à Nantes. Passionné par la peinture en bombe, le graffiti et la peinture, il a orienté ses études supérieures vers le design graphique à l'École Brassart, puis a fait de sa passion son métier. Constamment poussé par le besoin de renouveler ses créations, son travail mêle aujourd'hui fresques, créations graphiques et typographie, créant des compositions dynamiques et uniques qui synthétisent les codes du graffiti sans être des tags : blockletters, graffiti-futurisme, abstraction géométrique et post-graffiti.\n\nSes fresques réinterprètent les codes du graffiti à travers une abstraction géométrique rigoureuse, où le dynamisme du geste de la bombe rejoint la précision du design graphique ; il a collaboré avec le fresquiste Sébastien Bouchard sur la fresque « Uranie » à Nantes (2026) et a peint un mur de 130 m² « Gang of Squash » pour l'Open Squash de Nantes 2022 au Hangar 24, ainsi qu'un mur pour l'Opium Garden d'Opium Nantes. Il conçoit également une collection de papiers peints et de fresques pour Acte-Deco, inspirée par l'énergie du graffiti mais construite sur une logique compositionnelle précise, et a exposé à L'Art est aux Nefs."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://www.stend.fr"
+    },
+    {
+      "label": "Instagram",
+      "url": "https://www.instagram.com/stend_ack"
+    }
+  ]
+}
