@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Gallery search checks (docs/search-plan.md, PR 5): the criteria marked
-// [PR 4] and [PR 5] in section 1, on the street-art gallery in both locales,
+// Gallery search checks (docs/search-plan.md, PR 5, PR 6): the criteria
+// marked [PR 4], [PR 5] and [PR 6] in section 1, on the street-art gallery in both locales,
 // and no toolbar on the fonts gallery. Runs in Chromium against dist/ served
 // on loopback.
 //
@@ -266,6 +266,69 @@ async function galleryChecks(browser, baseUrl, locale) {
   }
 }
 
+// [PR 6] The search lives in the URL (D9, D17) and survives a reload and the
+// language switch.
+async function urlChecks(browser, baseUrl, locale) {
+  const prefix = locale === "fr" ? "/fr" : "";
+  const otherPrefix = locale === "fr" ? "" : "/fr";
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const L = (name) => `${locale} url: ${name}`;
+  const params = () => page.evaluate(() => Object.fromEntries(new URLSearchParams(location.search)));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  try {
+    // A URL with q shows the same filtered grid.
+    await page.goto(`${baseUrl}${prefix}/streetart/?q=reze+2025`);
+    await page.waitForTimeout(200);
+    const reze2025 = expected("reze 2025");
+    check(L("?q=reze+2025 fills the field"), (await page.inputValue("#gallery-search")) === "reze 2025");
+    check(L(`?q=reze+2025 shows ${reze2025}`), (await visibleCount(page)) === reze2025 && reze2025 > 0, `${await visibleCount(page)}`);
+
+    // Typing writes q; the field's ✕ removes it.
+    await search(page, "nantes");
+    check(L("typing writes ?q=nantes"), same(await params(), { q: "nantes" }), JSON.stringify(await params()));
+    check(L("?q= is written as q=nantes"), page.url().endsWith("?q=nantes"), page.url());
+
+    // A chip of an artist with a page writes its slug; the URL reloads to the same grid.
+    await page.locator('.item:not([style*="none"]) .thumbnail .tag[data-tag="Ador"]').first().click();
+    const withAdor = await visibleCount(page);
+    check(L("Ador chip writes ?artist=ador, keeps q"), same(await params(), { q: "nantes", artist: "ador" }), JSON.stringify(await params()));
+    await page.reload();
+    await page.waitForTimeout(200);
+    check(L(`reload of ?q=nantes&artist=ador shows the same ${withAdor}`), (await visibleCount(page)) === withAdor
+      && (await page.inputValue("#gallery-search")) === "nantes" && (await page.locator("#filter-label").textContent()) === "Ador", `${await visibleCount(page)}`);
+    await page.locator("#filter-clear").click();
+    check(L("bar ✕ removes ?artist=, keeps ?q="), same(await params(), { q: "nantes" }), JSON.stringify(await params()));
+
+    // A chip of an artist without a page writes the tag as on the photo.
+    await page.locator("#gallery-search-clear").click();
+    check(L("field ✕ removes ?q="), same(await params(), {}), JSON.stringify(await params()));
+    await page.locator('.thumbnail .tag[data-tag="Shino"]').first().click();
+    const shino = entries.filter((e) => e.artists.includes("shino")).length;
+    check(L("Shino chip writes ?artist=Shino"), same(await params(), { artist: "Shino" }), JSON.stringify(await params()));
+    check(L(`Shino chip shows ${shino}`), (await visibleCount(page)) === shino && shino > 0);
+    await page.reload();
+    await page.waitForTimeout(200);
+    check(L(`reload of ?artist=Shino shows the same ${shino}`), (await visibleCount(page)) === shino && (await page.locator("#filter-label").textContent()) === "Shino");
+
+    // The language switcher keeps both.
+    await page.goto(`${baseUrl}${prefix}/streetart/?artist=ador&q=nantes`);
+    await page.waitForTimeout(200);
+    const before = await visibleCount(page);
+    const target = `${otherPrefix}/streetart/`;
+    await Promise.all([page.waitForURL((u) => u.pathname === target), page.locator(".language-switcher a").click()]);
+    await page.waitForTimeout(200);
+    check(L(`switch keeps the search: ${target}?artist=ador&q=nantes`), page.url() === `${baseUrl}${target}?artist=ador&q=nantes`, page.url());
+    check(L("switch shows the same grid"), (await visibleCount(page)) === before && (await page.inputValue("#gallery-search")) === "nantes", `${await visibleCount(page)} vs ${before}`);
+
+    // "Clear filters" leaves a clean URL.
+    await search(page, "zzzz");
+    await page.locator("#gallery-clear-all").click();
+    check(L("Clear filters removes ?q= and ?artist="), same(await params(), {}), JSON.stringify(await params()));
+  } finally {
+    await page.close();
+  }
+}
+
 // Phone: the field takes the width, the count goes below, nothing overflows.
 async function phoneChecks(browser, baseUrl) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -293,6 +356,9 @@ async function fontsChecks(browser, baseUrl) {
     for (const u of ["/fonts/", "/fr/fonts/"]) {
       await page.goto(baseUrl + u);
       check(`${u}: no toolbar`, (await page.locator(".search-bar, #gallery-search, #gallery-count").count()) === 0);
+      // Fonts chips filter by lettering style and keep it out of the URL.
+      await page.locator('.thumbnail .tag[data-tag="Cursive"]').first().click();
+      check(`${u}: style chip writes nothing to the URL`, new URL(page.url()).search === "", page.url());
     }
   } finally {
     await page.close();
@@ -338,6 +404,7 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 try {
   console.log(`info ${TOTAL} street-art entries, ${artistFiles.length} visible artist files`);
   for (const locale of ["en", "fr"]) await galleryChecks(browser, baseUrl, locale);
+  for (const locale of ["en", "fr"]) await urlChecks(browser, baseUrl, locale);
   await phoneChecks(browser, baseUrl);
   await fontsChecks(browser, baseUrl);
   await timing(browser, baseUrl);

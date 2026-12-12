@@ -26,18 +26,25 @@ const path = pathWithoutLocale(Astro.url.pathname);
 </nav>
 
 <script>
-  // Keep the ?artist= filter across the switch (F12 c): it is the only view
-  // state in the URL, and no other query parameter is carried. The href is
+  // Keep the gallery filters across the switch (F12 c, search plan D9):
+  // ?artist= and ?q= are the only view state in the URL, and no other query
+  // parameter is carried. The href is
   // set on load and refreshed before any use (hover, focus, touch, click,
   // context menu), so middle-click, "open in new tab" and "copy link" get it
-  // too. The gallery drops ?artist= from the URL when that filter is cleared
-  // or replaced (Gallery.astro), so a cleared filter does not come back.
+  // too. The gallery rewrites both whenever a filter changes (Gallery.astro),
+  // so a cleared filter does not come back.
   // Without JavaScript the plain link still works.
   document.querySelectorAll<HTMLAnchorElement>("a[data-switch-locale]").forEach((a) => {
     const path = a.pathname;
     const sync = () => {
-      const artist = new URLSearchParams(location.search).get("artist");
-      a.href = artist ? `${path}?artist=${encodeURIComponent(artist)}` : path;
+      const current = new URLSearchParams(location.search);
+      const carried = new URLSearchParams();
+      for (const name of ["artist", "q"]) {
+        const value = current.get(name);
+        if (value) carried.set(name, value);
+      }
+      const query = carried.toString();
+      a.href = query ? `${path}?${query}` : path;
     };
     sync();
     for (const type of ["pointerenter", "focus", "touchstart", "mousedown", "contextmenu", "click"]) {

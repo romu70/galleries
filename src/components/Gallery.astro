@@ -81,8 +81,11 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     artistTags: string[] | null;
     // What the filter bar shows for the artist (a chip's visible text).
     artistLabel: string | null;
+    // What ?artist= holds for it (search plan D17): the artist page slug, or
+    // the tag as on the photo. Null when the URL carries no artist.
+    artistParam: string | null;
   }
-  const state: FilterState = { q: '', artistTags: null, artistLabel: null };
+  const state: FilterState = { q: '', artistTags: null, artistLabel: null, artistParam: null };
   // Search toolbar (PR 5), street art only: null on fonts.
   let searchInput: HTMLInputElement | null = null;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -118,7 +121,7 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     window.addEventListener('resize', onWindowResize);
     addSearch();
     applyArtistParam();
-    // A value the browser restored on back navigation.
+    // ?q=, or a value the browser restored on back navigation.
     if (state.q) applyState();
   });
 
@@ -147,20 +150,33 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
       if (state.artistTags?.includes(tagName)) {
         clearArtist();
       } else {
-        dropArtistParam();
-        setArtist([tagName], tag.textContent?.trim() || tagName);
+        // Street art (D9, D17): the slug of an artist with a page, otherwise
+        // the tag as on the photo. Fonts keep no artist in the URL, as before.
+        // An artist with a page filters on all its tag values, as ?artist=<slug>
+        // does, so the URL reloads to the same grid.
+        const slug = artistLinksPayload.links[tagName]?.slug;
+        const tags = slug
+          ? Object.keys(artistLinksPayload.links).filter(t => artistLinksPayload.links[t].slug === slug)
+          : [tagName];
+        const param = searchInput ? (slug ?? tagName) : null;
+        setArtist(tags, tag.textContent?.trim() || tagName, param);
       }
     });
   }
 
-  // ?artist= is the only view state in the URL (plan F12 c). Once the
-  // visitor clears that filter or picks another one, drop it from the URL so
-  // a reload or the language switcher does not bring it back.
-  function dropArtistParam() {
+  // The filters live in the URL (search plan D9), written with replaceState
+  // after every change, so a reload, a shared link, the back button and the
+  // language switcher show the same grid: ?q= on street art only, ?artist=
+  // while an artist filter is on. Other parameters are left alone.
+  function syncUrl() {
     const url = new URL(location.href);
-    if (!url.searchParams.has('artist')) return;
-    url.searchParams.delete('artist');
-    history.replaceState(history.state, '', url);
+    const before = url.search;
+    const q = state.q.trim();
+    if (searchInput && q) url.searchParams.set('q', q);
+    else url.searchParams.delete('q');
+    if (state.artistParam) url.searchParams.set('artist', state.artistParam);
+    else url.searchParams.delete('artist');
+    if (url.search !== before) history.replaceState(history.state, '', url);
   }
 
   // ?artist= (artist plan A20, search plan D17): the slug of an artist with a
@@ -172,7 +188,7 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     if (!param) return;
     const bySlug = Object.entries(artistLinksPayload.links).filter(([, info]) => info.slug === param);
     if (bySlug.length > 0) {
-      setArtist(bySlug.map(([tag]) => tag), bySlug[0][1].name);
+      setArtist(bySlug.map(([tag]) => tag), bySlug[0][1].name, param);
       return;
     }
     const key = normalizeName(param);
@@ -186,32 +202,33 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
       label ??= chip.textContent?.trim() || tag;
     });
     if (tags.size === 0 || label === null) return;
-    setArtist([...tags], label);
+    setArtist([...tags], label, param);
   }
 
-  function setArtist(tags: string[], label: string) {
+  function setArtist(tags: string[], label: string, param: string | null) {
     state.artistTags = tags;
     state.artistLabel = label;
+    state.artistParam = param;
     applyState();
   }
 
   // The filter bar's ✕: removes the artist, keeps the search text.
   function clearArtist() {
-    dropArtistParam();
     state.artistTags = null;
     state.artistLabel = null;
+    state.artistParam = null;
     applyState();
   }
 
   // Every filter off: the wall navigation and the empty state's "Clear filters".
   function clearAll() {
-    dropArtistParam();
     clearTimeout(searchTimer);
     if (searchInput) searchInput.value = '';
     updateSearchClear();
     state.q = '';
     state.artistTags = null;
     state.artistLabel = null;
+    state.artistParam = null;
     applyState();
   }
 
@@ -244,6 +261,7 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     });
 
     updateFilterArtistLink(tags ?? []);
+    syncUrl();
   }
 
   // The field narrows the grid as you type, debounced by 100 ms; the visible
@@ -252,6 +270,9 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     searchInput = document.getElementById('gallery-search') as HTMLInputElement | null;
     if (!searchInput) return;
     const input = searchInput;
+    // ?q= wins over a value the browser restored (D9).
+    const fromUrl = new URLSearchParams(location.search).get('q');
+    if (fromUrl !== null) input.value = fromUrl;
     state.q = input.value;
     updateSearchClear();
     input.addEventListener('input', () => {
