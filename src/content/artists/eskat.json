@@ -1,0 +1,19 @@
+{
+  "name": "ESKAT",
+  "basedIn": "Nantes",
+  "bio": "Eskat is a graffiti artist from Nantes, active since the mid-2000s on the French and international urban art scenes. A member of the 3GCartel, IBS and Range Ta Chambre (RTC) crews, he develops a work that oscillates between lettering, characters and large-scale wall compositions, from « Bzzzzzz » and « Île Flottante Futuriste » in Nantes to the « Mekano » façade in Rezé and « La ville qui roule » in Pons. His path has taken him beyond Nantes’ walls, notably to Mexico, where he carried out several interventions.\n\nIn 2016 he exhibited at Le Mékano in Nantes alongside Korsé, with the exhibition « La mécanique affable » (29 September – 29 October 2016), presenting paintings, volumes and installations that show a practice going beyond strict graffiti to explore other supports and formats. Anchored in the Nantes street-art scene, he navigates between graffiti, mural painting and illustration, contributing to Nantes’ dynamism as a major hub of urban art in France while enriching his work with experiences abroad.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Eskat est un graffeur nantais, actif depuis le milieu des années 2000 sur les scènes française et internationale du street art. Membre des crews 3GCartel, IBS et Range Ta Chambre (RTC), il développe un travail qui oscille entre lettrage, personnages et compositions murales de grande échelle, des « Bzzzzzz » et « Île Flottante Futuriste » à Nantes à la façade « Mekano » à Rezé et « La ville qui roule » à Pons. Son parcours l’a mené au-delà des murs nantais, notamment au Mexique, où il a réalisé plusieurs interventions.\n\nEn 2016, il expose au Mékano à Nantes aux côtés de Korsé, avec l’exposition « La mécanique affable » (29 septembre – 29 octobre 2016), présentant peintures, volumes et installations qui montrent une pratique dépassant le strict graffiti pour explorer d’autres supports et formats. Ancré dans la scène street art nantaise, il navigue entre graffiti, peinture murale et illustration, contribuant au dynamisme de Nantes comme pôle majeur de l’art urbain en France tout en enrichissant son travail d’expériences à l’étranger."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://eskat.fr"
+    },
+    {
+      "label": "Instagram",
+      "url": "https://www.instagram.com/eskatone"
+    }
+  ]
+}
