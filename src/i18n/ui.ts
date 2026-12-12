@@ -21,9 +21,11 @@ export const en = {
     "This web site is a hobby project. It's made with the {astro} framework, some lines of CSS, HTML and vanilla Javascript. I want to thank my ex-colleague {guillaume} who was kind enough to help me.",
   "about.p5":
     "This work is NOT a professional project nor my portfolio. While I try to respect the best practises as much as possible, I can't say it's perfect. So if you think some things can be made better, please feel free to contact me on GitHub (link here above).",
+  "about.privacy":
+    "This site sets no cookies and does not track you. Two things are loaded from other servers, which receive your IP address as any web server does: the Inter font, from {rsms}, on every page, and the map tiles on artist pages, from {openfreemap}.",
   "about.p6": "Thanks for reading, happy browsing.",
   "about.changelog.title": "Changelog",
-  "about.changelog.2026-12": "Added a French version of the site, with a language switcher",
+  "about.changelog.2026-12": "Added a French version of the site, with a language switcher\nAdded a map of the artist's works on each artist page",
   "about.changelog.2026-11": "New publication process without a computer, only my phone\nAdded new fonts and street arts",
   "about.changelog.2026-08": "Added new street arts\nAdded new fonts",
   "about.changelog.2026-05": "Added new street arts\nAdded keyboard navigation\nReworked the UI\nCreated a Claude SKILL to process the new images",
@@ -108,9 +110,11 @@ export const ui = {
       "Ce site est un projet personnel. Il est r\u00e9alis\u00e9 avec le framework {astro}, quelques lignes de CSS, de HTML et de JavaScript vanilla. Je remercie mon ancien coll\u00e8gue {guillaume}, qui a eu la gentillesse de m'aider.",
     "about.p5":
       "Ce travail n'est PAS un projet professionnel ni mon portfolio. M\u00eame si j'essaie de respecter au mieux les bonnes pratiques, je ne peux pas dire qu'il soit parfait. Si vous pensez que certaines choses peuvent \u00eatre am\u00e9lior\u00e9es, n'h\u00e9sitez pas \u00e0 me contacter sur GitHub (lien ci-dessus).",
+    "about.privacy":
+      "Ce site ne d\u00e9pose aucun cookie et ne vous suit pas. Deux \u00e9l\u00e9ments sont charg\u00e9s depuis d'autres serveurs, qui re\u00e7oivent votre adresse IP comme tout serveur web\u00a0: la police Inter, depuis {rsms}, sur toutes les pages, et les fonds de carte des pages d'artistes, depuis {openfreemap}.",
     "about.p6": "Merci de m'avoir lu, bonne visite.",
     "about.changelog.title": "Mises \u00e0 jour",
-    "about.changelog.2026-12": "Ajout d'une version fran\u00e7aise du site, avec un s\u00e9lecteur de langue",
+    "about.changelog.2026-12": "Ajout d'une version fran\u00e7aise du site, avec un s\u00e9lecteur de langue\nAjout d'une carte des \u0153uvres sur chaque page d'artiste",
     "about.changelog.2026-11": "Nouveau processus de publication sans ordinateur, uniquement avec mon t\u00e9l\u00e9phone\nAjout de nouvelles typographies et \u0153uvres de street art",
     "about.changelog.2026-08": "Ajout de nouvelles \u0153uvres de street art\nAjout de nouvelles typographies",
     "about.changelog.2026-05": "Ajout de nouvelles \u0153uvres de street art\nAjout de la navigation au clavier\nRefonte de l'interface\nCr\u00e9ation d'un SKILL Claude pour traiter les nouvelles images",
