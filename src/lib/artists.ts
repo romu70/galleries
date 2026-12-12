@@ -99,6 +99,28 @@ export async function getArtistLinksByTag(entries: Streetart[]): Promise<Record<
 }
 
 /**
+ * Search plan D17: ?artist= tries an artist page slug first, then a tag value.
+ * Fails the build when a tag value on a photo normalises to the slug of an
+ * artist it does not belong to: ?artist=<that tag> would open the other
+ * artist's photos.
+ */
+export function checkTagSlugCollisions(entries: Streetart[], artists: Artist[]): void {
+  const errors = new Set<string>();
+  for (const entry of entries) {
+    for (const tag of entry.data.tag.split("+").map((t) => t.trim())) {
+      const key = normalizeName(tag);
+      const owner = artists.find((artist) => artist.id === key);
+      if (owner && !artistMatchesTag(owner, tag)) {
+        errors.add(`tag "${tag}" (${entry.id}) equals the slug of artist "${owner.id}" but is not one of its names: ?artist=${key} would be ambiguous`);
+      }
+    }
+  }
+  if (errors.size > 0) {
+    throw new Error(`[artists] ${errors.size} tag/slug collision(s):\n- ${[...errors].join("\n- ")}`);
+  }
+}
+
+/**
  * Build-time consistency checks. Throws (fails the build) on a malformed slug,
  * a name that normalizes to nothing, or any normalized key (name or alias)
  * claimed by two artists — such a collision would make getArtistForTag()
