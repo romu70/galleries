@@ -1,6 +1,5 @@
 # Implementation plan — Map of an artist's works (artist pages, phase 2)
 
-Revision 7 (2026-12-12, PR 1): Ador's place count recomputed with `buildPins` (D11): 17 pins, not ~18. The "18 places" examples become "17 places". Per-artist figures and the 13 wall/photo disagreements now come from the committed `scripts/artist-map-counts.mjs`. No decision changes.
 Revision 6 (2026-12-12): Romu accepted the Q7 proposal: an unwalled photo within 15 m of a wall joins the wall's pin (D18). No open question left.
 Revision 5 (2026-12-12): review by Claude, answers by Romu. Grouping defined as anchor-based, no chaining (D1). Pin count and summary come from `buildPins` only (D11). No place names anywhere on the map (D12). Map stays at the bottom of the page, after the bio and link buttons (D13); the "no request before scrolling" check moves to a phone viewport on a long page. Fixed section height, and only style or WebGL failure hides the section (D14, D15). PR 2 may ship pins without popups for a short time (D16). Walls without `lon` fall back to photo GPS. Unit test replaces the "no located photo" fixture. Gesture help texts to be checked per platform. Overlapping pins at low zoom accepted (D17). One new open question: Q7.
 Revision 4 (2026-12-12): re-baselined on main @ 15e1aab. PR #114 added positions to 7 early photos: 430 of 431 street-art photos are now located (was 423), Ador 29 of 29 (was 27). No decision changes.
@@ -21,7 +20,7 @@ Acceptance criteria (checked on `dist/` in Chromium, both locales):
 - Photos without position are left off the map, with no mention (D9).
 - No map library, style or tile request is made before the section is near the viewport (D6). Checked on `/artists/ador/` at 390 px wide, where the section starts below the first screen (D13).
 - The page does not trap scrolling: one finger on phone and the plain mouse wheel scroll the page; two fingers / modifier+wheel move the map (D5). Help texts shown in the page's language on Windows/Linux, Mac and touch.
-- Pins are reachable with the keyboard; the popup is readable by a screen reader; the map region has an accessible name and a screen-reader-only summary ("17 places" on Ador, no city names — D12). The count is the number of pins from `buildPins` (D11).
+- Pins are reachable with the keyboard; the popup is readable by a screen reader; the map region has an accessible name and a screen-reader-only summary ("18 places", no city names — D12). The count is the number of pins from `buildPins` (D11).
 - OpenStreetMap / OpenFreeMap attribution visible on the map.
 - Lighthouse performance of `/artists/ador/` does not drop by more than 5 points versus main (measured, written in the PR).
 
@@ -36,8 +35,8 @@ Verified against main @ 15e1aabb5fc00c2b7092607b1b446083fcf1432c on 2026-12-12.
 - An artist's photos are computed at build time by `getWorksForArtist` (`src/lib/artists.ts:62`), sorted newest first (`src/lib/artists.ts:70`).
 - Photo position: `geo` is a free string (`src/content.config.ts:11`), an OpenStreetMap URL fragment `mlat=<lat>&mlon=<lon>#map=…`, appended to `https://www.openstreetmap.org/?` (`src/components/Detail.astro:15`, `src/components/Location.astro:3`). 430 of 431 street-art entries contain `mlat=`; 1 has `"geo": "#"` (`src/content/streetarts/2023-02-19-01.json`, tag `unknown`). Photos also have a `place` string (e.g. `"Nantes, France"`); not used on the map (D12).
 - Wall position: walls have optional `lat`/`lon` (`src/content.config.ts:42`, `src/content.config.ts:43`); the 17 wall files have `lat` and `lon` (Evidence log). 65 photos reference a wall. `buildPins` still handles a wall without coordinates, since both fields are optional.
-- Photo GPS and wall coordinates disagree for 13 photos by more than 50 m, up to 519 m (`2024-12-26-02` vs `nantes-w007`; `node scripts/artist-map-counts.mjs`, not in the Evidence log).
-- Per-artist figures (same script, not in the Evidence log): 21 artist files, 20 visible (`gaets.json` has `"visible": false`). Ador: 29 photos, 29 located, 4 walls, 17 pins with `buildPins` (`node scripts/artist-map-counts.mjs`, D11; the ad-hoc script gave ~18 at 10 m precision). Ipdo: 4 photos across Ajaccio, Vannes and Napoli.
+- Photo GPS and wall coordinates disagree for 13 photos by more than 50 m, up to 519 m (`2024-12-26-02` vs `nantes-w007`; computed with a Node script, not in the Evidence log).
+- Per-artist figures (same script, not in the Evidence log): 21 artist files, 20 visible (`gaets.json` has `"visible": false`). Ador: 29 photos, 29 located, 4 walls, 18 distinct places at ~10 m precision (to be recomputed with `buildPins`, D11). Ipdo: 4 photos across Ajaccio, Vannes and Napoli.
 - No map library in the repo (`rg -il 'leaflet|maplibre' src package.json` → 0). The site already loads third-party resources: Inter from rsms.me (`src/layouts/Page.astro:36`, `src/layouts/Page.astro:37`).
 - Page background is `#303030` (`src/styles/gallery.css:32`), text white (`src/styles/gallery.css:10`).
 - No per-photo URL: the gallery can be filtered by `?artist=` but cannot open a given photo from a link (per-photo URLs out of scope in `docs/wall-implementation-plan.md:18`).
@@ -73,7 +72,7 @@ Closed: Q1 → D1, Q2 → D2, Q3 → D3, Q4 → D9, Q5 → D1 (pin at the wall's
 | 9 | Photos without position: left off the map, no "n of m" line | Romu — chat Claude 2026-12-12 | 2026-12-12 | "27 of 29 photos on the map" line: not needed |
 | 10 | No visible title on the map section; accessible name and summary for screen readers only | Romu — chat Claude 2026-12-12 | 2026-12-12 | "On the map" / "Sur la carte": the map explains itself |
 | 11 | Pin count, marker count check and screen-reader summary all come from `buildPins` | Romu — chat Claude 2026-12-12 | 2026-12-12 | Figure from the ad-hoc script (~10 m precision): can differ from the 15 m rule |
-| 12 | No place name on the map: popup shows thumbnails, dates and the link; marker `aria-label` "3 photos"; summary "17 places" | Romu — chat Claude 2026-12-12 | 2026-12-12 | `place` field ("Nantes, France") in popup, label and summary: not wanted; city list grows with artists who travel (Ipdo: 3 cities) |
+| 12 | No place name on the map: popup shows thumbnails, dates and the link; marker `aria-label` "3 photos"; summary "18 places" | Romu — chat Claude 2026-12-12 | 2026-12-12 | `place` field ("Nantes, France") in popup, label and summary: not wanted; city list grows with artists who travel (Ipdo: 3 cities) |
 | 13 | Map section at the bottom of the artist page, after the header (bio and link buttons). On pages with a short or no bio it is in the first screen and loads at once | Romu — chat Claude 2026-12-12 | 2026-12-12 | Map higher on the page: not wanted |
 | 14 | Section height fixed in CSS (value chosen from the PR 2 screenshots, at 1440 px and 390 px) | Romu — chat Claude 2026-12-12 | 2026-12-12 | Height set by the map once loaded: page moves when the map appears |
 | 15 | Only a style load failure or a failed map init (no WebGL) hides the section. Single tile errors are ignored | Romu — chat Claude 2026-12-12 | 2026-12-12 | Hide on any error: one failed tile removes a working map |
@@ -108,7 +107,7 @@ Must not break: `check-artist-pages.mjs`, `smoke-i18n.mjs`, the back link.
 Deploy: allowed before PR 3, for a short time (D16).
 
 **PR 3 — Popups and accessibility.**
-Popup: thumbnails, date (`formatLongDate`), "See in the gallery" link (D3); no place name (D12). Keyboard: markers focusable, Enter opens the popup, Escape closes it; `aria-label` per marker ("3 photos", D12); screen-reader-only summary ("17 places" on Ador, D10, D11, D12).
+Popup: thumbnails, date (`formatLongDate`), "See in the gallery" link (D3); no place name (D12). Keyboard: markers focusable, Enter opens the popup, Escape closes it; `aria-label` per marker ("3 photos", D12); screen-reader-only summary ("18 places", D10, D11, D12).
 Check: `check-artist-map.mjs` opens a popup with the keyboard, asserts its photo count and that the link targets `/streetart/?artist=ador` (`/fr/streetart/?artist=ador` in French).
 
 ## 8. Verification
@@ -151,4 +150,4 @@ Two patterns for positions: `mlat=` (syntax) → 430 photo files; `openstreetmap
 
 Files without `bio`: `gaets.json`, `generic.json`, `obso.json`.
 
-Not in this log: the 13 wall/photo disagreements and the per-artist figures (`node scripts/artist-map-counts.mjs`, committed in PR 1; it prints both), and the bio lengths (Python one-liner).
+Not in this log: the 13 wall/photo disagreements, the per-artist figures (ad-hoc Node script) and the bio lengths (Python one-liner). Commit the script or paste its output here in PR 1.
