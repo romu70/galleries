@@ -1,0 +1,23 @@
+{
+  "name": "Urocki",
+  "basedIn": "Nantes",
+  "bio": "Urocki is a graffiti writer from Nantes, member of the HSB crew, writing since 2005. In a 2017 Spraydaily interview he describes his style as « simple, effective, typography inspired, » and graffiti as « a passion »: he got into it through drawing at school, magazines and the writers he met (Dropse, Dizzy, Isma), with influences including MSK, UB, WB and C29; his favorites are 94 spray paint and Rotring markers on any surface, and at the time he was planning to move to London while keeping Nantes as his base. He has painted alongside Ricer, Sody and Ketar.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Urocki est un graffeur nantais, membre du crew HSB, qui écrit depuis 2005. Dans une interview accordée à Spraydaily en 2017, il décrit son style comme « simple, efficace, inspiré de la typographie », et le graffiti comme « une passion » : il y est venu par le dessin à l’école, les magazines et les writers rencontrés (Dropse, Dizzy, Isma), avec des influences incluant MSK, UB, WB et C29 ; ses outils favoris sont la bombe 94 et les feutres Rotring sur toutes les surfaces, et à l’époque il prévoyait de s’installer à Londres tout en gardant Nantes comme base. Il a peint aux côtés de Ricer, Sody et Ketar."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://www.behance.net/urocki"
+    },
+    {
+      "label": "Tumblr",
+      "url": "https://urocki.tumblr.com"
+    },
+    {
+      "label": "Instagram",
+      "url": "https://www.instagram.com/Urocki"
+    }
+  ]
+}
