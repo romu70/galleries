@@ -2,6 +2,7 @@ import { z } from "astro/zod";
 import { defineCollection, reference, type SchemaContext } from "astro:content";
 import { glob } from "astro/loaders";
 import { locales } from "./i18n/ui";
+import { streetartPlaceError } from "./lib/countries.mjs";
 
 // Fields shared by fonts and street art.
 function getBaseSchema(params: SchemaContext) {
@@ -18,8 +19,14 @@ function getBaseSchema(params: SchemaContext) {
 
 // Street art adds the wall the photo belongs to.
 // Missing or null both mean "not processed yet" by the gallery-walls skill.
+// Its place must be "City, Country" with a country from src/lib/countries.mjs,
+// never the ingest placeholder (search plan PR 1, D10, D18). Fonts keep a free place.
 function getStreetartSchema(params: SchemaContext) {
   return getBaseSchema(params).extend({
+    place: z.string().superRefine((place, ctx) => {
+      const error = streetartPlaceError(place);
+      if (error) ctx.addIssue({ code: "custom", message: error });
+    }),
     wall: reference("walls").nullish(),
   });
 }
