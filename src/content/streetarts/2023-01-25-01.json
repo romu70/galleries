@@ -1,7 +1,7 @@
 {
   "place": "Nantes, France",
   "pubDate": "2023-01-25",
-  "geo": "#",
+  "geo": "mlat=47.202403&mlon=-1.572074#map=19/47.202403/-1.572074",
   "image": {
     "file": "./images/2023-01-25-01.jpeg"
   },

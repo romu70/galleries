@@ -1,7 +1,7 @@
 {
   "place": "Rezé, France",
   "pubDate": "2023-01-29",
-  "geo": "#",
+  "geo": "mlat=47.180641&mlon=-1.525583#map=19/47.180641/-1.525583",
   "image": {
     "file": "./images/2023-01-29-01.jpeg"
   },
