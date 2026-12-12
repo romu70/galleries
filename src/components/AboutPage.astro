@@ -10,6 +10,8 @@ const months = ["2026-12", "2026-11", "2026-08", "2026-05", "2026-04", "2025-12"
 const links: Record<string, { href: string; text: string }> = {
   astro: { href: "https://astro.build", text: "Astro" },
   guillaume: { href: "https://www.linkedin.com/in/guillaume-denier/", text: "Guillaume" },
+  rsms: { href: "https://rsms.me/inter/", text: "rsms.me" },
+  openfreemap: { href: "https://openfreemap.org", text: "OpenFreeMap" },
 };
 ---
 
@@ -28,6 +30,14 @@ const links: Record<string, { href: string; text: string }> = {
     </p>
     <br />
     <p>{t("about.p5")}</p>
+    <br />
+    <p id="about-privacy">
+      {splitPlaceholders(t("about.privacy")).map((part) =>
+        typeof part === "string" ? part : (
+          <a href={links[part.name].href} target="_blank" rel="noopener">{links[part.name].text}</a>
+        )
+      )}
+    </p>
     <br />
     <p>{t("about.p6")}</p>
     <div id="changelog">
