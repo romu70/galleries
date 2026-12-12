@@ -30,10 +30,15 @@ const { name, slug, pins } = Astro.props;
 const locale = currentLocale(Astro.currentLocale);
 const t = useTranslations(locale);
 const label = t("artistMap.label", { name });
+// Counts are 1 or more here: singular for 1 in both locales.
+const count = (key: "artistMap.places" | "artistMap.pin", n: number) => t(`${key}.${n === 1 ? "one" : "other"}`, { count: n });
+// D10, D11, D12: screen-reader summary, number of pins, no place names.
+const summary = count("artistMap.places", pins.length);
 
 const data = {
   bounds: bounds(pins),
   galleryUrl: `${getRelativeLocaleUrl(locale, "/streetart/")}?artist=${encodeURIComponent(slug)}`,
+  seeInGallery: t("artistMap.seeInGallery"),
   // MapLibre UI strings (map option `locale`), keys as in maplibre-gl 6.22
   // src/ui/default_locale.ts.
   maplibreLocale: {
@@ -50,6 +55,8 @@ const data = {
     pins.map(async (pin) => ({
       lat: pin.lat,
       lon: pin.lon,
+      // D12: marker label and popup title, "3 photos".
+      label: count("artistMap.pin", pin.photos.length),
       photos: await Promise.all(
         pin.photos.map(async (photo) => {
           const thumb = await getImage({ src: photo.image, width: 160, format: "webp" });
@@ -67,6 +74,7 @@ const data = {
 ---
 
 <section id="artist-map" class="artist-map" aria-label={label}>
+  <p class="sr-only" id="artist-map-summary">{summary}</p>
   <div class="artist-map-canvas"></div>
 </section>
 <script type="application/json" id="artist-map-data" set:html={JSON.stringify(data)}></script>
@@ -104,6 +112,121 @@ const data = {
   .artist-map-canvas {
     width: 100%;
     height: 100%;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* Popup (PR 3), built by artist-map-client.ts inside the map container. */
+  /* Above the attribution and other map controls. */
+  .artist-map :global(.artist-map-popup) {
+    z-index: 3;
+  }
+
+  .artist-map :global(.artist-map-popup .maplibregl-popup-content) {
+    padding: 14px 14px 12px;
+    border-radius: 10px;
+    background: #1f1f1f;
+    color: #fff;
+    font-family: inherit;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .artist-map :global(.artist-map-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip),
+  .artist-map :global(.artist-map-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip),
+  .artist-map :global(.artist-map-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip) {
+    border-top-color: #1f1f1f;
+  }
+
+  .artist-map :global(.artist-map-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip),
+  .artist-map :global(.artist-map-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip),
+  .artist-map :global(.artist-map-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip) {
+    border-bottom-color: #1f1f1f;
+  }
+
+  .artist-map :global(.artist-map-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
+    border-right-color: #1f1f1f;
+  }
+
+  .artist-map :global(.artist-map-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
+    border-left-color: #1f1f1f;
+  }
+
+  .artist-map :global(.artist-map-popup .maplibregl-popup-close-button) {
+    width: 32px;
+    height: 32px;
+    color: #fff;
+    font-size: 20px;
+    border-radius: 0 10px 0 6px;
+  }
+
+  .artist-map :global(.artist-map-popup .maplibregl-popup-close-button:hover) {
+    background: #3a3a3a;
+  }
+
+  .artist-map :global(.popup-body:focus) {
+    outline: none;
+  }
+
+  .artist-map :global(.popup-title) {
+    margin: 0 28px 10px 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .artist-map :global(.popup-photos) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 216px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .artist-map :global(.popup-photos li) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .artist-map :global(.popup-photos img) {
+    flex: none;
+    width: 64px;
+    height: 48px;
+    border-radius: 4px;
+    object-fit: cover;
+    background: #383838;
+  }
+
+  .artist-map :global(.popup-link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 4px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .artist-map :global(.popup-link:focus-visible),
+  .artist-map :global(.artist-map-popup .maplibregl-popup-close-button:focus-visible),
+  .artist-map :global(.maplibregl-marker:focus-visible) {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
 
   @media screen and (max-width: 767px) {

@@ -5,7 +5,11 @@
 // - at 390 × 700 px, no map library, style or tile request before the
 //   section is scrolled to, and tile requests after (D6, D13);
 // - one marker per pin of #artist-map-data (D11);
-// - the section height does not change when the map loads (D14).
+// - the section height does not change when the map loads (D14);
+// - PR 3: a marker opens its popup with Enter; the popup lists the pin's
+//   photos newest first and links to the gallery filtered on the artist;
+//   Escape closes it and gives the focus back; marker labels and the
+//   screen-reader summary match the pins (D3, D10, D11, D12).
 // Needs network access to tiles.openfreemap.org.
 //
 // Usage: npm run build && node scripts/check-artist-map.mjs
@@ -105,6 +109,38 @@ async function checkLocale(browser, baseUrl, { locale, prefix }) {
 
     const attribution = (await page.locator("#artist-map .maplibregl-ctrl-attrib").innerText()).trim();
     if (!/OpenStreetMap/.test(attribution) || !/OpenFreeMap/.test(attribution)) errors.push(`${locale}: attribution "${attribution}" lacks OpenStreetMap or OpenFreeMap`);
+
+    // PR 3: popups and accessibility (D3, D10, D11, D12).
+    const data = await page.evaluate(() => JSON.parse(document.getElementById("artist-map-data").textContent));
+    const summary = (await page.locator("#artist-map-summary").textContent()).trim();
+    if (!summary.startsWith(`${pinCount} `)) errors.push(`${locale}: summary "${summary}" does not start with the pin count ${pinCount}`);
+    const labels = await page.locator("#artist-map .maplibregl-marker").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+    labels.forEach((label, i) => {
+      if (label !== data.pins[i].label || !label.startsWith(`${data.pins[i].photos.length} photo`)) {
+        errors.push(`${locale}: marker ${i} aria-label "${label}", expected "${data.pins[i].photos.length} photo(s)"`);
+      }
+    });
+    // The pin with the most photos, opened with the keyboard.
+    const index = data.pins.reduce((best, pin, i) => (pin.photos.length > data.pins[best].photos.length ? i : best), 0);
+    const marker = page.locator("#artist-map .maplibregl-marker").nth(index);
+    if ((await marker.getAttribute("tabindex")) !== "0") errors.push(`${locale}: marker ${index} is not focusable`);
+    await marker.focus();
+    await page.keyboard.press("Enter");
+    const popup = page.locator("#artist-map .artist-map-popup");
+    await popup.waitFor({ timeout: 5000 });
+    const items = await popup.locator(".popup-photos li").count();
+    if (items !== data.pins[index].photos.length) errors.push(`${locale}: popup lists ${items} photos, pin has ${data.pins[index].photos.length}`);
+    const dates = await popup.locator(".popup-photos time").evaluateAll((els) => els.map((el) => el.getAttribute("datetime")));
+    if (dates.join() !== [...dates].sort().reverse().join()) errors.push(`${locale}: popup photos are not newest first: ${dates.join(", ")}`);
+    const href = await popup.locator("a.popup-link").getAttribute("href");
+    const expectedHref = `/${prefix}streetart/?artist=${SLUG}`;
+    if (href !== expectedHref) errors.push(`${locale}: popup link "${href}", expected "${expectedHref}"`);
+    const focusInPopup = await popup.evaluate((el) => el.contains(document.activeElement));
+    if (!focusInPopup) errors.push(`${locale}: focus is not in the popup after Enter`);
+    await page.keyboard.press("Escape");
+    await popup.waitFor({ state: "detached", timeout: 5000 }).catch(() => errors.push(`${locale}: Escape did not close the popup`));
+    const focusOnMarker = await marker.evaluate((el) => el === document.activeElement);
+    if (!focusOnMarker) errors.push(`${locale}: focus did not return to the marker after Escape`);
 
     for (const message of pageErrors) errors.push(`${locale}: page error: ${message}`);
     console.log(`${locale}: section at ${Math.round(sectionTop)} px, height ${heightAfter} px, ${markerCount} markers / ${pinCount} pins`);

@@ -9,11 +9,19 @@ export interface ArtistMapPhoto {
   thumb: string;
 }
 
+export interface ArtistMapPin {
+  lat: number;
+  lon: number;
+  label: string;
+  photos: ArtistMapPhoto[];
+}
+
 export interface ArtistMapData {
   bounds: [[number, number], [number, number]] | null;
   galleryUrl: string;
+  seeInGallery: string;
   maplibreLocale: Record<string, string>;
-  pins: { lat: number; lon: number; photos: ArtistMapPhoto[] }[];
+  pins: ArtistMapPin[];
 }
 
 // D8: OpenFreeMap dark, background recoloured to the page colour. Fallback if
@@ -95,6 +103,92 @@ export async function initArtistMap(section: HTMLElement, data: ArtistMapData): 
   map.on("error", (event) => console.debug("[artist-map]", event.error?.message));
 
   for (const pin of data.pins) {
-    new maplibregl.Marker({ color: "#f5c24c" }).setLngLat([pin.lon, pin.lat]).addTo(map);
+    const marker = new maplibregl.Marker({ color: "#f5c24c" }).setLngLat([pin.lon, pin.lat]);
+    const element = marker.getElement();
+    // D12: "3 photos"; set before addTo() so MapLibre keeps it. With a popup,
+    // MapLibre makes the marker a focusable button that Enter/Space toggles.
+    element.setAttribute("aria-label", pin.label);
+    const content = popupContent(pin, data);
+    // focusAfterOpen would focus the first link and skip the photo list: the
+    // group is focused instead, so a screen reader reads "3 photos" and the list.
+    const popup = new maplibregl.Popup({ offset: 30, maxWidth: "280px", className: "artist-map-popup", focusAfterOpen: false }).setDOMContent(
+      content,
+    );
+    // MapLibre has no Escape handling: close, and give the focus back to the marker.
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      popup.remove();
+      element.focus();
+    };
+    popup.on("open", () => {
+      document.addEventListener("keydown", onKeydown);
+      content.focus({ preventScroll: true });
+      requestAnimationFrame(() => panToFit(map, popup.getElement()));
+    });
+    popup.on("close", () => document.removeEventListener("keydown", onKeydown));
+    // addTo() before setPopup(): in maplibre-gl 6.22, addTo() calls remove(),
+    // which drops the keypress listener setPopup() adds, so markers set up in
+    // the other order do not open with Enter or Space.
+    marker.addTo(map).setPopup(popup);
   }
+}
+
+// A popup opened near the edge of the map is cut off (on a phone the map is
+// narrow and low): move the map so the whole popup is inside it.
+function panToFit(map: { getContainer(): HTMLElement; panBy(offset: [number, number], options?: { duration?: number }): unknown }, popup: HTMLElement | undefined): void {
+  if (!popup) return;
+  const margin = 12;
+  // Keep clear of the attribution bar at the bottom.
+  const attribution = map.getContainer().querySelector(".maplibregl-ctrl-bottom-right")?.getBoundingClientRect().height ?? 0;
+  const box = map.getContainer().getBoundingClientRect();
+  const rect = popup.getBoundingClientRect();
+  // Negative: move the map content right/down; positive: left/up. The start
+  // edge wins when the popup is larger than the map.
+  const shift = (start: number, end: number, min: number, max: number, endMargin: number) =>
+    start < min + margin ? start - min - margin : end > max - endMargin ? Math.min(end - max + endMargin, start - min - margin) : 0;
+  const dx = shift(rect.left, rect.right, box.left, box.right, margin);
+  const dy = shift(rect.top, rect.bottom, box.top, box.bottom, margin + attribution);
+  if (dx === 0 && dy === 0) return;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  map.panBy([dx, dy], { duration: reduceMotion ? 0 : 300 });
+}
+
+// D3, D12: photos newest first (thumbnail and date), one link to the gallery
+// filtered on the artist. No place name.
+function popupContent(pin: ArtistMapPin, data: ArtistMapData): HTMLElement {
+  const root = document.createElement("div");
+  root.setAttribute("role", "group");
+  root.setAttribute("aria-label", pin.label);
+  root.className = "popup-body";
+  root.tabIndex = -1;
+
+  const title = document.createElement("p");
+  title.className = "popup-title";
+  title.textContent = pin.label;
+
+  const list = document.createElement("ul");
+  list.className = "popup-photos";
+  for (const photo of pin.photos) {
+    const item = document.createElement("li");
+    const image = document.createElement("img");
+    image.src = photo.thumb;
+    image.alt = ""; // the date next to it says what it is
+    image.width = 64;
+    image.height = 48;
+    image.loading = "lazy";
+    image.decoding = "async";
+    const time = document.createElement("time");
+    time.dateTime = photo.date;
+    time.textContent = photo.dateText;
+    item.append(image, time);
+    list.append(item);
+  }
+
+  const link = document.createElement("a");
+  link.className = "popup-link";
+  link.href = data.galleryUrl;
+  link.textContent = data.seeInGallery;
+
+  root.append(title, list, link);
+  return root;
 }
