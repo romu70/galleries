@@ -1,0 +1,15 @@
+{
+  "name": "Herb Dolphy",
+  "basedIn": "Nantes",
+  "bio": "Herb Dolphy is a Nantes-based graphic/street artist best known as a contributor to Oripeau, the participative graphic-design project run between Nantes and Montréal that adds visual diversity to public space. He runs a small shop, Herb Dolphy Co. on Big Cartel, and his Nantes work is documented on Flickr. Note: the famous 2014 Nantes « plant-naming graffeuse » (« Artistes en herbe » / Belles de bitume) is a different artist, storyteller Frédérique Soulard — don’t conflate the two.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Herb Dolphy est un artiste graphique/street art nantais surtout connu comme contributeur d’Oripeau, projet de design graphique participatif mené entre Nantes et Montréal qui apporte de la diversité visuelle à l’espace public. Il tient une petite boutique, Herb Dolphy Co., sur Big Cartel, et son travail nantais est documenté sur Flickr. Note : la célèbre « graffeuse » nantaise de 2014 qui nommait les plantes (« Artistes en herbe » / Belles de bitume) est une artiste différente, la conteuse Frédérique Soulard — ne pas confondre les deux."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://herbdolphyco.bigcartel.com/"
+    }
+  ]
+}

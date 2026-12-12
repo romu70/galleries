@@ -1,0 +1,20 @@
+{
+  "name": "Lüle",
+  "aliases": ["Lèle"],
+  "basedIn": "Bordeaux",
+  "bio": "Lüle is a self-taught graffiti artist from Bordeaux who discovered graffiti at 16 but really committed around 30; her blaze comes from a nickname given by her best friend, and her social handle combines it with a syllable of her name (Lule + Pi, an anagram of « pilule »). An active member of the VEC (Vivre En Couleurs) crew, she often paints in duo with Möka or Crok, and her pieces travel with the crew across France, especially along the Atlantic coast from Sables d'Olonne to the Landes beaches. She mainly paints feminine characters, often marked with a heart and signed LÜLE; she also takes part in charity projects (Restos du cœur bus, Secours Populaire, hospital wards) and exhibits pastel/posca/aerosol canvases, and she is part of the WHO’S THAT GIRL collective seen at Ladies in the West 2023 in La Rochelle.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Lüle est une graffeuse autodidacte originaire de Bordeaux qui a découvert le graffiti à 16 ans mais ne s’y est vraiment investie qu’autour de 30 ans ; son blaze vient d’un surnom donné par sa meilleure amie, et son handle social le combine avec une syllabe de son prénom (Lule + Pi, anagramme de « pilule »). Membre active du crew VEC (Vivre En Couleurs), elle peint souvent en duo avec Möka ou Crok, et ses pièces voyagent avec le crew à travers la France, notamment le long de la côte atlantique des Sables d’Olonne aux plages des Landes. Elle peint principalement des personnages féminins, souvent marqués d’un cœur et signés LÜLE ; elle participe aussi à des projets solidaires (bus des Restos du cœur, Secours Populaire, services hospitaliers) et expose des toiles au pastel, au posca et à l’aérosol, et fait partie du collectif WHO’S THAT GIRL vu aux Ladies in the West 2023 à La Rochelle."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://graf.piczone.fr/index.php/artiste/lule"
+    },
+    {
+      "label": "Instagram",
+      "url": "https://www.instagram.com/lulepi"
+    }
+  ]
+}
