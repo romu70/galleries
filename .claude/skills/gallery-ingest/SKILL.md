@@ -14,7 +14,7 @@ End-to-end pipeline for turning photos uploaded from the iPhone into approved ga
   - **Inbox repo** (`romu70/galleries-inbox`, **private**): `README.md` plus `inbox/`, where an iOS Shortcut uploads the original photos, one commit per photo, through the GitHub contents API.
 - **Originals never go into the site repo.** They carry full-resolution pixels and exact GPS, and the site repo is public. Only the 1600px JPGs the script produces are committed there.
 - **File names and types from the Shortcut are not reliable.** The iPhone share sheet usually sends a **JPEG even when the name ends in `.heic`**. Always read the real type with `exiftool -FileType`; never trust the extension.
-- **Collections**: `fonts` (Markdown `.md` entries) and `streetarts` (JSON `.json` entries). Schemas are identical (`src/content.config.ts`): `{ place, pubDate, geo, image: { file }, tag }`. There is no `artist` field — for streetarts, the artist goes in `tag`.
+- **Collections**: `fonts` (Markdown `.md` entries) and `streetarts` (JSON `.json` entries). Both share the fields `{ place, pubDate, geo, image: { file }, tag }` (`src/content.config.ts`). A streetarts `place` must be `"City, Country"` with a country listed in `src/lib/countries.mjs` (`France`, `Italia`, `España`), and never the placeholder `"City, Country"`: the build fails otherwise. Fonts keep a free `place`. There is no `artist` field — for streetarts, the artist goes in `tag`.
 - **Script**: `scripts/add-items.mjs`, invoked from the site repo root as `npm run add-items -- fonts` or `npm run add-items -- streetarts`. Reads from the site repo's `inbox/`. Uses `exiftool` for date and GPS, ImageMagick `convert` (ImageMagick 6: there is no `magick` command) for the 1600px JPG, `heif-convert` for real HEIC files, and Nominatim for `place` (town first, then city, then village). Processes files in shooting order and moves originals to `inbox/processed/`.
 - **What the script leaves blank**: `tag` (set to `"Serif"` or `"unknown"` as placeholder). This skill's job is to fill that field with a vision-derived value.
 - **Tag conventions** (match existing data, do not invent new casings):
@@ -43,6 +43,7 @@ exiftool -FileType -DateTimeOriginal -GPSPosition "$INBOX"/inbox/*
 ```
 
 - Keep files whose real `FileType` is JPEG, HEIC/HEIF, PNG or WEBP. List any other file under "skipped" in the report and leave it in the inbox.
+- Note every candidate with no `GPSPosition`. Before calling it GPS-less, check the other tags (`exiftool -a -G1 -gps:all "<file>"`, see the edge cases). A photo that still has no GPS gets `place?` in the review table (Step 4): the script cannot find its town.
 - If zero candidates: report "inbox is empty" and stop.
 - Filenames can contain spaces — quote properly everywhere.
 
@@ -102,10 +103,14 @@ The user is usually on the iPhone: keep the table compact. One row per file. Sug
 
 Include a few words of description per row — it's what lets the user catch a miscategorised item without opening anything. Add the shooting date and town if they help tell photos apart. `unknown` is the normal case for streetarts and needs no warning marker; reserve `⚠` for things you actively want a decision on (a name at medium confidence, a category with no good fit, a `skip` you're unsure about, a photo with no GPS or no date).
 
+A photo with no GPS (Step 1) shows `place?` in its row, e.g. `[5] 20261105-5.jpg  → streetarts/unknown  conf=high  ⚠ place? no GPS`. The site never ships the placeholder `City, Country`: ask for the town in the same question, below.
+
 Then ask the user:
 > "Approve all, reject all, or list per-item decisions (e.g. `1 ok, 2 edit tag=Shino, 3 skip`)?"
 
-Accept: `ok` / `approve`, `skip` / `reject`, or `edit <field>=<value>[, <field>=<value>]` (fields: `collection`, `tag`).
+When a row shows `place?`, add to the question: "Row 5 has no GPS: which town, and which country (e.g. `5 place=Rezé, France`)?" An item marked `place?` is approved only once the user has given its place; if they approve it without one, ask again for that row only.
+
+Accept: `ok` / `approve`, `skip` / `reject`, or `edit <field>=<value>[, <field>=<value>]` (fields: `collection`, `tag`, `place`). `place` is `City, Country`, the country spelled as the existing entries spell it (`France`, `Italia`, `España`).
 
 If you disagree with a sub-agent's call, say so with your reasoning **before** the question and offer the corrected version as an option — don't pass a doubtful attribution through silently just because it came back `high`.
 
@@ -147,6 +152,7 @@ Then group approved items by collection (`fonts` vs `streetarts`). For **each gr
    - First, **Read all new entry files in parallel** (one Read tool call per file in a single message). The Edit tool requires a prior Read in the same session — skipping this causes every edit to fail.
    - Then apply edits in parallel: Fonts (Markdown): replace `tag: "Serif"` → `tag: "<font_category>"`. Streetarts (JSON): replace `"tag": "unknown"` with the artist value, formatted per the tag conventions above.
    - The script's placeholder is *already correct* for a good share of entries (`"Serif"` for fonts, `"unknown"` for streetarts). Only edit the ones that actually change; a no-op Edit call fails on an unchanged string.
+   - Replace `"place": "City, Country"` (streetarts) or `place: "City, Country"` (fonts) with the place the user gave at approval. Leave `geo` as the script wrote it (`"0, 0"`): never invent coordinates. No entry may keep `City, Country`: if one still has it here, see the reverse-geocode edge case below.
 
 After all groups:
 
@@ -154,7 +160,9 @@ After all groups:
    ```bash
    npx astro build
    ```
-   This validates every new entry against the collection schema, catching a broken `image.file` reference. If it fails, fix the entry or stop and report; do not open a PR on a broken build.
+   This validates every new entry against the collection schema, catching a broken `image.file` reference, a streetarts `place` still set to `City, Country`, and a streetarts country missing from `src/lib/countries.mjs`. If it fails, fix the entry or stop and report; do not open a PR on a broken build.
+
+   **Unknown country** (`unknown country "…" in place …`): the photo was taken in a country the site has not had yet. Do not rename the country to make the build pass. Ask the user to confirm the country and its ISO 3166-1 alpha-2 code (e.g. `Deutschland` → `DE`); once they confirm, add that one line to `COUNTRY_CODES` in `src/lib/countries.mjs`, stage it with the entries and say so in the PR body.
 8. **Guard: no originals in the site repo.** Before committing, check every file you are about to stage:
    - It is under `src/content/fonts/` or `src/content/streetarts/` — never under `inbox/`.
    - Every staged image is a JPEG at most 1600px on its long side (`exiftool -ImageSize`).
@@ -248,8 +256,8 @@ End with a short summary:
   2. Rewrite `pubDate`, `image.file`, and — if the script wrote placeholders — `geo` and `place`. Geo format: `mlat=<lat>&mlon=<lon>#map=19/<lat>/<lon>`. For `place`, query Nominatim the way the script does (same User-Agent, town first).
   3. Verify the referenced image exists on disk before committing.
 
-  **Only use values actually read from the file.** If nothing usable exists, leave the fallback in place and flag the entry loudly in the report and the PR body — never infer coordinates from neighbouring photos or invent a plausible date. A photo without GPS usually means Location was off in the share sheet's Options: say so.
-- `Warning: Could not reverse geocode` with valid GPS → Nominatim was unreachable or rate-limited. Retry that one lookup after a few seconds; if it still fails, leave `"City, Country"` and flag it.
+  **Only use values actually read from the file.** If no usable date exists, leave the fallback date in place and flag the entry loudly in the report and the PR body — never infer coordinates from neighbouring photos or invent a plausible date. If no usable GPS exists, keep `geo: "0, 0"` and set `place` to the town the user gave at approval (Step 4, `place?`); the placeholder `City, Country` never ships. A photo without GPS usually means Location was off in the share sheet's Options: say so.
+- `Warning: Could not reverse geocode` with valid GPS → Nominatim was unreachable or rate-limited. Retry that one lookup after a few seconds. If it still fails, do not keep `"City, Country"`: before committing, ask the user for that photo's town and country (give its row number, shooting date and coordinates, which they can open on a map), patch `place` with the answer, and say so in the PR body. Nothing is committed or pushed until they answer.
 - Sub-agent classifies as `skip` → leave the file in the inbox, list under "skipped" in the report.
 - User overrides a classification (`edit collection=...`) → take it, but open the image first so the report can say what it actually shows. The user knows the location and the medium; the sub-agent saw one frame.
 - Same artist signature appearing across multiple photos in a batch → fine; each entry gets its own `tag` independently. If the user edits one, they can specify the same edit for the others in their response.
