@@ -1,0 +1,20 @@
+{
+  "name": "Korsé",
+  "aliases": ["Nicolas Bertaud"],
+  "basedIn": "Nantes",
+  "bio": "Korsé, real name Nicolas Bertaud, is a French street artist and illustrator born in 1987 in Nantes, where he grew up and still works. Passionate about drawing since childhood, he studied graphic design and layout before discovering large-format painting in high school through a decisive encounter. In 2005, alongside his friend Ador, he painted his first serious graffiti piece at « La Fonderie, » a disused factory in Nantes, and has been hooked ever since.\n\nSelf-described as an « aerosol illustrator, » he paints his fantastical, poetic universe on both walls and canvases, in a varied, colorful street-art style populated by strange characters and animals he calls « Urbanimaux » and « Urbanimonstres, » blending the absurd and the surprising, humor and abstraction. He works from sketches but leaves room for improvisation, especially in colors and small details that come to him only once he’s in front of the wall.\n\nHis influences are eclectic: singer-poets like Brassens, comedians Coluche and Desproges, illustrators like Miyazaki, surrealists Magritte, Dalí and Escher, and fellow graffiti writers Reso, Persu and Ensù. His work often carries messages about consumer society, pollution and hyper-connectivity, favoring spontaneity over pure aesthetics.\n\nProfessionally an all-formats, all-techniques illustrator, he has painted shop shutters for businesses across Nantes and taken part in festivals and cultural projects such as DéDalE in Vannes (2018). His own site describes him as a Nantes native, « voracious for good food, graffiti, drawing, painting and headaches. »",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Korsé, de son vrai nom Nicolas Bertaud, est un street artiste et illustrateur français né en 1987 à Nantes, où il a grandi et où il travaille toujours. Passionné par le dessin depuis l’enfance, il étudie le design graphique et la mise en page avant de découvrir la peinture grand format au lycée grâce à une rencontre décisive. En 2005, aux côtés de son ami Ador, il peint sa première vraie pièce de graffiti à « La Fonderie, » une usine désaffectée de Nantes, et n’a plus décroché depuis.\n\nIl se décrit comme un « illustrateur aérosol » et peint son univers fantastique et poétique aussi bien sur les murs que sur toile, dans un style street-art varié et coloré peuplé de personnages étranges et d’animaux qu’il appelle « Urbanimaux » et « Urbanimonstres, » mêlant l’absurde et la surprise, l’humour et l’abstraction. Il travaille à partir de croquis mais laisse place à l’improvisation, surtout dans les couleurs et les petits détails qui ne lui viennent que lorsqu’il est devant le mur.\n\nSes influences sont éclectiques : auteurs-compositeurs comme Brassens, humoristes comme Coluche et Desproges, illustrateurs comme Miyazaki, surréalistes comme Magritte, Dalí et Escher, et graffeurs comme Reso, Persu et Ensù. Son travail porte souvent des messages sur la société de consommation, la pollution et l’hyper-connectivité, privilégiant la spontanéité à la pure esthétique.\n\nProfessionnellement illustrateur tous formats et toutes techniques, il a peint des rideaux de magasins pour des commerces dans tout Nantes et participé à des festivals et des projets culturels tels que DéDalE à Vannes (2018). Son propre site le décrit comme un Nantais « boulimique de bonne bouffe, de graffiti, de dessin, de peinture et de maux de tête »."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://kafekorse.com/"
+    },
+    {
+      "label": "Instagram",
+      "url": "https://www.instagram.com/kafekorse/"
+    }
+  ]
+}
