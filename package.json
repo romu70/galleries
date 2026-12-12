@@ -12,13 +12,14 @@
     "measure-load": "node scripts/measure-load.mjs",
     "check-artist-pages": "node scripts/check-artist-pages.mjs",
     "check-plans": "node scripts/check-plan.mjs",
-    "test:scripts": "node --test scripts/check-plan.test.mjs scripts/artist-text.test.mjs"
+    "test:scripts": "node --test scripts/check-plan.test.mjs scripts/artist-text.test.mjs scripts/artist-map.test.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/rss": "^4.0.20",
     "@fontsource-variable/montserrat": "^5.0.20",
     "astro": "^7.4.14",
+    "maplibre-gl": "^6.22.0",
     "typescript": "^5.3.3"
   },
   "devDependencies": {
