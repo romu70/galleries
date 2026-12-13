@@ -27,9 +27,21 @@ import LanguageSwitcher from './LanguageSwitcher.astro';
     width: 16rem;
   }
 
-  /* On phones the detail pane is full screen: pin the header so the
-     hamburger stays visible and usable above it, wherever the page is scrolled */
   @media screen and (max-width: 767px) {
+    /* The collapsed menu still takes room, so this box covers the top left
+       of the page (e.g. the artist page's back link): let taps through it,
+       only the hamburger and the open menu take them. */
+    #header {
+      pointer-events: none;
+    }
+
+    #header :global(#hamburger),
+    #header.expanded {
+      pointer-events: auto;
+    }
+
+    /* The detail pane is full screen: pin the header so the hamburger
+       stays visible and usable above it, wherever the page is scrolled */
     :global(body.detail-open) #header {
       position: fixed;
     }
