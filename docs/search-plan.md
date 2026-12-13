@@ -1,12 +1,16 @@
 # Implementation plan — Gallery search, v1 (existing data only)
 
+Revision 3 (2026-12-12): implemented by #121 (PR 1), #122 (PR 2), #123 (PR 3), #125 (PR 4), #126 (PR 5) and #128 (PR 6), plus #127 (one-word field label, D20), all merged. Re-baselined on main @ ade738d (AGENTS.md rule 5): Current state now describes the built search, references point at the implemented code, and the Evidence log counts that moved are explained. Decisions D20–D23 record what the PRs settled; Romu approved D21 and D23 on 2026-12-13. The `Barcelona, Spain` example in section 1 is corrected: no fonts entry has that place.
+Revision 2 (2026-12-12): answers to the `plan-review` findings on PR #120, decisions D16–D19.
+Revision 1 (2026-12-12): initial plan.
+
 ## 1. Goal
 
 Let a visitor narrow the street-art gallery by **artist, city, country and year**, using only fields that already exist (`place`, `pubDate`, `tag`) and the artist files. No new content fields, no tagging, no server. Subjects, technique and colour are a later iteration.
 
-Acceptance criteria (checked on `dist/` in Chromium, both locales). The PR that makes each one testable is in brackets.
+Acceptance criteria (checked on `dist/` in Chromium, both locales). The PR that makes each one testable is in brackets. Each one is now tested by `scripts/check-search.mjs` or `scripts/smoke-i18n.mjs` (section 8).
 
-- [PR 2] On street-art pages, the country is shown in the page language in the place under each thumbnail, in the detail title and in the image alt text: "Napoli, Italy" on `/streetart/`, "Napoli, Italie" on `/fr/streetart/`. City names stay as stored. Fonts pages keep the stored place (`Barcelona, Spain`).
+- [PR 2] On street-art pages, the country is shown in the page language in the place under each thumbnail, in the detail title and in the image alt text: "Napoli, Italy" on `/streetart/`, "Napoli, Italie" on `/fr/streetart/`. City names stay as stored. Fonts pages keep the stored place (`Pamplona, Spain`, `Napoli, Italia`).
 - [PR 5] A search toolbar sits between the page heading and the grid, on `/streetart/` and `/fr/streetart/`. `/fonts/` and `/fr/fonts/` have no toolbar.
 - [PR 5] One search field, and no other control. Typing narrows the grid as you type. Matching ignores case and accents and covers the artist names and their aliases, the city, the country (stored, English and French name) and the year photographed. `rezé`, `Reze` and `REZÉ` give the same result; `italie` and `italy` both find the Italian photos, on either locale.
 - [PR 5] Several words combine with AND, each word matching anywhere in the photo's text: `nantes 2025` shows the photos taken in Nantes in 2025; `ador nantes` shows Ador's photos in Nantes. A photo with several artists (`Ador + Shok`) matches `shok`.
@@ -19,36 +23,32 @@ Acceptance criteria (checked on `dist/` in Chromium, both locales). The PR that 
 
 ## 2. Baseline
 
-Verified against main @ 66345cb3c83bdc498788d81de46a63dd8e8e1f66 on 2026-12-12. Re-baselined from 3c05672: since then main merged the place fixes (#112, #113), positions for 7 photos (#114) and the artist map (#115–#118), which moved lines in `src/i18n/ui.ts`, `.github/workflows/pr-checks.yml` and `package.json`. `src/components/Gallery.astro`, `Item.astro`, `Tag.astro` and `LanguageSwitcher.astro` did not change. Revision 2 (same baseline) answers the `plan-review` findings on PR #120.
+Verified against main @ ade738dbe820579a514d2d4faf5b2280ba3c6893 on 2026-12-12, after #128. Earlier revisions were verified against 66345cb3c83bdc498788d81de46a63dd8e8e1f66.
 
 ## 3. Current state
 
-- One page per gallery holds every photo in the DOM. `src/components/Gallery.astro:38` renders the grid, one `.item` per entry (`src/components/Item.astro:8`). The street-art gallery has 431 entries and the fonts gallery has 118 (Evidence log). `Gallery.astro` is shared: `src/components/StreetartPage.astro:30` and `src/components/FontsPage.astro:29` both render it.
-- Filtering already exists, for one facet. `applyFilter` (`src/components/Gallery.astro:150`) hides `.item`s whose chips' `data-tag` is not in a list, and rebuilds `visibleThumbnails` (`src/components/Gallery.astro:161`), which keyboard and previous/next navigation use. `clearFilter` is at `src/components/Gallery.astro:192`.
-- Chips carry the raw tag value in two places: thumbnails (`src/components/Tag.astro:14`) and the detail pane (`src/components/Detail.astro:94`). On fonts, `tag` is the lettering style, so the same chip filters by style there.
-- The filter bar `#filter-indicator` (`src/components/Gallery.astro:23`) shows one label, `#filter-label` (`src/components/Gallery.astro:24`), which `scripts/check-artist-pages.mjs:314` reads, a clear button and the "About <artist>" link.
-- URL state: only `?artist=<slug>` is read (`src/components/Gallery.astro:136`), mapped to tags through the artist links payload (`src/components/Gallery.astro:62`), dropped when the filter changes (`src/components/Gallery.astro:128`), and carried to the other locale by the language switcher (`src/components/LanguageSwitcher.astro:39`). The artist map links to the gallery with `?artist=<slug>` (`src/components/ArtistMap.astro:40`).
-- 22 artists have a file in `src/content/artists` (Evidence log), out of about 164 artist names on photos. Each file can list `aliases` (`src/content.config.ts:53`).
-- The keyboard handler listens on `document` for `keyup` (`src/components/Gallery.astro:260`) and does not look at the event target, so arrow keys pressed in a text field would switch photos.
-- The wall navigation clears the filter when it opens a hidden photo, with a message that names the artist filter (`src/components/Gallery.astro:242`).
-- Data: `place` is one free string "City, Country" (`src/content.config.ts:9`), `pubDate` a date (`src/content.config.ts:10`), `tag` a string, with `+` between several artists (`src/content.config.ts:15`).
-- The place is shown in three spots: the thumbnail link (`src/components/Thumbnail.astro:53`, rendered by `src/components/Location.astro:9`), the detail title (`src/components/Detail.astro:77`) and the alt text (`src/components/Detail.astro:45`, `src/components/Detail.astro:46`).
-- Countries are spelled in different languages. Street art has `France`, `Italia` and `España`; fonts have `Spain` (8 lines) and `Italia`; no entry says `Italy` (Evidence log).
-- No entry carries the ingest placeholder `City, Country` any more (Evidence log): #112 and #113 fixed the last three. The ingest skill still keeps it in two cases (`.claude/skills/gallery-ingest/SKILL.md:236`: the script cannot read EXIF; `.claude/skills/gallery-ingest/SKILL.md:252`: Nominatim fails).
-- 197 of 431 street-art entries have `"tag": "unknown"` (Evidence log). The chip shows the localised "Unknown".
-- Distinct values (counted with a pipe, `sort | uniq`, not in the Evidence log): 25 street-art cities, about 164 street-art artist names after splitting on `+`, years 2022–2026.
-- `normalizeName` (`src/lib/artist-name.mjs:13`) already does the case-and-accent folding needed for search; `normalizedNameKeys` (`src/lib/artist-name.mjs:27`) builds the keys used to match tags to artist files.
-- Years are read two ways: `getFullYear` (`src/components/Date.astro:4`, build machine's time zone) and `getUTCFullYear` (`src/components/Detail.astro:31`).
-- Browser-side strings come from `#i18n-strings` built in `src/layouts/Page.astro:20`. Gallery strings sit at `src/i18n/ui.ts:37` (en) and `src/i18n/ui.ts:126` (fr).
-- CI runs the build, `npm run test:scripts` (`package.json:15`) and three Chromium checks on `dist/` (`.github/workflows/pr-checks.yml:67`, `.github/workflows/pr-checks.yml:69`, `.github/workflows/pr-checks.yml:72`).
+The search is built. What exists on the baseline:
 
-**Engine.** In an earlier chat I suggested Pagefind. For v1 it is the wrong tool: Pagefind indexes pages, and a photo here is not a page, it is an `.item` on the gallery page (`src/components/Item.astro:8`). Every value to search is already on that page. v1 filters the DOM, as `applyFilter` does today. Pagefind becomes relevant once there is text to index (OCR) and one URL per photo.
+- **Data rule.** A street-art `place` must be `City, Country` with a known country and is never the ingest placeholder: `src/content.config.ts:26` calls `streetartPlaceError` (`src/lib/countries.mjs:53`). The table of stored countries is `COUNTRY_CODES` (`src/lib/countries.mjs:17`: `France`, `Italia`, `España`). Fonts keep a free `place`.
+- **Ingest.** A photo with no GPS shows `place?` in the approval table and the skill asks for its town (`.claude/skills/gallery-ingest/SKILL.md:106`, `.claude/skills/gallery-ingest/SKILL.md:111`); a failed reverse geocode asks before commit (`.claude/skills/gallery-ingest/SKILL.md:260`); an unknown country is confirmed with Romu and added to the table (`.claude/skills/gallery-ingest/SKILL.md:165`). `scripts/add-items.mjs` still writes the placeholder; the skill replaces it and the build rejects it.
+- **Street art only.** `src/components/StreetartPage.astro:33` passes `search={true}` to `Gallery.astro`; `FontsPage.astro` does not (D11).
+- **Country in the page language.** `Item.astro` computes the shown place once (`src/components/Item.astro:11`, `localizePlace` at `src/lib/countries.mjs:77`) and hands it to the thumbnail (`src/components/Thumbnail.astro:53`), the detail title (`src/components/Detail.astro:79`) and the alt text (`src/components/Detail.astro:47`, `src/components/Detail.astro:48`).
+- **Searchable text.** `Gallery.astro` builds each photo's haystack with `buildHaystack` (`src/components/Gallery.astro:58`, `src/lib/gallery-search.mjs:71`), aliases from visible artist files only (`src/components/Gallery.astro:25`, D23); `Item.astro` renders it as `data-search` (`src/components/Item.astro:15`). Query side: `tokenize` and `matches` (`src/lib/gallery-search.mjs:34`, `src/lib/gallery-search.mjs:45`).
+- **One filter state.** `FilterState` (`src/components/Gallery.astro:78`) holds `q`, the artist tags, the label and the `?artist=` value; `applyState` (`src/components/Gallery.astro:237`) is the only place that hides items, and closes the open pane first (`src/components/Gallery.astro:238`). Chips write the artist (`src/components/Gallery.astro:143`), `clearArtist` and `clearAll` remove it (`src/components/Gallery.astro:216`, `src/components/Gallery.astro:224`).
+- **`?artist=`.** `applyArtistParam` (`src/components/Gallery.astro:186`) tries an artist page slug, then tag values by normalised name (D17). `checkTagSlugCollisions` (`src/lib/artists.ts:107`, run at `src/components/StreetartPage.astro:13`) fails the build on a tag that normalises to another artist's slug.
+- **Toolbar.** `SearchBar.astro`, rendered at `src/components/Gallery.astro:30`: one field and the count. Input debounced 100 ms (`src/components/Gallery.astro:281`); count and empty state after every `applyState` (`src/components/Gallery.astro:318`); live region 1 s after the last keystroke (`src/components/Gallery.astro:328`); empty state at `src/components/Gallery.astro:46`. Strings at `src/i18n/ui.ts:40` (en) and `src/i18n/ui.ts:136` (fr); script strings at `src/layouts/Page.astro:24`.
+- **Keyboard and walls.** The `keyup` handler ignores text fields (`src/components/Gallery.astro:404`). A wall jump to a hidden photo clears every filter and says so (`src/components/Gallery.astro:382`).
+- **URL.** `syncUrl` (`src/components/Gallery.astro:171`) writes `?q=` and `?artist=` with `replaceState` after every change; `?q=` is read at load (`src/components/Gallery.astro:274`). The language switcher carries both (`src/components/LanguageSwitcher.astro:42`). The artist map still links with `?artist=<slug>` (`src/components/ArtistMap.astro:40`).
+- **Tests.** Unit tests `scripts/countries.test.mjs` and `scripts/gallery-search.test.mjs` run in `test:scripts` (`package.json:15`). `scripts/check-search.mjs` runs in the `smoke` job (`.github/workflows/pr-checks.yml:74`), after `smoke-i18n.mjs`, `check-artist-pages.mjs` and `check-artist-map.mjs`.
+- **Data today** (Evidence log): 431 street-art entries, 118 fonts, 22 artist files, none with `"visible": false`; no entry carries `City, Country`.
+
+**Engine.** In an earlier chat I suggested Pagefind. For v1 it is the wrong tool: Pagefind indexes pages, and a photo here is not a page, it is an `.item` on the gallery page (`src/components/Item.astro:15`). Every value to search is already on that page. v1 filters the DOM in `applyState`. Pagefind becomes relevant once there is text to index (OCR) and one URL per photo.
 
 ## 4. Open questions
 
 None.
 
-Answered on 2026-12-11/12, now in Decisions: D2–D5, D8–D19.
+Answered on 2026-12-11/12, now in Decisions: D2–D5, D8–D23.
 
 ## 5. Decisions
 
@@ -73,6 +73,11 @@ Answered on 2026-12-11/12, now in Decisions: D2–D5, D8–D19.
 | 17 | `?artist=` takes the artist page slug or, for an artist without a page, the tag value as on the photo; the gallery tries the slug first, then a tag whose `normalizedNameKeys` match | Romu — chat Claude 2026-12-12 | 2026-12-12 | Chip fills the search field: loose (chip "No" would also show Chanoir, Shino and Unknown, see Evidence log); nothing in the URL: 142 artists could not be shared |
 | 18 | The ingest never ships `City, Country`: when it finds no place, it asks Romu for the town at the batch approval step | Romu — chat Claude 2026-12-12 | 2026-12-12 | Build warning instead of failure: placeholders would reach the site again |
 | 19 | Artist aliases from the artist files are part of each photo's searchable text | Romu — chat Claude 2026-12-12 | 2026-12-12 | Only the name on the photo: typing the name an artist goes by on their page would find nothing |
+| 20 | The search field's label (screen readers) is one word: "Search" / "Rechercher" | Romu — chat Claude Code 2026-12-12 | 2026-12-12 | "Search photos" / "Rechercher des photos" (shipped in #126): no need for the longer label |
+| 21 | A highlighted chip turns the artist filter off | Romu — chat Claude Code 2026-12-13 (implemented in #125) | 2026-12-13 | The chip whose tag equals the stored key only (before #125): a chip highlighted by `?artist=` for another spelling narrowed the filter instead |
+| 22 | A chip of an artist with a page filters on all that artist's tag values | Repo convention — criterion [PR 6] in section 1 ("both reload to the same grid"); implemented in https://github.com/romu70/galleries/pull/128 | 2026-12-12 | Only the clicked tag value: `?artist=<slug>` would reload to more photos than the click showed |
+| 23 | Aliases in the searchable text come from visible artist files only | Romu — chat Claude Code 2026-12-13 (implemented in #123) | 2026-12-13 | Every artist file: would put an alias of an artist without a page in the page. No effect today: no artist file has `"visible": false` (Evidence log) |
+
 
 ## 6. Out of scope
 
@@ -86,56 +91,38 @@ Answered on 2026-12-11/12, now in Decisions: D2–D5, D8–D19.
 
 ## 7. PR breakdown
 
-**PR 1 — Place rule, country table, ingest.** Add a refinement on the street-art `place` only: two non-empty parts separated by ", ", and not `City, Country`. Add `src/lib/countries.mjs` (stored name → ISO code: `France` FR, `Italia` IT, `España` ES) and fail the build on an unknown street-art country (D10). Update `.claude/skills/gallery-ingest/SKILL.md`: the two fallbacks (`.claude/skills/gallery-ingest/SKILL.md:236`, `.claude/skills/gallery-ingest/SKILL.md:252`) no longer keep `City, Country`; the photo appears in the approval table with "place?" and the skill asks Romu for the town before the entry goes into a PR (D18). Unit tests for `countries.mjs` in `test:scripts`.
-Check: `npm run build` passes; the same build fails when one entry is set back to `City, Country` and when one country is set to `Germany` (both done locally, written in the PR); `npm run test:scripts` green.
-Must not break: fonts entries (the rule does not apply to them); ingest runs where GPS and Nominatim work (no new question asked).
+All seven PRs are merged. Each entry says what shipped and where it departs from revision 2.
 
-**PR 2 — Country in the page language (street art).** `Location.astro`, the detail title and the alt text (`src/components/Detail.astro:45`, `src/components/Detail.astro:46`, `src/components/Detail.astro:77`) show the city as stored and the country from `Intl.DisplayNames` in the page locale, when the gallery has `search={true}` (D11, D16). Fonts render as today.
-Check: a new case in `scripts/smoke-i18n.mjs` loads a known Italian photo on `/streetart/` and `/fr/streetart/` and expects "Italy" / "Italie" in the thumbnail place, the title and the alt text, and `Spain` unchanged on `/fonts/`.
-Must not break: the OSM link on the place (`src/components/Location.astro:9`); `smoke-i18n.mjs` and `check-artist-map.mjs`.
+**PR 1 — Place rule, country table, ingest. Done: #121.** `src/lib/countries.mjs` (table, `splitPlace`, `streetartPlaceError`), the street-art `place` rule in `src/content.config.ts`, the ingest skill change (D18), `scripts/countries.test.mjs`. Departure: the place splitter lives in `countries.mjs` as `splitPlace`; PR 3's `parsePlace` wraps it. Checked: the build fails with an entry set to `City, Country` and with a country set to `Germany` (written in #121).
 
-**PR 3 — Search module + data attribute (no visible change).** New `src/lib/gallery-search.mjs`: `parsePlace`, `tokenize(query)`, `matches(haystack, tokens)` (every token is a substring, D5), and `buildHaystack(entry, artistFiles)` with the artist names, their aliases (D19), the city, the stored, English and French country names, the year, and "unknown"/"inconnu" for unknown artists. New `scripts/gallery-search.test.mjs`, added to `test:scripts`. `Item.astro` gets `data-search` (the normalised haystack) only when the gallery has `search={true}`.
-Check: `npm run test:scripts` green. The tests cover accents, `+` splitting, AND between words, a year word, `italie`/`italy`/`italia`, an alias, and `unknown`/`inconnu`. `rg -c 'data-search' dist/fonts/index.html` finds nothing.
-Must not break: the grid looks and behaves the same; the fonts DOM is unchanged.
+**PR 2 — Country in the page language. Done: #122.** `localizePlace`; `Item.astro` computes the shown place for `Thumbnail.astro` and `Detail.astro`. New case in `scripts/smoke-i18n.mjs` (Napoli and Zaragoza on both street-art pages; Pamplona and Napoli unchanged on fonts).
 
-**PR 4 — One filter state in `Gallery.astro` (no visible change).** Replace `currentFilter`/`applyFilter(tags)` with a state object `{ q, artistTags }` and one `applyState()`. Thumbnail chips, detail-pane chips and `?artist=` write to the state. `applyArtistParam` resolves a slug first, then a tag by `normalizedNameKeys` (D17). The wall message (`src/components/Gallery.astro:242`) becomes "Filters cleared to show this photo." The `keyup` handler (`src/components/Gallery.astro:260`) returns early when the event target is an `input`, `textarea` or `select`.
-Check: `scripts/check-artist-pages.mjs`, `scripts/check-artist-map.mjs` and `scripts/smoke-i18n.mjs` pass unchanged on `dist/`; a new case in `check-artist-pages.mjs` loads `/streetart/?artist=<tag of an artist without a page>` and expects that artist's count.
-Must not break: chip toggling (on fonts too, where it filters by style); `#filter-label` (read by `scripts/check-artist-pages.mjs:314`); the "About <artist>" link; the artist map's link (`src/components/ArtistMap.astro:40`); keyboard navigation over visible photos.
+**PR 3 — Search module and `data-search`. Done: #123.** `src/lib/gallery-search.mjs`, `scripts/gallery-search.test.mjs`. Departure: aliases from visible artist files only (D23).
 
-**PR 5 — Toolbar UI.** A new `SearchBar.astro`, rendered by `Gallery.astro` above `#filter-indicator` when `search={true}`. Layout:
-- Desktop (≥ 768 px): one row, centred, at most the menu width. Search field (magnifier icon, clear ×), result count to its right.
-- Phone: the search field takes the full width; the count goes on the line below.
-- Same visual language as the detail pane: 1 px white outline, transparent background, white text, 44 px minimum height (button rule from `docs/artist-pages-plan.md` 5.1).
-- `#filter-indicator` keeps showing the artist picked from a chip, removable; the text in the field is cleared with its ×.
-- The grid updates on `input`, debounced 100 ms. The visible count updates with it; a separate `aria-live="polite"` region gets the count 1 s after the last keystroke.
-- Empty state in place of the grid: "No photos match." + "Clear filters".
-- New strings in `src/i18n/ui.ts` (en + fr), with the script strings passed through `#i18n-strings`.
-New `scripts/check-search.mjs` (Playwright on `dist/`), added to `pr-checks.yml`. It tests the criteria marked [PR 4] and [PR 5] in section 1 on the street-art gallery in both locales, and that `/fonts/` has no toolbar.
-Check: `node scripts/check-search.mjs` green; screenshots at 1440 px and 390 px attached to the PR.
-Must not break: the existing Chromium checks; the detail pane's position under its row.
+**PR 4 — One filter state. Done: #125.** State object and `applyState`, D17 resolution, generalised wall message, keyboard guard, `checkTagSlugCollisions`, a `?artist=Shino` case in `scripts/check-artist-pages.mjs`. Departure: a highlighted chip turns the filter off (D21).
 
-**PR 6 — URL state (D9, D17).** Read and write `q` with `replaceState`. Chips write `?artist=<slug>` or `?artist=<tag>` (D17). `LanguageSwitcher.astro` carries only `?artist=` today (`src/components/LanguageSwitcher.astro:40`): extend it to `q`.
-Check: `check-search.mjs` gains the criteria marked [PR 6]: a URL with `q`, a chip with and without an artist page, and the language switch, in both locales.
+**PR 5 — Toolbar UI. Done: #126.** `SearchBar.astro`, count, live region, empty state, strings, `scripts/check-search.mjs` in CI. Label shortened afterwards by #127 (D20).
+
+**PR 6 — URL state. Done: #128.** `syncUrl`, `?q=` at load, chips writing `?artist=<slug>` or `?artist=<tag>`, the language switcher carrying both, [PR 6] cases in `check-search.mjs`. Departure: a chip of an artist with a page filters on all its tag values (D22).
 
 ## 8. Verification
 
 - `npm run build` → passes (CI enforces: `build` job).
-- `npm run test:scripts` → all tests pass, including the `countries.mjs` tests from PR 1 and `scripts/gallery-search.test.mjs` from PR 3 (CI enforces: `plans` job).
-- `node scripts/check-artist-pages.mjs`, `node scripts/check-artist-map.mjs` and `node scripts/smoke-i18n.mjs` on `dist/` → pass, with the new cases of PR 2 and PR 4 (CI enforces: `smoke` job, `.github/workflows/pr-checks.yml:67`).
-- `node scripts/check-search.mjs` on `dist/` → passes. CI does not run it before PR 5, which adds it to `pr-checks.yml`.
+- `npm run test:scripts` → all tests pass, including `scripts/countries.test.mjs` and `scripts/gallery-search.test.mjs` (CI enforces: `plans` job, `.github/workflows/pr-checks.yml:48`).
+- `node scripts/smoke-i18n.mjs`, `node scripts/check-artist-pages.mjs`, `node scripts/check-artist-map.mjs` and `node scripts/check-search.mjs` on `dist/` → pass (CI enforces: `smoke` job, `.github/workflows/pr-checks.yml:74` for the last one).
 - `npm run check-plans -- docs/search-plan.md` → no errors (CI enforces on plan PRs).
-- Manual, not enforced: VoiceOver on iPhone reads the count once after typing; phone screenshot reviewed by Romu.
+- Manual, not enforced, not done yet: VoiceOver on iPhone reads the count once after typing; phone review by Romu.
 
 ## 9. Risks
 
-- **Hidden photos still loading.** `display: none` items do not load their images, but showing them again starts their downloads. Shows as a burst of requests after "Clear all". Acceptable, since lazy loading already applies (`docs/image-loading-plan.md`). Rollback: revert PR 5.
-- **Detail pane misplaced.** The wide-view pane is positioned from its row (`layoutDetail`). Filtering while a pane is open would leave it at a stale position. Mechanism: `applyState()` closes the open pane first, as `applyFilter` does today. Active from PR 4.
-- **Arrow keys in the field switch photos.** The `keyup` handler is on `document` (`src/components/Gallery.astro:260`). Mechanism: early return on text fields, from PR 4, before the field exists in PR 5.
-- **Screen reader flooded.** A count announced on every keystroke. Mechanism: the live region is updated 1 s after the last keystroke, separately from the visible count. Active from PR 5.
-- **Ingest blocked by the new rule.** A photo without GPS, or a failed lookup. Mechanism: the skill asks for the town instead of keeping the placeholder; the rule and the skill change ship together in PR 1.
-- **Typing lag on phones.** 431 haystacks × number of words per keystroke. Mechanism: debounced by 100 ms. PR 5 measures the time in `check-search.mjs` with 4× CPU throttling and writes it in the PR.
-- **Country table out of date (D10).** A new country at ingest fails the build. That is intended; the fix is one line in `src/lib/countries.mjs`.
-- **A tag equal to another artist's slug (D17).** The slug wins, so `?artist=<tag>` would show the artist with the page. Mechanism: PR 4 adds a build-time check that no tag value normalises to the slug of a different artist.
+- **Hidden photos still loading.** `display: none` items do not load their images, but showing them again starts their downloads: a burst of requests after "Clear filters". Accepted, since lazy loading already applies (`docs/image-loading-plan.md`). Rollback: revert #126.
+- **Detail pane misplaced.** Filtering with a pane open would leave it at a stale position. Mechanism: `applyState` closes the pane first (`src/components/Gallery.astro:238`).
+- **Arrow keys in the field switch photos.** Mechanism: early return on text fields (`src/components/Gallery.astro:404`); tested by `check-search.mjs`.
+- **Screen reader flooded.** Mechanism: the live region is written 1 s after the last keystroke (`src/components/Gallery.astro:328`), separately from the visible count; tested by `check-search.mjs`.
+- **Ingest blocked by the place rule.** Mechanism: the skill asks for the town instead of keeping the placeholder (`.claude/skills/gallery-ingest/SKILL.md:111`).
+- **Typing lag on phones.** Mechanism: 100 ms debounce (`src/components/Gallery.astro:281`). `check-search.mjs` prints the cost with 4× CPU throttling: 9–27 ms after the debounce in the runs for #126 and #128.
+- **Country table out of date (D10).** A new country at ingest fails the build, by design; the fix is one line in `COUNTRY_CODES` (`src/lib/countries.mjs:17`).
+- **A tag equal to another artist's slug (D17).** Mechanism: `checkTagSlugCollisions` (`src/lib/artists.ts:107`) fails the build.
 
 ## 10. Evidence log
 
@@ -143,27 +130,32 @@ Check: `check-search.mjs` gains the criteria marked [PR 6]: a URL with `q`, a ch
 rg --files --glob '*.json' src/content/streetarts → 431
 rg --files --glob '*.md' src/content/fonts → 118
 rg --files --glob '*.json' src/content/artists → 22
+rg -l '"visible": false' src/content/artists → 0
 rg -l 'City, Country' src/content → 0
-rg -n 'City, Country' .claude/skills/gallery-ingest/SKILL.md → 3
+rg -n 'City, Country' .claude/skills/gallery-ingest/SKILL.md → 9
 rg -n '"place":' src/content/streetarts → 431
-rg -n 'item.data.place' src/components → 4
+rg -n 'item.data.place' src/components → 2
 rg -n '"tag": "unknown"' src/content/streetarts → 197
 rg -n 'Spain' src/content → 8
 rg -n 'España' src/content → 1
 rg -n 'Italy' src/content/streetarts src/content/fonts → 0
-rg -n 'data-tag' src/components → 4
-rg -n 'searchParams' src/components/Gallery.astro → 2
-rg -n 'location.search' src → 2
-rg -n 'getFullYear|getUTCFullYear' src → 3
-rg -n 'gallery\.' src/i18n/ui.ts → 6
+rg -n 'data-tag' src/components → 5
+rg -n 'data-search' src/components → 1
+rg -n 'searchParams' src/components/Gallery.astro → 4
+rg -n 'location.search' src → 3
+rg -n 'getFullYear|getUTCFullYear' src → 4
+rg -n 'gallery\.' src/i18n/ui.ts → 20
 ```
 
-`data-tag`: 4 hits, 2 real (`src/components/Tag.astro:14`, `src/components/Detail.astro:94`); the other 2 are comments (`src/components/Tag.astro:6`, `src/components/Detail.astro:86`).
+Counts that moved since revision 2, all from the PRs above:
 
-`City, Country` in the ingest skill: 3 hits, 2 are the fallbacks (`.claude/skills/gallery-ingest/SKILL.md:236`, `.claude/skills/gallery-ingest/SKILL.md:252`); `.claude/skills/gallery-ingest/SKILL.md:241` explains why the placeholder is junk.
+- `City, Country` in the ingest skill: 3 → 9 (#121). The 9 hits describe the rule, the `place?` question, the patch step and the build check; none keeps the placeholder as a value to ship (`.claude/skills/gallery-ingest/SKILL.md:259`, `.claude/skills/gallery-ingest/SKILL.md:260`).
+- `item.data.place`: 4 → 2 (#122). Both hits are in `src/components/Item.astro:12` and `src/components/Item.astro:13`, where the shown place is computed; the three display spots use it.
+- `data-tag`: 4 → 5 (#125). The new hit is the D17 lookup over thumbnail chips (`src/components/Gallery.astro:198`). Real hits: `src/components/Tag.astro:14`, `src/components/Detail.astro:96`, `src/components/Gallery.astro:198`; the other 2 are comments (`src/components/Tag.astro:6`, `src/components/Detail.astro:88`).
+- `searchParams` in `Gallery.astro`: 2 → 4 (#128). All four are in `syncUrl` (`src/components/Gallery.astro:175` to `src/components/Gallery.astro:178`).
+- `location.search`: 2 → 3 (#128: the read of `?q=` at load, `src/components/Gallery.astro:274`). The others: `src/components/Gallery.astro:187` (`?artist=`) and `src/components/LanguageSwitcher.astro:40`.
+- `getFullYear|getUTCFullYear`: 3 → 4 (#123): the year in the haystack, UTC (`src/lib/gallery-search.mjs:84`, D6).
+- `gallery\.` in `ui.ts`: 6 → 20 (#126): 7 search strings per locale (`src/i18n/ui.ts:40`, `src/i18n/ui.ts:136`).
+- New lines: `"visible": false` → 0 files (Gaëts got a page in #124); `data-search` → 1 (`src/components/Item.astro:15`).
 
-`item.data.place`: 4 hits, all real: the three spots of section 3 (`src/components/Detail.astro:45`, `src/components/Detail.astro:46`, `src/components/Detail.astro:77`, `src/components/Thumbnail.astro:53`).
-
-URL state, two patterns (rule 4): `searchParams` (intent) gives 2 hits, both in `src/components/Gallery.astro`, where `dropArtistParam` deletes `?artist=` (`src/components/Gallery.astro:128`). `location.search` (syntax) gives 2 hits: the gallery reading `?artist=` (`src/components/Gallery.astro:136`) and the language switcher (`src/components/LanguageSwitcher.astro:39`). A third pattern, code that writes `?artist=` links, adds `src/components/ArtistMap.astro:40` and `src/components/LanguageSwitcher.astro:40` (both in PR 4's or PR 6's scope). `src/lib/artist-map.mjs:19` also uses `URLSearchParams`, but to parse the `geo` field, not the page URL: excluded.
-
-D17 (computed with a script, not in the evidence block): 7 artist names are contained in another, e.g. `no` in `chanoir`, `shino` and `unknown`; `souri` in `grosse souris`.
+D17 (computed with a script in revision 2, not in the evidence block): 7 artist names are contained in another, e.g. `no` in `chanoir`, `shino` and `unknown`; `souri` in `grosse souris`.
