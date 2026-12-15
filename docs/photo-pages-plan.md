@@ -1,5 +1,6 @@
 # Implementation plan — One page per photo
 
+Revision 5 (2026-12-15): PR 1 implemented. "Byte-identical" gallery HTML relaxed to identical after normalising the CSS file hash and the `="true"` form of the scoped attribute (section 1): a new CSS rule changes the bundle's hash, and Astro serialises the scoped attribute that way on dynamic tags (`h1`/`h2`, `a`/`button`), which keep one markup for both variants (decision 3).
 Revision 4 (2026-12-15): O7 answered: the "photo removed" page is deferred to the first real removal; until then CI blocks removals (decision 18). Image resizing left as is.
 Revision 3 (2026-12-15): O6 answered: the preview reuses the existing 1600 px WebP (decision 14).
 Revision 2 (2026-12-15): Romu answered O1–O5 (decisions 12, 13, 15, 16, 17; 13 replaces 9). O6 and O7 stay open.
@@ -16,7 +17,7 @@ Acceptance criteria (checked on `dist/` in Chromium, both locales; the PR that m
 - [PR 3] On the page, the wall timeline's dots and its Earlier / Later buttons are links to the other photos' pages, in the same locale.
 - [PR 3] On the page, an artist with a visible page is a link to it, as in the gallery; an artist without a page is plain text (decision 12).
 - [PR 3] Nothing scrolls horizontally at 390, 768, 1200 and 1440 px.
-- [PR 1] The gallery is unchanged: `dist/streetart/index.html`, `dist/fonts/index.html` and their `/fr/` copies are byte-identical before and after PR 1, and the existing smoke checks pass.
+- [PR 1] The gallery is unchanged: `dist/streetart/index.html`, `dist/fonts/index.html` and their `/fr/` copies are identical once two serialisation details are normalised: the hashed CSS file name (`_astro/Gallery.<hash>.css`, which changes with any added CSS rule) and the scoped attribute that Astro writes as `data-astro-cid-<x>="true"` instead of bare `data-astro-cid-<x>` on the dynamic tags of PR 1, and the existing smoke checks pass.
 - [PR 4] Each photo page's `<head>` carries `og:title`, `og:description`, `og:url`, `og:type`, an absolute `og:image` URL whose file exists in `dist/`, `twitter:card`, and a `<link rel="canonical">`.
 - [PR 2] A pull request that deletes or renames a photo entry fails CI, with a message that points to decision 18.
 
@@ -105,7 +106,7 @@ Every PR can start once this plan is reviewed, in order: PR 2 lands before PR 3,
 ### PR 1 — `Detail.astro` variant, no visible change
 
 - Files: `src/components/Detail.astro` only. A `variant: "pane" | "page"` prop, default `"pane"`. In `"page"`: no `role="dialog"`, no controls or divider, `h1` title, static layout (no fixed position, no `--detail-pane-height`), photo loaded eagerly, artist without page as plain text (decision 12), wall links built from `WallMember.id` with `getRelativeLocaleUrl`. No route uses `"page"` yet.
-- Check: build `main` and the branch; the four gallery HTML files are byte-identical (`cmp`); the four smoke scripts pass.
+- Check: build `main` and the branch; the four gallery HTML files are identical after normalising the CSS file hash and `data-astro-cid-<x>="true"` (`sed` then `cmp`); the four smoke scripts pass.
 - Must not break: the gallery panel, its keyboard handling and wall navigation.
 
 ### PR 2 — CI check on photo removals (decisions 13, 18)
@@ -144,7 +145,7 @@ Run locally before each PR, and in CI (`.github/workflows/pr-checks.yml`):
 - `node scripts/smoke-i18n.mjs`, `node scripts/check-artist-pages.mjs`, `node scripts/check-artist-map.mjs`, `node scripts/check-search.mjs` → exit 0. CI: `smoke` job.
 - From PR 2: `node scripts/check-photo-ids.mjs --base origin/main` → exit 0. CI: added to the `plans` job by PR 2.
 - From PR 3: `node scripts/check-photo-pages.mjs` → exit 0. CI: added to the `smoke` job by PR 3.
-- PR 1 only: build the baseline and the branch into two folders, then `cmp` the four gallery HTML files → no output. Not in CI: run by hand, result pasted in the PR.
+- PR 1 only: build the baseline and the branch into two folders, then `cmp` the four gallery HTML files after the normalisation of section 1 → no output. Not in CI: run by hand, result pasted in the PR.
 - Not enforced by CI: the link preview in messaging apps (PR 4), checked by hand after deploy.
 
 ## 9. Risks
