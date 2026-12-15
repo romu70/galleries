@@ -1,12 +1,13 @@
 # Implementation plan — One page per photo
 
+Revision 4 (2026-12-15): O7 answered: the "photo removed" page is deferred to the first real removal; until then CI blocks removals (decision 18). Image resizing left as is.
 Revision 3 (2026-12-15): O6 answered: the preview reuses the existing 1600 px WebP (decision 14).
 Revision 2 (2026-12-15): Romu answered O1–O5 (decisions 12, 13, 15, 16, 17; 13 replaces 9). O6 and O7 stay open.
 Revision 1 (2026-12-15): initial plan, from the chat with Romu on 2026-12-15.
 
 ## 1. Goal
 
-Give every photo, street art and fonts, its own permanent page, so that Romu can send a link to one photo and the recipient sees that photo, in the link preview and on the page. The page reuses the gallery's detail view. A photo that is later removed keeps a page that says so.
+Give every photo, street art and fonts, its own permanent page, so that Romu can send a link to one photo and the recipient sees that photo, in the link preview and on the page. The page reuses the gallery's detail view. Until a "photo removed" page exists, CI blocks any change that would remove a photo URL.
 
 Acceptance criteria (checked on `dist/` in Chromium, both locales; the PR that makes each one testable is in brackets):
 
@@ -17,7 +18,7 @@ Acceptance criteria (checked on `dist/` in Chromium, both locales; the PR that m
 - [PR 3] Nothing scrolls horizontally at 390, 768, 1200 and 1440 px.
 - [PR 1] The gallery is unchanged: `dist/streetart/index.html`, `dist/fonts/index.html` and their `/fr/` copies are byte-identical before and after PR 1, and the existing smoke checks pass.
 - [PR 4] Each photo page's `<head>` carries `og:title`, `og:description`, `og:url`, `og:type`, an absolute `og:image` URL whose file exists in `dist/`, `twitter:card`, and a `<link rel="canonical">`.
-- [PR 2, PR 3] A removed photo's URL, in both locales, shows a page that says the photo was removed, with `<meta name="robots" content="noindex">`. A pull request that deletes or renames a photo entry without listing it as removed fails CI.
+- [PR 2] A pull request that deletes or renames a photo entry fails CI, with a message that points to decision 18.
 
 ## 2. Baseline
 
@@ -54,9 +55,9 @@ The new routes sit next to `streetart/rss.xml.js` and `fonts/rss.xml.js`; ids ar
 
 ## 4. Open questions
 
-- **O7 — Removed page wording.** PROPOSED (needs Romu): heading `This photo has been removed.` / `Cette photo a été retirée.`, then a link to the gallery it belonged to.
+None.
 
-Answered on 2026-12-15, now in Decisions: O1 (12), O2 (13, replaces 9), O3 (15), O4 (16), O5 (17), O6 (14).
+Answered on 2026-12-15, now in Decisions: O1 (12), O2 (13, replaces 9), O3 (15), O4 (16), O5 (17), O6 (14), O7 (18).
 
 ## 5. Decisions
 
@@ -67,18 +68,19 @@ Answered on 2026-12-15, now in Decisions: O1 (12), O2 (13, replaces 9), O3 (15),
 | 3 | The page is built from the detail view, with one shared component (`Detail.astro` gets a `variant`) | Romu — chat Claude 2026-12-15 | 2026-12-15 | A copy of the detail view: two components to keep in step ("DRY is the king principle") |
 | 4 | v1 has no share button, no "see in gallery" link, no previous / next | Romu — chat Claude 2026-12-15 | 2026-12-15 | Shipping them now: v1 kept basic |
 | 5 | Open Graph tags so a sent link shows the photo | Romu — chat Claude 2026-12-15 | 2026-12-15 | None |
-| 6 | A removed photo keeps a page that says so | Romu — chat Claude 2026-12-15 | 2026-12-15 | Generic 404: GitHub Pages cannot tell a removed photo from a URL that never existed |
+| 6 | A removed photo keeps a page that says so; deferred by decision 18 | Romu — chat Claude 2026-12-15 | 2026-12-15 | Generic 404: GitHub Pages cannot tell a removed photo from a URL that never existed |
 | 7 | The gallery's URL and Back behaviour are unchanged: opening a panel does not change the URL | Romu — chat Claude 2026-12-15 (listed in the decision summary, not contested) | 2026-12-15 | Writing the photo id to the URL when a panel opens: a later iteration |
 | 8 | Wall timeline on the page: dots and Earlier / Later are links to the other photos' pages | Romu — chat Claude 2026-12-15 | 2026-12-15 | Hiding the block in v1 |
 | 9 | Superseded by 13 | Romu — chat Claude 2026-12-15 | 2026-12-15 | Removed list maintained by the skills: no skill removes photos today (section 3) |
 | 10 | Share button: phase 2 | Romu — chat Claude 2026-12-15 | 2026-12-15 | In v1 (decision 4) |
 | 11 | No site-wide information architecture overhaul before this plan; an inventory only (section 3) | Romu — chat Claude 2026-12-15 | 2026-12-15 | Overhaul first: mixes URL changes with the introduction of permanent URLs |
 | 12 | Artist without a page: plain text on the photo page | Romu — chat Claude 2026-12-15 | 2026-12-15 | A link to `/streetart/?artist=<name>`: a "see in gallery" in disguise (decision 4) |
-| 13 | The removed list is enforced by a CI check alone: a PR that deletes or renames a photo entry without listing it fails | Romu — chat Claude 2026-12-15 | 2026-12-15 | A `gallery-remove` skill: no photo has ever been removed; the check catches any removal, whoever makes it |
+| 13 | Photo removals are guarded by a CI check alone, no skill | Romu — chat Claude 2026-12-15 | 2026-12-15 | A `gallery-remove` skill: no photo has ever been removed; the check catches any removal, whoever makes it |
 | 14 | `og:image` reuses the 1600 px WebP the detail view already generates: no new image file. If the manual preview check of PR 4 shows an app that does not display it, a follow-up PR switches to a JPEG | Romu — chat Claude 2026-12-15 | 2026-12-15 | A dedicated 1200 px JPEG per photo: 549 more files in each deploy (not in the repo: `dist/` is in `.gitignore`), for a compatibility gain not shown yet |
 | 15 | Fonts: label `Style` (en and fr); alt text `{style} lettering, {place}` / `Lettrage {style}, {place}`; fixed in its own PR (PR 0) | Romu — chat Claude 2026-12-15 | 2026-12-15 | Keeping "Artist" / "Work by": a known bug copied into new pages (`AGENTS.md` rule 8) |
 | 16 | `<title>` and `og:title` = alt text + ` · Galleries` / ` · Galeries`; `og:description` = place · long date | Romu — chat Claude 2026-12-15 | 2026-12-15 | Place alone as title: says nothing about the work |
 | 17 | RSS items link to their photo page and use the alt text as title (PR 5) | Romu — chat Claude 2026-12-15 | 2026-12-15 | Leaving the `undefined` titles and home-page links |
+| 18 | The "photo removed" page and the removed list are built at the first real removal. Until then the CI check of PR 2 fails on any deleted or renamed photo entry | Romu — chat Claude 2026-12-15 | 2026-12-15 | Building them now: no photo has ever been removed, and the wording is easier to settle on a real case |
 
 ## 6. Out of scope
 
@@ -87,10 +89,12 @@ Answered on 2026-12-15, now in Decisions: O1 (12), O2 (13, replaces 9), O3 (15),
 - URLs for walls and places, an artist index, any menu change (decision 11).
 - A sitemap.
 - Redirects for readable URLs (decision 2).
+- The "photo removed" page and the removed list, until the first real removal (decision 18).
+- Any change to image resizing: the preview reuses the existing 1600 px WebP (decision 14).
 
 ## 7. PR breakdown
 
-PR 3 waits for O7 (removed page). PR 0, PR 1, PR 2 and PR 5 can start once this plan is reviewed. PR 5 needs the photo pages of PR 3.
+Every PR can start once this plan is reviewed, in order: PR 2 lands before PR 3, and PR 5 needs the photo pages of PR 3.
 
 ### PR 0 — Fonts label and alt text (decision 15)
 
@@ -104,18 +108,18 @@ PR 3 waits for O7 (removed page). PR 0, PR 1, PR 2 and PR 5 can start once this 
 - Check: build `main` and the branch; the four gallery HTML files are byte-identical (`cmp`); the four smoke scripts pass.
 - Must not break: the gallery panel, its keyboard handling and wall navigation.
 
-### PR 2 — Removed list and CI check (decision 13)
+### PR 2 — CI check on photo removals (decisions 13, 18)
 
 Lands before any photo URL exists, so that no URL published by PR 3 can disappear unnoticed.
 
-- Files: `src/data/removed-photos.json` (`[{ "collection": "streetarts" | "fonts", "id": "...", "removed": "YYYY-MM-DD" }]`, empty), `scripts/check-removed-photos.mjs` and its unit test (added to `test:scripts` in `package.json`), a step in the `plans` job of `.github/workflows/pr-checks.yml`. The script compares `git ls-files` of the two content folders between the PR base and HEAD and fails when an id disappears without an entry in the list, or when a listed id still exists.
-- Check: unit test with fixtures (deleted and listed → pass; deleted and not listed → fail; renamed and not listed → fail; listed and still present → fail); the CI step runs green on this PR.
+- Files: `scripts/check-photo-ids.mjs` and its unit test (added to `test:scripts` in `package.json`), a step in the `plans` job of `.github/workflows/pr-checks.yml`. The script compares `git ls-files` of the two content folders between the PR base and HEAD and fails when an id present at the base is gone at HEAD (deleted or renamed), naming the ids and decision 18.
+- Check: unit test with fixtures (entry added → pass; entry edited → pass; entry deleted → fail; entry renamed → fail); the CI step runs green on this PR.
 - Must not break: the other `plans` job steps.
 
-### PR 3 — Photo pages and removed pages
+### PR 3 — Photo pages
 
-- Files: `src/lib/photos.ts` (`getPhotoStaticPaths(collection)`: one path per entry, plus one per removed id of that collection), `src/components/PhotoPage.astro`, `src/pages/streetart/[id].astro`, `src/pages/fonts/[id].astro`, `src/pages/fr/streetart/[id].astro`, `src/pages/fr/fonts/[id].astro`, `src/layouts/Page.astro` (a `noindex` prop), `scripts/check-photo-pages.mjs`, a step in the `smoke` job. The build fails when an id is both live and listed as removed.
-- Check (`check-photo-pages.mjs`): one page per content file in both locales (count from `git ls-files`); each has one `h1`, no `role="dialog"`, no `.controls`; every wall link resolves to a file in `dist/`; the hreflang alternates point to the same photo in the other locale; a removed id from a fixture build has its page with `noindex`; no horizontal scroll at 390, 768, 1200, 1440 px on one street-art page with a wall and one fonts page; the gallery panel still has `role="dialog"`. Build time reported in the PR.
+- Files: `src/lib/photos.ts` (`getPhotoStaticPaths(collection)`: one path per entry), `src/components/PhotoPage.astro`, `src/pages/streetart/[id].astro`, `src/pages/fonts/[id].astro`, `src/pages/fr/streetart/[id].astro`, `src/pages/fr/fonts/[id].astro`, `scripts/check-photo-pages.mjs`, a step in the `smoke` job.
+- Check (`check-photo-pages.mjs`): one page per content file in both locales (count from `git ls-files`); each has one `h1`, no `role="dialog"`, no `.controls`; every wall link resolves to a file in `dist/`; the hreflang alternates point to the same photo in the other locale; no horizontal scroll at 390, 768, 1200, 1440 px on one street-art page with a wall and one fonts page; the gallery panel still has `role="dialog"`. Build time reported in the PR.
 - Must not break: the gallery pages, the RSS routes in the same folders, `smoke-i18n.mjs` (internal links stay in their locale).
 
 ### PR 4 — Open Graph and canonical (decisions 14, 16)
@@ -135,10 +139,10 @@ Lands before any photo URL exists, so that no URL published by PR 3 can disappea
 Run locally before each PR, and in CI (`.github/workflows/pr-checks.yml`):
 
 - `npm run build` → exit 0. CI: `build` job.
-- `npm run test:scripts` → all tests pass; from PR 2 it includes the removed-photos test. CI: `plans` job.
+- `npm run test:scripts` → all tests pass; from PR 2 it includes the photo-ids test. CI: `plans` job.
 - `npm run check-plans -- docs/photo-pages-plan.md` → no error. CI: `plans` job, on changed plans.
 - `node scripts/smoke-i18n.mjs`, `node scripts/check-artist-pages.mjs`, `node scripts/check-artist-map.mjs`, `node scripts/check-search.mjs` → exit 0. CI: `smoke` job.
-- From PR 2: `node scripts/check-removed-photos.mjs --base origin/main` → exit 0. CI: added to the `plans` job by PR 2.
+- From PR 2: `node scripts/check-photo-ids.mjs --base origin/main` → exit 0. CI: added to the `plans` job by PR 2.
 - From PR 3: `node scripts/check-photo-pages.mjs` → exit 0. CI: added to the `smoke` job by PR 3.
 - PR 1 only: build the baseline and the branch into two folders, then `cmp` the four gallery HTML files → no output. Not in CI: run by hand, result pasted in the PR.
 - Not enforced by CI: the link preview in messaging apps (PR 4), checked by hand after deploy.
