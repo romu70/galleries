@@ -1,5 +1,6 @@
 # Implementation plan — One page per photo
 
+Revision 6 (2026-12-15): two Evidence log lines replaced by patterns that PR 1 leaves unchanged (`detail.dialog`, the gallery's `[data-wall-target]` handler); the CI checker re-runs them at HEAD.
 Revision 5 (2026-12-15): PR 1 implemented. "Byte-identical" gallery HTML relaxed to identical after normalising the CSS file hash and the `="true"` form of the scoped attribute (section 1): a new CSS rule changes the bundle's hash, and Astro serialises the scoped attribute that way on dynamic tags (`h1`/`h2`, `a`/`button`), which keep one markup for both variants (decision 3).
 Revision 4 (2026-12-15): O7 answered: the "photo removed" page is deferred to the first real removal; until then CI blocks removals (decision 18). Image resizing left as is.
 Revision 3 (2026-12-15): O6 answered: the preview reuses the existing 1600 px WebP (decision 14).
@@ -158,7 +159,7 @@ Run locally before each PR, and in CI (`.github/workflows/pr-checks.yml`):
 
 ## 10. Evidence log
 
-Excerpts: `rg -n 'data-wall-target' src/components` → Detail lines 117, 131, 142 and Gallery line 360. `rg -n 'git rm|unlink|rmSync' .claude/skills scripts` → `.claude/skills/gallery-ingest/SKILL.md:204` (inbox repo reset), `scripts/add-items.mjs:193` (temp dir), `scripts/walls.mjs:394` (wall files); none removes a photo entry. `rg -n 'image\.alt' src` → the two RSS routes, plus `src/lib/artist-map-client.ts:175`, a DOM property, excluded. The two `rg -l` lines on `"tag"` count files; each entry has one `tag` field.
+Excerpts: at the baseline, `data-wall-target` is on `src/components/Detail.astro:117`, `src/components/Detail.astro:131`, `src/components/Detail.astro:142` and the gallery handler `src/components/Gallery.astro:360`. PR 1 writes it once, in the `wallAttrs` helper, and rewrites the `role="dialog"` line as a conditional, so the evidence counts the lines that PR 1 keeps: the `detail.dialog` label and the gallery's `[data-wall-target]` handler (revision 6). `rg -n 'git rm|unlink|rmSync' .claude/skills scripts` → `.claude/skills/gallery-ingest/SKILL.md:204` (inbox repo reset), `scripts/add-items.mjs:193` (temp dir), `scripts/walls.mjs:394` (wall files); none removes a photo entry. `rg -n 'image\.alt' src` → the two RSS routes, plus `src/lib/artist-map-client.ts:175`, a DOM property, excluded. The two `rg -l` lines on `"tag"` count files; each entry has one `tag` field.
 
 ```evidence
 git ls-files src/pages → 12
@@ -169,8 +170,8 @@ rg -l '"tag": "unknown"' src/content/streetarts → 197
 rg -l '"tag": ".*\+' src/content/streetarts → 40
 rg -n 'og:' src → 0
 rg -n 'property=' src → 0
-rg -n 'role="dialog"' src/components → 1
-rg -n 'data-wall-target' src/components → 4
+rg -n 'detail.dialog' src/components → 1
+rg -n 'data-wall-target' src/components/Gallery.astro → 1
 rg -n 'wallTarget' src/components → 1
 rg -n 'class="tag artist"' src/components → 1
 rg -n 'detail.artists.one' src → 3
