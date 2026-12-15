@@ -4,9 +4,13 @@ import { formatShortDate, formatLongDate, type WallInfo } from '../lib/walls';
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { currentLocale, useTranslations } from "../lib/i18n";
 // import { Debug } from 'astro:components';
-const { item, index, wall, artistLinks, place } = Astro.props as {
+const { item, index, wall, artistLinks, place, variant = "pane" } = Astro.props as {
   item: any;
   index: number;
+  // "pane": the gallery's detail panel. "page": the photo's own page
+  // (docs/photo-pages-plan.md, decision 3): in the page flow, no dialog,
+  // no previous / next / close, h1 title, links instead of gallery actions.
+  variant?: "pane" | "page";
   // As shown: the country in the page language on street art (Item.astro).
   place: string;
   wall?: WallInfo;
@@ -14,11 +18,15 @@ const { item, index, wall, artistLinks, place } = Astro.props as {
 };
 const locale = currentLocale(Astro.currentLocale);
 const t = useTranslations(locale);
+const isPage = variant === "page";
+const Title = isPage ? "h1" : "h2";
 let geoUrl = "https://www.openstreetmap.org/?" + item.data.geo;
 const theImage = await getImage({src: item.data.image.file});
 
 const artists: string[] = item.data.tag.split('+').map((a: string) => a.trim());
 const isUnknown = artists.length === 1 && artists[0].toLowerCase() === "unknown";
+// Fonts: the tag is the lettering style, not an artist (photo pages plan, decision 15).
+const isFonts = item.collection === "fonts";
 
 const pubDate: Date = item.data.pubDate;
 const isoDate = pubDate.toISOString().slice(0, 10);
@@ -34,6 +42,15 @@ const wallFirstYear = showWall ? wall.members[0].pubDate.getUTCFullYear() : 0;
 const wallLastYear = showWall ? wall.members[wall.total - 1].pubDate.getUTCFullYear() : 0;
 // Evenly spaced dots, not by date
 const dotLeft = (i: number) => showWall ? `left: ${(i / (wall.total - 1)) * 100}%` : '';
+// A wall step that goes to another photo: in the pane a button the gallery
+// script handles (data-wall-target = gallery index), on a photo page a link to
+// that photo's page (decision 8). Walls exist on street art only.
+const WallTag = isPage ? "a" : "button";
+const wallAttrs = (member: { id: string; index: number }, className: string): Record<string, string | number> => isPage
+  ? { class: className, href: getRelativeLocaleUrl(locale, `/streetart/${member.id}/`) }
+  : { type: "button", class: className, "data-wall-target": member.index };
+// The photo page shows one image, above the fold: load it at once.
+const imageLoading = isPage ? { loading: "eager" as const, fetchpriority: "high" as const } : {};
 
 // Responsive detail image, at most 1600 px. Width of the photo box (see the
 // CSS below): phone, full width minus 1rem padding each side; desktop, minus
@@ -43,19 +60,21 @@ const detailSizes = "(min-width: 768px) calc(100vw - 27rem), calc(100vw - 2rem)"
 
 // Alt templates are UI (plan F5); the city and artist names inside stay as
 // authored, the country follows the page on street art (search plan D16). longDate follows the page locale (plan F3).
-const alt = isUnknown
+const alt = isFonts
+  ? t("detail.alt.fonts", { style: item.data.tag, place })
+  : isUnknown
   ? t("detail.alt.unknown", { place, date: longDate })
   : t("detail.alt.known", { artists: artists.join(` ${t("detail.alt.and")} `), place });
 ---
 
-<div class="detail" data-index={index} role="dialog" aria-label={t("detail.dialog")}>
+<div class:list={["detail", { page: isPage }]} data-index={index} role={isPage ? undefined : "dialog"} aria-label={isPage ? undefined : t("detail.dialog")}>
   <div class="detail-left">
     <a href={theImage.src} target="_blank" rel="noreferrer noopener">
-      <Image src={item.data.image.file} alt={alt} data-index={index} widths={detailWidths} sizes={detailSizes} />
+      <Image src={item.data.image.file} alt={alt} data-index={index} widths={detailWidths} sizes={detailSizes} {...imageLoading} />
     </a>
   </div>
   <div class="detail-right">
-    <div class="controls">
+    {!isPage && (<div class="controls">
       <button class="previous-button" type="button" aria-label={t("detail.previous")} data-index={index} disabled>
         <svg class="arrow-svg" width="48px" height="48px" aria-hidden="true">
           <use xlink:href="#left" />
@@ -71,14 +90,14 @@ const alt = isUnknown
           <use xlink:href="#close" />
         </svg>
       </button>
-    </div>
+    </div>)}
 
-    <hr class="divider" />
+    {!isPage && <hr class="divider" />}
 
     <div class="meta">
-      <h2 class="title">{place}</h2>
+      <Title class="title">{place}</Title>
       <dl class="fields">
-        <dt class="artists-label">{artists.length === 1 ? t("detail.artists.one") : t("detail.artists.many")}</dt>
+        <dt class="artists-label">{isFonts ? t("detail.style") : artists.length === 1 ? t("detail.artists.one") : t("detail.artists.many")}</dt>
         {isUnknown ? (
           <dd class="unknown">{t("detail.unknown")}</dd>
         ) : (
@@ -92,6 +111,9 @@ const alt = isUnknown
                   {artist}
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
                 </a>
+              ) : isPage ? (
+                // No gallery to filter on a photo page: plain text (decision 12).
+                <span class="artist-text">{artist}</span>
               ) : (
                 <button type="button" class="tag artist" data-tag={artist}>{artist}</button>
               );
@@ -114,7 +136,7 @@ const alt = isUnknown
                   {i === wall.position ? (
                     <span class="wall-dot current" aria-current="true"><span class="visually-hidden">{formatLongDate(member.pubDate, locale)} {t("detail.wall.thisPhoto")}</span></span>
                   ) : wallClickable ? (
-                    <button type="button" class="wall-dot" data-wall-target={member.index} aria-label={formatLongDate(member.pubDate, locale)}></button>
+                    <WallTag {...wallAttrs(member, "wall-dot")} aria-label={formatLongDate(member.pubDate, locale)}></WallTag>
                   ) : (
                     <span class="wall-dot"></span>
                   )}
@@ -128,10 +150,10 @@ const alt = isUnknown
           </div>
           <div class="wall-nav">
             {wallPrev ? (
-              <button type="button" class="wall-button wall-prev" data-wall-target={wallPrev.index} aria-label={t("detail.wall.earlier", { date: formatLongDate(wallPrev.pubDate, locale) })}>
+              <WallTag {...wallAttrs(wallPrev, "wall-button wall-prev")} aria-label={t("detail.wall.earlier", { date: formatLongDate(wallPrev.pubDate, locale) })}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
                 {formatShortDate(wallPrev.pubDate, locale)}
-              </button>
+              </WallTag>
             ) : (
               <button type="button" class="wall-button wall-prev" disabled>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
@@ -139,10 +161,10 @@ const alt = isUnknown
               </button>
             )}
             {wallNext ? (
-              <button type="button" class="wall-button wall-next" data-wall-target={wallNext.index} aria-label={t("detail.wall.later", { date: formatLongDate(wallNext.pubDate, locale) })}>
+              <WallTag {...wallAttrs(wallNext, "wall-button wall-next")} aria-label={t("detail.wall.later", { date: formatLongDate(wallNext.pubDate, locale) })}>
                 {formatShortDate(wallNext.pubDate, locale)}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-              </button>
+              </WallTag>
             ) : (
               <button type="button" class="wall-button wall-next" disabled>
                 {t("detail.wall.laterButton")}
@@ -150,7 +172,7 @@ const alt = isUnknown
               </button>
             )}
           </div>
-          <p class="wall-status" role="status"></p>
+          {!isPage && <p class="wall-status" role="status"></p>}
         </section>
       )}
       <a class="map-link" href={geoUrl} target="_blank" rel="noreferrer noopener">
@@ -300,6 +322,15 @@ const alt = isUnknown
     content: "";
     position: absolute;
     inset: -6px 0;
+  }
+
+  /* Photo page: an artist without a page is plain text (decision 12) */
+  .artist-text {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    font-size: 14px;
+    font-weight: 500;
   }
 
   .artist:hover,
@@ -474,11 +505,13 @@ const alt = isUnknown
     height: 14px;
   }
 
-  button.wall-dot {
+  button.wall-dot,
+  a.wall-dot {
     cursor: pointer;
   }
 
-  button.wall-dot:hover::before {
+  button.wall-dot:hover::before,
+  a.wall-dot:hover::before {
     background-color: var(--main-color);
   }
 
@@ -514,6 +547,10 @@ const alt = isUnknown
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
+  }
+
+  a.wall-button {
+    text-decoration: none;
   }
 
   .wall-button:not(:disabled):hover {
@@ -624,6 +661,40 @@ const alt = isUnknown
 
     .meta {
       gap: 1.25rem;
+    }
+  }
+
+  /* Photo page (variant="page"): the panel in the page flow, under the site
+     header, instead of an overlay (phone) or a pane under a thumbnail row. */
+  .detail.page {
+    display: flex;
+    position: static;
+    inset: auto;
+    z-index: auto;
+    overflow: visible;
+    padding: 1rem 1rem 2rem;
+  }
+
+  /* As in the pane: the site-wide h1 rule centres text */
+  .detail.page .title {
+    text-align: start;
+  }
+
+  @media (min-width: 768px) {
+    .detail.page {
+      position: static;
+      height: auto;
+      padding: 1.5rem 2rem 2rem;
+    }
+
+    .detail.page .detail-left a {
+      height: auto;
+    }
+
+    /* The whole photo fits in the window, below the header */
+    .detail.page .detail-left img {
+      height: auto;
+      max-height: calc(100vh - 8rem);
     }
   }
 </style>
