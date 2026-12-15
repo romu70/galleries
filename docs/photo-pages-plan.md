@@ -1,5 +1,6 @@
 # Implementation plan — One page per photo
 
+Revision 2 (2026-12-15): Romu answered O1–O5 (decisions 12, 13, 15, 16, 17; 13 replaces 9). O6 and O7 stay open.
 Revision 1 (2026-12-15): initial plan, from the chat with Romu on 2026-12-15.
 
 ## 1. Goal
@@ -11,7 +12,7 @@ Acceptance criteria (checked on `dist/` in Chromium, both locales; the PR that m
 - [PR 3] Every street-art entry has a page at `/streetart/<id>/` and `/fr/streetart/<id>/`, every fonts entry at `/fonts/<id>/` and `/fr/fonts/<id>/`, where `<id>` is the entry's file name without extension (`src/content/streetarts/2023-01-12-01.json` → `/streetart/2023-01-12-01/`).
 - [PR 3] The page shows the detail view's content: the photo (a link to the full-size file), the place as the page's only `h1`, the artist(s) or the font category, the date, "See on the map", and, for a street-art photo on a wall of 2 or more photos, "This wall over time". It shows no previous, next or close button, and is not a dialog.
 - [PR 3] On the page, the wall timeline's dots and its Earlier / Later buttons are links to the other photos' pages, in the same locale.
-- [PR 3] On the page, an artist with a visible page is a link to it, as in the gallery; an artist without a page is plain text (decision 12, PROPOSED).
+- [PR 3] On the page, an artist with a visible page is a link to it, as in the gallery; an artist without a page is plain text (decision 12).
 - [PR 3] Nothing scrolls horizontally at 390, 768, 1200 and 1440 px.
 - [PR 1] The gallery is unchanged: `dist/streetart/index.html`, `dist/fonts/index.html` and their `/fr/` copies are byte-identical before and after PR 1, and the existing smoke checks pass.
 - [PR 4] Each photo page's `<head>` carries `og:title`, `og:description`, `og:url`, `og:type`, an absolute `og:image` URL whose file exists in `dist/`, `twitter:card`, and a `<link rel="canonical">`.
@@ -36,8 +37,8 @@ Verified against main @ 1702911baaf887c50b82510246993d0d5dcfb1ef on 2026-12-15.
 
 ### Existing bugs found while inventorying (not caused by this plan)
 
-- **Fonts labelled as artists.** The detail view labels the tag "Artist" whatever the collection (`src/components/Detail.astro:81`, strings `src/i18n/ui.ts:52`, `src/i18n/ui.ts:148`). On `dist/fonts/index.html` the panel reads `Artist` / `Sans-Serif`, and the alt text reads `Work by Sans-Serif, Nantes, France`. A photo page would copy both. See question O3.
-- **RSS items.** Each item's title is `data.image.alt + ", " + place` (`src/pages/streetart/rss.xml.js:12`, `src/pages/fonts/rss.xml.js:12`), a field the schema does not have: `dist/streetart/rss.xml` shows `<title>undefined, Nantes, France</title>`. Every item links to the home page (`src/pages/streetart/rss.xml.js:14`, `src/pages/fonts/rss.xml.js:14`). See question O5.
+- **Fonts labelled as artists.** The detail view labels the tag "Artist" whatever the collection (`src/components/Detail.astro:81`, strings `src/i18n/ui.ts:52`, `src/i18n/ui.ts:148`). On `dist/fonts/index.html` the panel reads `Artist` / `Sans-Serif`, and the alt text reads `Work by Sans-Serif, Nantes, France`. A photo page would copy both. Fixed by PR 0 (decision 15).
+- **RSS items.** Each item's title is `data.image.alt + ", " + place` (`src/pages/streetart/rss.xml.js:12`, `src/pages/fonts/rss.xml.js:12`), a field the schema does not have: `dist/streetart/rss.xml` shows `<title>undefined, Nantes, France</title>`. Every item links to the home page (`src/pages/streetart/rss.xml.js:14`, `src/pages/fonts/rss.xml.js:14`). Fixed by PR 5 (decision 17).
 
 ### Information architecture (Romu asked for it on 2026-12-15)
 
@@ -52,13 +53,10 @@ The new routes sit next to `streetart/rss.xml.js` and `fonts/rss.xml.js`; ids ar
 
 ## 4. Open questions
 
-- **O1 — Artist without a page, on the photo page.** There is no gallery to filter. PROPOSED (needs Romu): plain text. Alternative: a link to `/streetart/?artist=<name>`.
-- **O2 — Who maintains the removed list.** Romu chose "the skills" (decision 9), but no skill removes photos today (section 3). PROPOSED (needs Romu): (a) the CI check of PR 2, which fails a PR that deletes or renames an entry without listing it, whoever made the change; plus (b) a new skill, `gallery-remove`, that deletes the entry and its image, appends to the list and opens the PR. (a) alone is enough to keep links from breaking silently; (b) makes the removal itself a one-liner.
-- **O3 — Fonts category label.** Fix "Artist" / "Work by" for fonts before the photo pages copy it (AGENTS.md rule 8: a known bug is fixed in its own PR). PROPOSED (needs Romu): label `Style` (en) / `Style` (fr); alt text `{style} lettering, {place}` / `Lettrage {style}, {place}`. Wording is Romu's.
-- **O4 — Page title and description.** PROPOSED (needs Romu): `<title>` and `og:title` = the photo's alt text followed by ` · Galleries` (` · Galeries` in French), e.g. `Work by Ador, Nantes, France · Galleries`; `og:description` = place and long date, e.g. `Nantes, France · 7 September 2025`.
-- **O5 — RSS.** Once photos have pages, each RSS item can link to its photo page and use the alt text as title. PROPOSED (needs Romu): yes, as PR 5 of this plan.
 - **O6 — Preview image.** PROPOSED (needs Romu): `og:image` is a JPEG, 1200 px wide, generated at build time with `getImage`. UNVERIFIED: which messaging apps accept WebP previews; JPEG avoids the question. Cost: 549 more images per build.
 - **O7 — Removed page wording.** PROPOSED (needs Romu): heading `This photo has been removed.` / `Cette photo a été retirée.`, then a link to the gallery it belonged to.
+
+Answered on 2026-12-15, now in Decisions: O1 (12), O2 (13, replaces 9), O3 (15), O4 (16), O5 (17).
 
 ## 5. Decisions
 
@@ -72,12 +70,15 @@ The new routes sit next to `streetart/rss.xml.js` and `fonts/rss.xml.js`; ids ar
 | 6 | A removed photo keeps a page that says so | Romu — chat Claude 2026-12-15 | 2026-12-15 | Generic 404: GitHub Pages cannot tell a removed photo from a URL that never existed |
 | 7 | The gallery's URL and Back behaviour are unchanged: opening a panel does not change the URL | Romu — chat Claude 2026-12-15 (listed in the decision summary, not contested) | 2026-12-15 | Writing the photo id to the URL when a panel opens: a later iteration |
 | 8 | Wall timeline on the page: dots and Earlier / Later are links to the other photos' pages | Romu — chat Claude 2026-12-15 | 2026-12-15 | Hiding the block in v1 |
-| 9 | The removed list is maintained by the skills | Romu — chat Claude 2026-12-15 | 2026-12-15 | By hand only. See O2: no skill removes photos today |
+| 9 | Superseded by 13 | Romu — chat Claude 2026-12-15 | 2026-12-15 | Removed list maintained by the skills: no skill removes photos today (section 3) |
 | 10 | Share button: phase 2 | Romu — chat Claude 2026-12-15 | 2026-12-15 | In v1 (decision 4) |
 | 11 | No site-wide information architecture overhaul before this plan; an inventory only (section 3) | Romu — chat Claude 2026-12-15 | 2026-12-15 | Overhaul first: mixes URL changes with the introduction of permanent URLs |
-| 12 | Artist without a page: plain text on the photo page | PROPOSED (needs Romu) | 2026-12-15 | See O1 |
-| 13 | CI check on removed entries, plus a `gallery-remove` skill | PROPOSED (needs Romu) | 2026-12-15 | See O2 |
+| 12 | Artist without a page: plain text on the photo page | Romu — chat Claude 2026-12-15 | 2026-12-15 | A link to `/streetart/?artist=<name>`: a "see in gallery" in disguise (decision 4) |
+| 13 | The removed list is enforced by a CI check alone: a PR that deletes or renames a photo entry without listing it fails | Romu — chat Claude 2026-12-15 | 2026-12-15 | A `gallery-remove` skill: no photo has ever been removed; the check catches any removal, whoever makes it |
 | 14 | `og:image` JPEG 1200 px wide | PROPOSED (needs Romu) | 2026-12-15 | See O6 |
+| 15 | Fonts: label `Style` (en and fr); alt text `{style} lettering, {place}` / `Lettrage {style}, {place}`; fixed in its own PR (PR 0) | Romu — chat Claude 2026-12-15 | 2026-12-15 | Keeping "Artist" / "Work by": a known bug copied into new pages (`AGENTS.md` rule 8) |
+| 16 | `<title>` and `og:title` = alt text + ` · Galleries` / ` · Galeries`; `og:description` = place · long date | Romu — chat Claude 2026-12-15 | 2026-12-15 | Place alone as title: says nothing about the work |
+| 17 | RSS items link to their photo page and use the alt text as title (PR 5) | Romu — chat Claude 2026-12-15 | 2026-12-15 | Leaving the `undefined` titles and home-page links |
 
 ## 6. Out of scope
 
@@ -89,9 +90,9 @@ The new routes sit next to `streetart/rss.xml.js` and `fonts/rss.xml.js`; ids ar
 
 ## 7. PR breakdown
 
-PRs 2 to 5 wait for the open questions they name. PR 0 and PR 1 can start once O3 is answered and this plan is reviewed.
+PR 3 waits for O7 (removed page) and PR 4 for O6. PR 0, PR 1, PR 2 and PR 5 can start once this plan is reviewed. PR 5 needs the photo pages of PR 3.
 
-### PR 0 — Fonts label and alt text (O3)
+### PR 0 — Fonts label and alt text (decision 15)
 
 - Files: `src/components/Detail.astro`, `src/i18n/ui.ts`, and the gallery's collection passed down through `src/components/Item.astro` so the detail view knows it shows fonts.
 - Check: on `dist/fonts/index.html` and `dist/fr/fonts/index.html` no `Artist` / `Artiste` label and no `Work by` / `Œuvre de` alt text; street-art pages unchanged; `check-artist-pages.mjs` and `check-search.mjs` pass.
@@ -99,15 +100,15 @@ PRs 2 to 5 wait for the open questions they name. PR 0 and PR 1 can start once O
 
 ### PR 1 — `Detail.astro` variant, no visible change
 
-- Files: `src/components/Detail.astro` only. A `variant: "pane" | "page"` prop, default `"pane"`. In `"page"`: no `role="dialog"`, no controls or divider, `h1` title, static layout (no fixed position, no `--detail-pane-height`), photo loaded eagerly, artist without page as decided in O1, wall links built from `WallMember.id` with `getRelativeLocaleUrl`. No route uses `"page"` yet.
+- Files: `src/components/Detail.astro` only. A `variant: "pane" | "page"` prop, default `"pane"`. In `"page"`: no `role="dialog"`, no controls or divider, `h1` title, static layout (no fixed position, no `--detail-pane-height`), photo loaded eagerly, artist without page as plain text (decision 12), wall links built from `WallMember.id` with `getRelativeLocaleUrl`. No route uses `"page"` yet.
 - Check: build `main` and the branch; the four gallery HTML files are byte-identical (`cmp`); the four smoke scripts pass.
 - Must not break: the gallery panel, its keyboard handling and wall navigation.
 
-### PR 2 — Removed list and CI check (O2, O7)
+### PR 2 — Removed list and CI check (decision 13)
 
 Lands before any photo URL exists, so that no URL published by PR 3 can disappear unnoticed.
 
-- Files: `src/data/removed-photos.json` (`[{ "collection": "streetarts" | "fonts", "id": "...", "removed": "YYYY-MM-DD" }]`, empty), `scripts/check-removed-photos.mjs` and its unit test (added to `test:scripts` in `package.json`), a step in the `plans` job of `.github/workflows/pr-checks.yml`. The script compares `git ls-files` of the two content folders between the PR base and HEAD and fails when an id disappears without an entry in the list, or when a listed id still exists. If O2(b): `.claude/skills/gallery-remove/SKILL.md`.
+- Files: `src/data/removed-photos.json` (`[{ "collection": "streetarts" | "fonts", "id": "...", "removed": "YYYY-MM-DD" }]`, empty), `scripts/check-removed-photos.mjs` and its unit test (added to `test:scripts` in `package.json`), a step in the `plans` job of `.github/workflows/pr-checks.yml`. The script compares `git ls-files` of the two content folders between the PR base and HEAD and fails when an id disappears without an entry in the list, or when a listed id still exists.
 - Check: unit test with fixtures (deleted and listed → pass; deleted and not listed → fail; renamed and not listed → fail; listed and still present → fail); the CI step runs green on this PR.
 - Must not break: the other `plans` job steps.
 
@@ -117,13 +118,13 @@ Lands before any photo URL exists, so that no URL published by PR 3 can disappea
 - Check (`check-photo-pages.mjs`): one page per content file in both locales (count from `git ls-files`); each has one `h1`, no `role="dialog"`, no `.controls`; every wall link resolves to a file in `dist/`; the hreflang alternates point to the same photo in the other locale; a removed id from a fixture build has its page with `noindex`; no horizontal scroll at 390, 768, 1200, 1440 px on one street-art page with a wall and one fonts page; the gallery panel still has `role="dialog"`. Build time reported in the PR.
 - Must not break: the gallery pages, the RSS routes in the same folders, `smoke-i18n.mjs` (internal links stay in their locale).
 
-### PR 4 — Open Graph and canonical (O4, O6)
+### PR 4 — Open Graph and canonical (decision 16, O6)
 
-- Files: `src/layouts/Page.astro` (props `description`, `image`, `canonical`), `src/components/PhotoPage.astro`, `src/i18n/ui.ts` if O4 adds strings, `scripts/check-photo-pages.mjs`.
+- Files: `src/layouts/Page.astro` (props `description`, `image`, `canonical`), `src/components/PhotoPage.astro`, `src/i18n/ui.ts` (decision 16), `scripts/check-photo-pages.mjs`.
 - Check: the tags of section 1 on every photo page; `og:image` starts with `https://streetgalleries.art/` and its path exists in `dist/`. Manual: after deploy, paste one link in two messaging apps and attach the screenshots to the PR (not automatable).
 - Must not break: the head of the other pages (hreflang, title).
 
-### PR 5 — RSS items (O5)
+### PR 5 — RSS items (decision 17)
 
 - Files: `src/pages/streetart/rss.xml.js`, `src/pages/fonts/rss.xml.js`.
 - Check: no `undefined` in `dist/streetart/rss.xml` and `dist/fonts/rss.xml`; each `<link>` is a photo page that exists in `dist/`.
