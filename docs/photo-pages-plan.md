@@ -1,5 +1,6 @@
 # Implementation plan — One page per photo
 
+Revision 3 (2026-12-15): O6 answered: the preview reuses the existing 1600 px WebP (decision 14).
 Revision 2 (2026-12-15): Romu answered O1–O5 (decisions 12, 13, 15, 16, 17; 13 replaces 9). O6 and O7 stay open.
 Revision 1 (2026-12-15): initial plan, from the chat with Romu on 2026-12-15.
 
@@ -53,10 +54,9 @@ The new routes sit next to `streetart/rss.xml.js` and `fonts/rss.xml.js`; ids ar
 
 ## 4. Open questions
 
-- **O6 — Preview image.** PROPOSED (needs Romu): `og:image` is a JPEG, 1200 px wide, generated at build time with `getImage`. UNVERIFIED: which messaging apps accept WebP previews; JPEG avoids the question. Cost: 549 more images per build.
 - **O7 — Removed page wording.** PROPOSED (needs Romu): heading `This photo has been removed.` / `Cette photo a été retirée.`, then a link to the gallery it belonged to.
 
-Answered on 2026-12-15, now in Decisions: O1 (12), O2 (13, replaces 9), O3 (15), O4 (16), O5 (17).
+Answered on 2026-12-15, now in Decisions: O1 (12), O2 (13, replaces 9), O3 (15), O4 (16), O5 (17), O6 (14).
 
 ## 5. Decisions
 
@@ -75,7 +75,7 @@ Answered on 2026-12-15, now in Decisions: O1 (12), O2 (13, replaces 9), O3 (15),
 | 11 | No site-wide information architecture overhaul before this plan; an inventory only (section 3) | Romu — chat Claude 2026-12-15 | 2026-12-15 | Overhaul first: mixes URL changes with the introduction of permanent URLs |
 | 12 | Artist without a page: plain text on the photo page | Romu — chat Claude 2026-12-15 | 2026-12-15 | A link to `/streetart/?artist=<name>`: a "see in gallery" in disguise (decision 4) |
 | 13 | The removed list is enforced by a CI check alone: a PR that deletes or renames a photo entry without listing it fails | Romu — chat Claude 2026-12-15 | 2026-12-15 | A `gallery-remove` skill: no photo has ever been removed; the check catches any removal, whoever makes it |
-| 14 | `og:image` JPEG 1200 px wide | PROPOSED (needs Romu) | 2026-12-15 | See O6 |
+| 14 | `og:image` reuses the 1600 px WebP the detail view already generates: no new image file. If the manual preview check of PR 4 shows an app that does not display it, a follow-up PR switches to a JPEG | Romu — chat Claude 2026-12-15 | 2026-12-15 | A dedicated 1200 px JPEG per photo: 549 more files in each deploy (not in the repo: `dist/` is in `.gitignore`), for a compatibility gain not shown yet |
 | 15 | Fonts: label `Style` (en and fr); alt text `{style} lettering, {place}` / `Lettrage {style}, {place}`; fixed in its own PR (PR 0) | Romu — chat Claude 2026-12-15 | 2026-12-15 | Keeping "Artist" / "Work by": a known bug copied into new pages (`AGENTS.md` rule 8) |
 | 16 | `<title>` and `og:title` = alt text + ` · Galleries` / ` · Galeries`; `og:description` = place · long date | Romu — chat Claude 2026-12-15 | 2026-12-15 | Place alone as title: says nothing about the work |
 | 17 | RSS items link to their photo page and use the alt text as title (PR 5) | Romu — chat Claude 2026-12-15 | 2026-12-15 | Leaving the `undefined` titles and home-page links |
@@ -90,7 +90,7 @@ Answered on 2026-12-15, now in Decisions: O1 (12), O2 (13, replaces 9), O3 (15),
 
 ## 7. PR breakdown
 
-PR 3 waits for O7 (removed page) and PR 4 for O6. PR 0, PR 1, PR 2 and PR 5 can start once this plan is reviewed. PR 5 needs the photo pages of PR 3.
+PR 3 waits for O7 (removed page). PR 0, PR 1, PR 2 and PR 5 can start once this plan is reviewed. PR 5 needs the photo pages of PR 3.
 
 ### PR 0 — Fonts label and alt text (decision 15)
 
@@ -118,7 +118,7 @@ Lands before any photo URL exists, so that no URL published by PR 3 can disappea
 - Check (`check-photo-pages.mjs`): one page per content file in both locales (count from `git ls-files`); each has one `h1`, no `role="dialog"`, no `.controls`; every wall link resolves to a file in `dist/`; the hreflang alternates point to the same photo in the other locale; a removed id from a fixture build has its page with `noindex`; no horizontal scroll at 390, 768, 1200, 1440 px on one street-art page with a wall and one fonts page; the gallery panel still has `role="dialog"`. Build time reported in the PR.
 - Must not break: the gallery pages, the RSS routes in the same folders, `smoke-i18n.mjs` (internal links stay in their locale).
 
-### PR 4 — Open Graph and canonical (decision 16, O6)
+### PR 4 — Open Graph and canonical (decisions 14, 16)
 
 - Files: `src/layouts/Page.astro` (props `description`, `image`, `canonical`), `src/components/PhotoPage.astro`, `src/i18n/ui.ts` (decision 16), `scripts/check-photo-pages.mjs`.
 - Check: the tags of section 1 on every photo page; `og:image` starts with `https://streetgalleries.art/` and its path exists in `dist/`. Manual: after deploy, paste one link in two messaging apps and attach the screenshots to the PR (not automatable).
@@ -147,8 +147,8 @@ Run locally before each PR, and in CI (`.github/workflows/pr-checks.yml`):
 
 - **The refactor changes the gallery panel.** Shows as a diff in the gallery HTML or a failing smoke check. Mechanism: the byte comparison of PR 1, and the `role="dialog"` assertion in `check-photo-pages.mjs` from PR 3. Rollback: revert the PR.
 - **A photo URL breaks after being shared** (entry deleted or renamed). Mechanism: the CI check, active from PR 2, merged before PR 3 publishes any photo URL.
-- **Build time.** 1098 photo pages (549 entries × 2 locales) on top of 52 pages, and 549 preview images from PR 4. Shows in the build time reported in PRs 3 and 4 and in the CI job durations. Rollback: revert; or generate the preview image once per photo, shared by both locales.
-- **Previews do not show the photo in some app.** Shows only by hand (PR 4 manual check). The page itself still works. Fix in a follow-up PR (size, format).
+- **Build time.** 1098 photo pages (549 entries × 2 locales) on top of 52 pages; no new image (decision 14). Shows in the build time reported in PR 3 and in the CI job durations. Rollback: revert.
+- **Previews do not show the photo in some app** (WebP format or file size). Shows only by hand (PR 4 manual check, two apps). The page itself still works. Fix: a follow-up PR that generates a JPEG for `og:image` (decision 14).
 - **Duplicate content between locales.** Mechanism: hreflang alternates, already written by `Page.astro` for every path, and the canonical tag from PR 4.
 
 ## 10. Evidence log
