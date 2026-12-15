@@ -19,6 +19,8 @@ const theImage = await getImage({src: item.data.image.file});
 
 const artists: string[] = item.data.tag.split('+').map((a: string) => a.trim());
 const isUnknown = artists.length === 1 && artists[0].toLowerCase() === "unknown";
+// Fonts: the tag is the lettering style, not an artist (photo pages plan, decision 15).
+const isFonts = item.collection === "fonts";
 
 const pubDate: Date = item.data.pubDate;
 const isoDate = pubDate.toISOString().slice(0, 10);
@@ -43,7 +45,9 @@ const detailSizes = "(min-width: 768px) calc(100vw - 27rem), calc(100vw - 2rem)"
 
 // Alt templates are UI (plan F5); the city and artist names inside stay as
 // authored, the country follows the page on street art (search plan D16). longDate follows the page locale (plan F3).
-const alt = isUnknown
+const alt = isFonts
+  ? t("detail.alt.fonts", { style: item.data.tag, place })
+  : isUnknown
   ? t("detail.alt.unknown", { place, date: longDate })
   : t("detail.alt.known", { artists: artists.join(` ${t("detail.alt.and")} `), place });
 ---
@@ -78,7 +82,7 @@ const alt = isUnknown
     <div class="meta">
       <h2 class="title">{place}</h2>
       <dl class="fields">
-        <dt class="artists-label">{artists.length === 1 ? t("detail.artists.one") : t("detail.artists.many")}</dt>
+        <dt class="artists-label">{isFonts ? t("detail.style") : artists.length === 1 ? t("detail.artists.one") : t("detail.artists.many")}</dt>
         {isUnknown ? (
           <dd class="unknown">{t("detail.unknown")}</dd>
         ) : (
