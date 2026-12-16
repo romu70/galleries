@@ -1,0 +1,22 @@
+---
+// One photo on its own page (docs/photo-pages-plan.md, PR 3): the gallery's
+// detail view in its "page" variant. Shared by the four photo routes.
+import Page from "../layouts/Page.astro";
+import Detail from "./Detail.astro";
+import { localizePlace } from "../lib/countries.mjs";
+import { currentLocale, useTranslations } from "../lib/i18n";
+import type { PhotoPageProps } from "../lib/photos";
+
+const { entry, wall, artistLinks } = Astro.props as PhotoPageProps;
+const locale = currentLocale(Astro.currentLocale);
+const t = useTranslations(locale);
+const isStreetart = entry.collection === "streetarts";
+// As in the gallery (Item.astro): on street art, the country in the page language.
+const place: string = isStreetart ? localizePlace(entry.data.place, locale) : entry.data.place;
+// Title and preview tags come with PR 4 (decision 16); until then, the gallery's name.
+const title = t(isStreetart ? "page.title.streetart" : "page.title.fonts");
+---
+
+<Page title={title} heading={false}>
+  <Detail item={entry} index={0} wall={wall} artistLinks={artistLinks} place={place} variant="page" />
+</Page>

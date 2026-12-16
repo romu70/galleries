@@ -1,0 +1,10 @@
+---
+import PhotoPage from "../../components/PhotoPage.astro";
+import { getPhotoStaticPaths } from "../../lib/photos";
+
+export async function getStaticPaths() {
+  return getPhotoStaticPaths("streetarts");
+}
+---
+
+<PhotoPage {...Astro.props} />
