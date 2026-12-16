@@ -1,4 +1,10 @@
 {
   "name": "Generic",
-  "basedIn": "Nantes"
+  "aliases": ["Generik", "Generic444"],
+  "basedIn": "Nantes",
+  "bio": "Generic is a graffiti writer from the Nantes area, active on the walls of Rezé and Nantes, where his pieces have been spotted around the Trentemoult district. He also signs Generik, and is sometimes mentioned as Generic444 in local street-art blogs, which note how discreet he remains online.\n\nHis work moves between lettering and figurative pieces. He paints bold bubble tags as well as character-driven scenes: a black-and-white shield-shaped woman captioned \"Meet your dark side at 6:66\", colorful portraits of women with striking eyes and long hair, all rendered with thick outlines and saturated purples, pinks and oranges. A recurring dark, satirical vein runs through his pieces, mixing pop imagery with provocative inscriptions.\n\nLike many writers of the Nantes scene, he keeps a low public profile and lets the walls speak for him, with no official website or public social media account to be found.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Generic est un graffeur de l’agglomération nantaise, actif sur les murs de Rezé et de Nantes, où ses œuvres ont été repérées autour du quartier de Trentemoult. Il signe aussi Generik, et est parfois mentionné sous le nom de Generic444 dans des blogs street art locaux, qui soulignent combien il reste discret sur Internet.\n\nSon travail oscille entre lettrage et pièces figuratives. Il peint des tags bouffants et colorés aussi bien que des scènes portées par des personnages : une femme en forme de bouclier noir et blanc légendée « Meet your dark side at 6:66 », des portraits colorés de femmes aux yeux marquants et à la longue chevelure, le tout rendu au trait épais, dans des violets, roses et oranges saturés. Une veine sombre et satirique traverse régulièrement ses pièces, mêlant imagerie pop et inscriptions provocantes.\n\nComme beaucoup de graffeurs de la scène nantaise, il garde un profil public discret et laisse les murs parler pour lui, sans site officiel ni compte public sur les réseaux sociaux."
+  }
 }
