@@ -12,6 +12,9 @@
 //     og:title, og:description, og:url = canonical = the page's absolute URL, twitter:card, and an
 //     absolute og:image that is the largest file of the photo's own srcset (no extra image) and
 //     exists in dist/.
+//   - RSS feeds (PR 5, decision 17): /streetart/rss.xml and /fonts/rss.xml have one item per
+//     content file, no "undefined", and each item links to its English photo page (which
+//     exists) and is titled with that page's alt text; no two items share a link.
 // Browser checks, in Chromium, on one street-art photo with a wall and one fonts photo, both
 // locales: the photo loads, and nothing scrolls horizontally at 390, 768, 1200 and 1440 px.
 //
@@ -60,7 +63,7 @@ const read = (urlPath) => {
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
 };
 const count = (html, re) => (html.match(re) ?? []).length;
-const decode = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const decode = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const meta = (html, attr, name) => {
   const m = html.match(new RegExp(`<meta ${attr}="${name}" content="([^"]*)"`));
   return m ? decode(m[1]) : null;
@@ -131,6 +134,42 @@ for (const { prefix } of LOCALES) {
 }
 if (wallLinks === 0) fail("no wall link on any photo page");
 console.log(`static: ${pages} photo pages, ${wallLinks} wall links checked`);
+
+let feedItems = 0;
+for (const { route, dir, ext } of COLLECTIONS) {
+  const feedUrl = `/${route}/rss.xml`;
+  const feedFile = path.join(DIST, route, "rss.xml");
+  if (!fs.existsSync(feedFile)) {
+    fail(`${feedUrl}: not in dist/`);
+    continue;
+  }
+  const xml = fs.readFileSync(feedFile, "utf8");
+  if (xml.includes("undefined")) fail(`${feedUrl}: contains "undefined"`);
+  const items = xml.match(/<item>[\s\S]*?<\/item>/g) ?? [];
+  const expected = fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith(ext)).length;
+  if (items.length !== expected) fail(`${feedUrl}: ${items.length} items, expected ${expected} (one per content file)`);
+  const seen = new Set();
+  for (const item of items) {
+    feedItems++;
+    const link = decode(item.match(/<link>([^<]*)<\/link>/)?.[1] ?? "");
+    const title = decode(item.match(/<title>([^<]*)<\/title>/)?.[1] ?? "");
+    if (seen.has(link)) fail(`${feedUrl}: two items link to ${link}`);
+    seen.add(link);
+    const urlPath = link.startsWith(`${SITE}/`) ? link.slice(SITE.length) : null;
+    if (!urlPath || !new RegExp(`^/${route}/[^/]+/$`).test(urlPath)) {
+      fail(`${feedUrl}: item link "${link}" is not a ${SITE}/${route}/<id>/ photo page`);
+      continue;
+    }
+    const html = read(urlPath);
+    if (html === null) {
+      fail(`${feedUrl}: item link ${link} has no page`);
+      continue;
+    }
+    const alt = decode(html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "").replace(` · ${SITE_NAME.en}`, "");
+    if (title !== alt) fail(`${feedUrl}: item title "${title}" differs from its page's alt text "${alt}"`);
+  }
+}
+console.log(`static: ${feedItems} RSS items checked`);
 
 // --- Browser checks: no horizontal scroll -------------------------------------
 
