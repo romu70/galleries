@@ -1,5 +1,6 @@
 # Implementation plan — One page per photo
 
+Revision 8 (2026-12-16): PR 4 implemented. `Page.astro` takes one `preview` prop instead of three; the alt text moves to `src/lib/photo-text.ts`. The two `og:` / `property=` inventories skip `Page.astro`, where PR 4 writes the tags, so they still show that nothing else had any.
 Revision 7 (2026-12-16): PR 3 implemented. The two route inventories of the Evidence log skip the `[id].astro` photo routes that PR 3 adds, so they still describe the routes that existed before it.
 Revision 6 (2026-12-15): two Evidence log lines replaced by patterns that PR 1 leaves unchanged (`detail.dialog`, the gallery's `[data-wall-target]` handler); the CI checker re-runs them at HEAD.
 Revision 5 (2026-12-15): PR 1 implemented. "Byte-identical" gallery HTML relaxed to identical after normalising the CSS file hash and the `="true"` form of the scoped attribute (section 1): a new CSS rule changes the bundle's hash, and Astro serialises the scoped attribute that way on dynamic tags (`h1`/`h2`, `a`/`button`), which keep one markup for both variants (decision 3).
@@ -127,7 +128,7 @@ Lands before any photo URL exists, so that no URL published by PR 3 can disappea
 
 ### PR 4 — Open Graph and canonical (decisions 14, 16)
 
-- Files: `src/layouts/Page.astro` (props `description`, `image`, `canonical`), `src/components/PhotoPage.astro`, `src/i18n/ui.ts` (decision 16), `scripts/check-photo-pages.mjs`.
+- Files: `src/layouts/Page.astro` (one `preview` prop: `description`, `image`, `imageAlt`; the canonical URL is computed from the page's own URL), `src/lib/photo-text.ts` (alt text and image widths shared with `Detail.astro`), `src/components/PhotoPage.astro`, `src/i18n/ui.ts` (decision 16), `scripts/check-photo-pages.mjs`.
 - Check: the tags of section 1 on every photo page; `og:image` starts with `https://streetgalleries.art/` and its path exists in `dist/`. Manual: after deploy, paste one link in two messaging apps and attach the screenshots to the PR (not automatable).
 - Must not break: the head of the other pages (hreflang, title).
 
@@ -169,8 +170,8 @@ git ls-files 'src/content/streetarts/*.json' → 431
 git ls-files 'src/content/fonts/*.md' → 118
 rg -l '"tag": "unknown"' src/content/streetarts → 197
 rg -l '"tag": ".*\+' src/content/streetarts → 40
-rg -n 'og:' src → 0
-rg -n 'property=' src → 0
+rg -n 'og:' src --glob '!Page.astro' → 0
+rg -n 'property=' src --glob '!Page.astro' → 0
 rg -n 'detail.dialog' src/components → 1
 rg -n 'data-wall-target' src/components/Gallery.astro → 1
 rg -n 'wallTarget' src/components → 1
