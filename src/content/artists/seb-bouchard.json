@@ -1,0 +1,19 @@
+{
+  "name": "Seb Bouchard",
+  "aliases": [
+    "Sébastien Bouchard",
+    "SebBouchard"
+  ],
+  "basedIn": "Nantes, France",
+  "bio": "Sébastien Bouchard, known as Seb Bouchard, was born in Nantes, where he has let his art speak in his home city. His work, in the studio and in public space, references classical painting as well as graphic arts and pop culture. He regularly runs workshops with students and artists, and paints murals across the region — Divatte-sur-Loire, Lorient, Plœmeur, Sallertaine and Nantes itself.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Sébastien Bouchard, dit Seb Bouchard, est né à Nantes, où il a laissé parler son art dans sa ville natale. Son travail, en atelier comme dans l'espace public, fait référence à la peinture classique mais aussi aux arts graphiques et à la culture pop. Il anime régulièrement des ateliers auprès d'étudiants et d'artistes, et peint des fresques dans toute la région — Divatte-sur-Loire, Lorient, Plœmeur, Sallertaine et Nantes même."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://sebastienbouchard.com/"
+    }
+  ]
+}
