@@ -1,0 +1,19 @@
+{
+  "name": "Moïzo",
+  "aliases": [
+    "Mioshe",
+    "Antoine Martinet"
+  ],
+  "basedIn": "Rennes, France",
+  "bio": "Moïzo, real name Antoine Martinet (Mioshe), born in 1984, grew up in Brittany and lives in Rennes. He painted the streets of Nantes with the B2M collective before spending three years at the Rennes fine-arts school. A painter and illustrator, he cites the muralist Blu, Renaissance engravers such as Dürer and Hieronymus Bosch, and ancient Greek pottery as influences. His compositions — at once landscape and sometimes cartographic — evoke Flemish Renaissance paintings, Greek archetypes and Ancient Egypt, letting him highlight sensitive subjects such as the consumption of natural resources, contested territories (\"zones to defend\") and societal power dynamics.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Moïzo, de son vrai nom Antoine Martinet (Mioshe), né en 1984, a grandi en Bretagne et vit à Rennes. Il a peint les rues de Nantes avec le collectif B2M avant de passer trois ans à l'école des beaux-arts de Rennes. Peintre et illustrateur, il cite le muraliste Blu, les graveurs de la Renaissance comme Dürer et Jérôme Bosch, et la poterie grecque antique comme influences. Ses compositions — à la fois paysagères et parfois cartographiques — évoquent les peintures de la Renaissance flamande, les archétypes de la Grèce antique et l'Égypte ancienne, lui permettant d'aborder des sujets sensibles comme la consommation des ressources naturelles, les territoires contestés (« zones à défendre ») et les rapports de domination en société."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://www.mioshe.fr/"
+    }
+  ]
+}

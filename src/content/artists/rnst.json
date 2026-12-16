@@ -1,0 +1,14 @@
+{
+  "name": "RNST",
+  "bio": "RNST is a French urban street artist and illustrator who, for over thirty years, has been painting where nobody expects him: on walls, on hoardings, on the posters he pastes up himself in the street. His studio works like a street outpost. He also produces silkscreens, posters and unclassifiable editions. His works can be seen in Chanteloup-en-Brie.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "RNST est un artiste urbain et illustrateur français qui, depuis plus de trente ans, peint là où on ne l'attend pas : sur les murs, sur les palissades, sur les affiches qu'il colle lui-même dans la rue. Son atelier fonctionne comme un avant-poste de la rue. Il produit aussi des sérigraphies, affiches et éditions inclassables. Ses œuvres sont visibles à Chanteloup-en-Brie."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://rnst-art.com/"
+    }
+  ]
+}
