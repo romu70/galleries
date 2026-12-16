@@ -3,7 +3,10 @@
 // detail view in its "page" variant. Shared by the four photo routes.
 import Page from "../layouts/Page.astro";
 import Detail from "./Detail.astro";
+import { getImage } from "astro:assets";
 import { localizePlace } from "../lib/countries.mjs";
+import { DETAIL_WIDTHS, photoAlt } from "../lib/photo-text";
+import { formatLongDate } from "../lib/walls";
 import { currentLocale, useTranslations } from "../lib/i18n";
 import type { PhotoPageProps } from "../lib/photos";
 
@@ -13,10 +16,17 @@ const t = useTranslations(locale);
 const isStreetart = entry.collection === "streetarts";
 // As in the gallery (Item.astro): on street art, the country in the page language.
 const place: string = isStreetart ? localizePlace(entry.data.place, locale) : entry.data.place;
-// Title and preview tags come with PR 4 (decision 16); until then, the gallery's name.
-const title = t(isStreetart ? "page.title.streetart" : "page.title.fonts");
+// Title and link preview (decision 16): the photo's alt text, then the site name;
+// description: place · date.
+const alt = photoAlt(entry, place, locale);
+const title = `${alt} · ${t("page.title")}`;
+const description = `${place} · ${formatLongDate(entry.data.pubDate, locale)}`;
+// Preview image: the largest file the detail view already generates (decision 14).
+// Same source and widths as its <Image>, so the same file: no extra image in the build.
+const { srcSet } = await getImage({ src: entry.data.image.file, widths: DETAIL_WIDTHS });
+const image = srcSet.values[srcSet.values.length - 1].url;
 ---
 
-<Page title={title} heading={false}>
+<Page title={title} heading={false} preview={{ description, image, imageAlt: alt }}>
   <Detail item={entry} index={0} wall={wall} artistLinks={artistLinks} place={place} variant="page" />
 </Page>
