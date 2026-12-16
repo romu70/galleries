@@ -1,0 +1,18 @@
+{
+  "name": "OCRE",
+  "aliases": [
+    "Aucre"
+  ],
+  "basedIn": "Nantes, France",
+  "bio": "OCRE (Aucre, also written Ocre) is a graffiti artist from Nantes. He shares his work in urban space under the handle @ocre_ove and is part of the Nantes street-art scene, often painting alongside Ove. His pieces range from wildstyle lettering to hyperrealist portraits.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "OCRE (Aucre, aussi orthographié Ocre) est un artiste graffeur originaire de Nantes. Il diffuse son travail dans l'espace urbain sous le pseudonyme @ocre_ove et participe à la scène street art nantaise, souvent aux côtés d'Ove. Ses œuvres vont du wildstyle au portrait hyperréaliste."
+  },
+  "links": [
+    {
+      "label": "Instagram",
+      "url": "https://www.instagram.com/ocre_ove"
+    }
+  ]
+}
