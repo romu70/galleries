@@ -7,7 +7,11 @@
 //   - <html lang> of the locale, exactly one <h1>, no dialog, no previous/next/close controls;
 //   - every wall link points to an existing photo page of the same locale;
 //   - the hreflang alternates and the language switcher point to the same photo in the other locale;
-//   - the gallery's panel is still a dialog (the page variant did not leak into it).
+//   - the gallery's panel is still a dialog (the page variant did not leak into it);
+//   - link preview (PR 4, decisions 14 and 16): <title> = alt text + " · Galleries" / " · Galeries",
+//     og:title, og:description, og:url = canonical = the page's absolute URL, twitter:card, and an
+//     absolute og:image that is the largest file of the photo's own srcset (no extra image) and
+//     exists in dist/.
 // Browser checks, in Chromium, on one street-art photo with a wall and one fonts photo, both
 // locales: the photo loads, and nothing scrolls horizontally at 390, 768, 1200 and 1440 px.
 //
@@ -41,6 +45,9 @@ const LOCALES = [
   { locale: "fr", prefix: "/fr" },
 ];
 const WIDTHS = [390, 768, 1200, 1440];
+// The site's origin, as configured (astro.config.mjs `site`).
+const SITE = fs.readFileSync(path.join(ROOT, "astro.config.mjs"), "utf8").match(/site:\s*"([^"]+)"/)[1].replace(/\/+$/, "");
+const SITE_NAME = { en: "Galleries", fr: "Galeries" };
 
 let failures = 0;
 const fail = (msg) => {
@@ -53,6 +60,11 @@ const read = (urlPath) => {
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
 };
 const count = (html, re) => (html.match(re) ?? []).length;
+const decode = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const meta = (html, attr, name) => {
+  const m = html.match(new RegExp(`<meta ${attr}="${name}" content="([^"]*)"`));
+  return m ? decode(m[1]) : null;
+};
 const otherPrefix = (prefix) => (prefix === "" ? "/fr" : "");
 
 // --- Static checks on every page ---------------------------------------------
@@ -76,6 +88,24 @@ for (const { route, dir, ext } of COLLECTIONS) {
       if (count(html, /<h1[\s>]/g) !== 1) fail(`${url}: ${count(html, /<h1[\s>]/g)} <h1>, expected 1`);
       if (html.includes('role="dialog"')) fail(`${url}: has role="dialog"`);
       if (/class="(controls|previous-button|next-button|close-button)"/.test(html)) fail(`${url}: has gallery controls`);
+
+      // Link preview (PR 4).
+      const title = decode(html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "");
+      const alt = decode(html.match(/<div class="detail-left"[\s\S]*?<img[^>]* alt="([^"]*)"/)?.[1] ?? "");
+      if (!alt || title !== `${alt} · ${SITE_NAME[locale]}`) fail(`${url}: <title> is "${title}", expected the alt text "${alt}" + " · ${SITE_NAME[locale]}"`);
+      if (meta(html, "property", "og:title") !== title) fail(`${url}: og:title differs from <title>`);
+      if (!meta(html, "property", "og:description")) fail(`${url}: no og:description`);
+      const absolute = `${SITE}${url}`;
+      const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+      if (canonical !== absolute) fail(`${url}: canonical is ${canonical}, expected ${absolute}`);
+      if (meta(html, "property", "og:url") !== absolute) fail(`${url}: og:url is ${meta(html, "property", "og:url")}, expected ${absolute}`);
+      if (meta(html, "name", "twitter:card") !== "summary_large_image") fail(`${url}: twitter:card missing`);
+      const ogImage = meta(html, "property", "og:image") ?? "";
+      const srcset = html.match(/<div class="detail-left"[\s\S]*?<img[^>]* srcset="([^"]*)"/)?.[1] ?? "";
+      const largest = srcset.split(",").map((s) => s.trim().split(" ")[0]).filter(Boolean).pop();
+      if (!ogImage.startsWith(`${SITE}/`)) fail(`${url}: og:image "${ogImage}" is not an absolute URL on ${SITE}`);
+      else if (ogImage.slice(SITE.length) !== largest) fail(`${url}: og:image ${ogImage} is not the photo's largest srcset file ${largest}`);
+      else if (!fs.existsSync(path.join(DIST, decodeURIComponent(largest)))) fail(`${url}: og:image file ${largest} not in dist/`);
 
       const other = `${otherPrefix(prefix)}/${route}/${id}/`;
       const alternate = html.match(new RegExp(`<link rel="alternate" hreflang="${locale === "en" ? "fr" : "en"}" href="([^"]+)"`));

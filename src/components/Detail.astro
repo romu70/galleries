@@ -3,6 +3,7 @@ import { Image, getImage } from 'astro:assets';
 import { formatShortDate, formatLongDate, type WallInfo } from '../lib/walls';
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { currentLocale, useTranslations } from "../lib/i18n";
+import { DETAIL_WIDTHS, isUnknownTag, photoAlt, splitTag } from "../lib/photo-text";
 // import { Debug } from 'astro:components';
 const { item, index, wall, artistLinks, place, variant = "pane" } = Astro.props as {
   item: any;
@@ -23,8 +24,8 @@ const Title = isPage ? "h1" : "h2";
 let geoUrl = "https://www.openstreetmap.org/?" + item.data.geo;
 const theImage = await getImage({src: item.data.image.file});
 
-const artists: string[] = item.data.tag.split('+').map((a: string) => a.trim());
-const isUnknown = artists.length === 1 && artists[0].toLowerCase() === "unknown";
+const artists: string[] = splitTag(item.data.tag);
+const isUnknown = isUnknownTag(item.data.tag);
 // Fonts: the tag is the lettering style, not an artist (photo pages plan, decision 15).
 const isFonts = item.collection === "fonts";
 
@@ -55,16 +56,11 @@ const imageLoading = isPage ? { loading: "eager" as const, fetchpriority: "high"
 // Responsive detail image, at most 1600 px. Width of the photo box (see the
 // CSS below): phone, full width minus 1rem padding each side; desktop, minus
 // 2rem padding each side, the 3rem gap and the 20rem right column.
-const detailWidths = [800, 1600];
+const detailWidths = DETAIL_WIDTHS;
 const detailSizes = "(min-width: 768px) calc(100vw - 27rem), calc(100vw - 2rem)";
 
-// Alt templates are UI (plan F5); the city and artist names inside stay as
-// authored, the country follows the page on street art (search plan D16). longDate follows the page locale (plan F3).
-const alt = isFonts
-  ? t("detail.alt.fonts", { style: item.data.tag, place })
-  : isUnknown
-  ? t("detail.alt.unknown", { place, date: longDate })
-  : t("detail.alt.known", { artists: artists.join(` ${t("detail.alt.and")} `), place });
+// Shared with the photo page's title (src/lib/photo-text.ts).
+const alt = photoAlt(item, place, locale);
 ---
 
 <div class:list={["detail", { page: isPage }]} data-index={index} role={isPage ? undefined : "dialog"} aria-label={isPage ? undefined : t("detail.dialog")}>
