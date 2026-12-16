@@ -1,6 +1,8 @@
 import { getCollection, type CollectionEntry } from "astro:content";
 import { getWallMembers, type WallInfo } from "./walls";
 import { getArtistLinksByTag, type ArtistLink } from "./artists";
+import { localizePlace } from "./countries.mjs";
+import { photoAlt } from "./photo-text";
 
 // One page per photo (docs/photo-pages-plan.md): /streetart/<id>/ and
 // /fonts/<id>/, plus /fr/…. The id is the entry's file name and never changes
@@ -37,4 +39,23 @@ export async function getPhotoStaticPaths(collection: PhotoCollection) {
     params: { id: entry.id },
     props: { entry, artistLinks: {} } satisfies PhotoPageProps,
   }));
+}
+
+/**
+ * Items of the RSS feeds (src/pages/streetart/rss.xml.js, src/pages/fonts/rss.xml.js;
+ * decision 17). The feeds are in English: each item is titled with the photo's
+ * alt text, as on its English photo page, and links to that page.
+ */
+export async function getPhotoFeedItems(collection: PhotoCollection, site: URL) {
+  const route = collection === "streetarts" ? "streetart" : "fonts";
+  const entries: PhotoEntry[] = await getCollection(collection);
+  return entries.map((entry) => {
+    // As on the photo page (PhotoPage.astro): on street art, the country in the page language.
+    const place = collection === "streetarts" ? localizePlace(entry.data.place, "en") : entry.data.place;
+    return {
+      title: photoAlt(entry, place, "en"),
+      pubDate: entry.data.pubDate,
+      link: new URL(`/${route}/${entry.id}/`, site).href,
+    };
+  });
 }
