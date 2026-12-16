@@ -3,7 +3,8 @@ name: PR checks
 # Gates every pull request to main (AGENTS.md rule 6):
 #   1. npm run build (astro check + astro build)
 #   2. unit tests for repo scripts
-#   3. mechanical checks on plans changed in the PR (scripts/check-plan.mjs)
+#   3. mechanical checks on plans changed in the PR (scripts/check-plan.mjs),
+#      and no photo entry deleted or renamed (scripts/check-photo-ids.mjs)
 #   4. i18n smoke test and artist pages checks on the built site, in Chromium
 #      (scripts/smoke-i18n.mjs, scripts/check-artist-pages.mjs,
 #      scripts/check-artist-map.mjs, scripts/check-search.mjs)
@@ -48,6 +49,10 @@ jobs:
         run: npm run test:scripts
       - name: Check plans changed in this PR
         run: node scripts/check-plan.mjs --changed "origin/${{ github.base_ref }}"
+      # Photo ids are published URLs: no photo entry deleted or renamed
+      # (docs/photo-pages-plan.md, decisions 13 and 18).
+      - name: Check no photo entry is deleted or renamed
+        run: node scripts/check-photo-ids.mjs --base "origin/${{ github.base_ref }}"
 
   # i18n smoke test (docs/french-language-plan.md): builds the site and checks
   # both locales against dist/ served on loopback at the root.
