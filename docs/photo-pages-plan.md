@@ -1,5 +1,6 @@
 # Implementation plan — One page per photo
 
+Revision 9 (2026-12-16): PR 5 implemented. The two RSS inventories (`link: context.site.href`, `image\.alt`) leave the Evidence log: they counted the bug that PR 5 removes, and no pattern PR 5 leaves unchanged says the same thing. Their baseline results stay in the excerpts and in section 1.
 Revision 8 (2026-12-16): PR 4 implemented. `Page.astro` takes one `preview` prop instead of three; the alt text moves to `src/lib/photo-text.ts`. The two `og:` / `property=` inventories skip `Page.astro`, where PR 4 writes the tags, so they still show that nothing else had any.
 Revision 7 (2026-12-16): PR 3 implemented. The two route inventories of the Evidence log skip the `[id].astro` photo routes that PR 3 adds, so they still describe the routes that existed before it.
 Revision 6 (2026-12-15): two Evidence log lines replaced by patterns that PR 1 leaves unchanged (`detail.dialog`, the gallery's `[data-wall-target]` handler); the CI checker re-runs them at HEAD.
@@ -161,7 +162,7 @@ Run locally before each PR, and in CI (`.github/workflows/pr-checks.yml`):
 
 ## 10. Evidence log
 
-Excerpts: at the baseline, `data-wall-target` is on `src/components/Detail.astro:117`, `src/components/Detail.astro:131`, `src/components/Detail.astro:142` and the gallery handler `src/components/Gallery.astro:360`. PR 1 writes it once, in the `wallAttrs` helper, and rewrites the `role="dialog"` line as a conditional, so the evidence counts the lines that PR 1 keeps: the `detail.dialog` label and the gallery's `[data-wall-target]` handler (revision 6). `rg -n 'git rm|unlink|rmSync' .claude/skills scripts` → `.claude/skills/gallery-ingest/SKILL.md:204` (inbox repo reset), `scripts/add-items.mjs:193` (temp dir), `scripts/walls.mjs:394` (wall files); none removes a photo entry. `rg -n 'image\.alt' src` → the two RSS routes, plus `src/lib/artist-map-client.ts:175`, a DOM property, excluded. The two `rg -l` lines on `"tag"` count files; each entry has one `tag` field.
+Excerpts: at the baseline, `data-wall-target` is on `src/components/Detail.astro:117`, `src/components/Detail.astro:131`, `src/components/Detail.astro:142` and the gallery handler `src/components/Gallery.astro:360`. PR 1 writes it once, in the `wallAttrs` helper, and rewrites the `role="dialog"` line as a conditional, so the evidence counts the lines that PR 1 keeps: the `detail.dialog` label and the gallery's `[data-wall-target]` handler (revision 6). `rg -n 'git rm|unlink|rmSync' .claude/skills scripts` → `.claude/skills/gallery-ingest/SKILL.md:204` (inbox repo reset), `scripts/add-items.mjs:193` (temp dir), `scripts/walls.mjs:394` (wall files); none removes a photo entry. At the baseline, `rg -n 'link: context.site.href' src/pages` → 2 (the two RSS routes) and `rg -n 'image\.alt' src` → 3: the two RSS routes, plus `src/lib/artist-map-client.ts:175`, a DOM property, excluded; both left the block in revision 9. The two `rg -l` lines on `"tag"` count files; each entry has one `tag` field.
 
 ```evidence
 rg --files src/pages --glob '!*\[id\].astro' → 12
@@ -179,7 +180,5 @@ rg -n 'class="tag artist"' src/components → 1
 rg -n 'detail.artists.one' src → 3
 rg -n 'git rm|unlink|rmSync' .claude/skills scripts → 3
 rg -n -i 'delete|remove' .claude/skills → 11
-rg -n 'link: context.site.href' src/pages → 2
-rg -n 'image\.alt' src → 3
 rg -n 'detail-pane-height' src → 4
 ```
