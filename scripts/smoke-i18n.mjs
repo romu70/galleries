@@ -79,9 +79,9 @@ async function serve() {
 // shared by every page.
 const EN_PAGES = [
   ["/", ["<title>Galleries</title>", "I'm passionate about fonts and street art"]],
-  ["/streetart", ["<title>Street Art Gallery</title>", 'id="items-grid"', 'alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "See on the map", ">unknown</span>", 'aria-label="About Ador"']],
+  ["/streetart", ["<title>Street Art</title>", 'id="items-grid"', 'alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "See on the map", ">unknown</span>", 'aria-label="About Ador"']],
   // Fonts: the tag is a style, not an artist (docs/photo-pages-plan.md, decision 15).
-  ["/fonts", ["<title>Fonts Gallery</title>", 'id="items-grid"', ">Style<", " lettering, "], ['alt="Work by ', ">Artist<", ">Artists<"]],
+  ["/fonts", ["<title>Fonts</title>", 'id="items-grid"', ">Style<", " lettering, "], ['alt="Work by ', ">Artist<", ">Artists<"]],
   ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", "Added a French version of the site, with a language switcher", 'href="https://astro.build"', "This site sets no cookies", 'href="https://openfreemap.org"', 'href="https://rsms.me/inter/"']],
   ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist", ">Artist<", "Based in Nantes", "Website", "Last photo"]],
 ];
@@ -95,10 +95,10 @@ const FR_PAGES = [
   ["/fr/", ["<title>Galeries</title>", "Je suis passionné de typographie", "Galerie Street Art"], ["I'm passionate about fonts"]],
   [
     "/fr/streetart",
-    ["<title>Galerie Street Art</title>", 'id="items-grid"', 'alt="Œuvre de ', 'aria-label="Visionneuse de photos"', "Ce mur au fil du temps", "Voir sur la carte", ">inconnu</span>", 'aria-label="En savoir plus sur Ador"'],
+    ["<title>Street Art</title>", 'id="items-grid"', 'alt="Œuvre de ', 'aria-label="Visionneuse de photos"', "Ce mur au fil du temps", "Voir sur la carte", ">inconnu</span>", 'aria-label="En savoir plus sur Ador"'],
     ['alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "(this photo)", "See on the map", ">unknown</span>", "À propos de Ador"],
   ],
-  ["/fr/fonts", ["<title>Galerie Typo</title>", 'id="items-grid"', ">Style<", 'alt="Lettrage '], ["<title>Fonts Gallery</title>", 'alt="Œuvre de ', ">Artiste<", ">Artistes<", " lettering, "]],
+  ["/fr/fonts", ["<title>Typo</title>", 'id="items-grid"', ">Style<", 'alt="Lettrage '], ["<title>Fonts</title>", 'alt="Œuvre de ', ">Artiste<", ">Artistes<", " lettering, "]],
   [
     "/fr/about",
     ["<title>À propos</title>", "Bienvenue sur mon site de galeries.", "Mises à jour", "Ajout de la navigation au clavier", "Ajout d'une version française du site, avec un sélecteur de langue", 'href="https://astro.build"', "Ce site ne dépose aucun cookie", 'href="https://openfreemap.org"'],
