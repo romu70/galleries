@@ -15,8 +15,16 @@
 //   - RSS feeds (PR 5, decision 17): /streetart/rss.xml and /fonts/rss.xml have one item per
 //     content file, no "undefined", and each item links to its English photo page (which
 //     exists) and is titled with that page's alt text; no two items share a link.
+//   - Share button (docs/share-button-plan.md, PR 1): on every photo page and in every panel of
+//     the four gallery pages, one button right after "See on the map", hidden until its script
+//     runs, followed by a role="status" element, sharing the absolute URL of the photo's page in
+//     the same locale (one per entry, each page in dist/).
 // Browser checks, in Chromium, on one street-art photo with a wall and one fonts photo, both
 // locales: the photo loads, and nothing scrolls horizontally at 390, 768, 1200 and 1440 px.
+// Share button, both locales, with navigator.share and the clipboard stubbed (a headless browser
+// has no system share menu): the menu gets { url } only; cancelling it shows nothing; without
+// it, Enter and Space copy the link and show "Link copied" for 2 s, the gallery panel staying
+// open on the same photo, with no horizontal scroll at the four widths; a refused copy says so.
 //
 // Usage: node scripts/check-photo-pages.mjs   (CHROMIUM_PATH optional, as in the other checks)
 
@@ -69,6 +77,10 @@ const meta = (html, attr, name) => {
   return m ? decode(m[1]) : null;
 };
 const otherPrefix = (prefix) => (prefix === "" ? "/fr" : "");
+// Share button (share button plan, decisions 5, 10, 12): right after the map link, hidden,
+// then its status. Returns the shared URLs in page order.
+const SHARE_RE = /<a class="map-link"[^>]*>[\s\S]*?<\/a><button type="button" class="share-button" data-share-url="([^"]*)" hidden[^>]*>[\s\S]*?<\/button><span class="share-status" role="status"/g;
+const shareUrls = (html) => [...html.matchAll(SHARE_RE)].map((m) => decode(m[1]));
 
 // --- Static checks on every page ---------------------------------------------
 
@@ -102,6 +114,10 @@ for (const { route, dir, ext } of COLLECTIONS) {
       const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
       if (canonical !== absolute) fail(`${url}: canonical is ${canonical}, expected ${absolute}`);
       if (meta(html, "property", "og:url") !== absolute) fail(`${url}: og:url is ${meta(html, "property", "og:url")}, expected ${absolute}`);
+      const shares = shareUrls(html);
+      if (count(html, /class="map-link"/g) !== 1 || shares.length !== 1 || shares[0] !== absolute) {
+        fail(`${url}: share buttons ${JSON.stringify(shares)}, expected one right after "See on the map", sharing ${absolute}`);
+      }
       if (meta(html, "name", "twitter:card") !== "summary_large_image") fail(`${url}: twitter:card missing`);
       const ogImage = meta(html, "property", "og:image") ?? "";
       const srcset = html.match(/<div class="detail-left"[\s\S]*?<img[^>]* srcset="([^"]*)"/)?.[1] ?? "";
@@ -133,7 +149,27 @@ for (const { prefix } of LOCALES) {
   else if (!gallery.includes('role="dialog"')) fail(`${prefix}/streetart/: the gallery panel lost role="dialog"`);
 }
 if (wallLinks === 0) fail("no wall link on any photo page");
-console.log(`static: ${pages} photo pages, ${wallLinks} wall links checked`);
+let galleryShares = 0;
+for (const { route, dir, ext } of COLLECTIONS) {
+  const ids = fs.readdirSync(path.join(ROOT, dir)).filter((f) => f.endsWith(ext)).map((f) => f.slice(0, -ext.length));
+  for (const { prefix } of LOCALES) {
+    const url = `${prefix}/${route}/`;
+    const html = read(url);
+    if (html === null) continue; // reported above for street art; fonts: by smoke-i18n
+    const shares = shareUrls(html);
+    galleryShares += shares.length;
+    const maps = count(html, /class="map-link"/g);
+    if (shares.length !== maps || maps !== ids.length) fail(`${url}: ${shares.length} share buttons after ${maps} map links, expected ${ids.length} of each`);
+    const expected = new Set(ids.map((id) => `${SITE}${prefix}/${route}/${id}/`));
+    const missing = [...expected].filter((u) => !shares.includes(u));
+    if (missing.length) fail(`${url}: no share button for ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? ` and ${missing.length - 3} more` : ""}`);
+    for (const share of shares) {
+      if (!expected.has(share)) fail(`${url}: share button for ${share}, not a photo of this gallery and locale`);
+      else if (read(share.slice(SITE.length)) === null) fail(`${url}: share button for ${share}, which has no page`);
+    }
+  }
+}
+console.log(`static: ${pages} photo pages, ${wallLinks} wall links, ${galleryShares} gallery share buttons checked`);
 
 let feedItems = 0;
 for (const { route, dir, ext } of COLLECTIONS) {
@@ -214,6 +250,109 @@ try {
     }
   }
   console.log(`browser: ${samples.length * LOCALES.length * WIDTHS.length} page loads (${samples.join(", ")})`);
+
+  // --- Share button ---------------------------------------------------------
+  const SHARE_TEXT = { en: { copied: "Link copied", failed: "Couldn't copy the link" }, fr: { copied: "Lien copié", failed: "Impossible de copier le lien" } };
+  // navigator.share stub: records what it got; rejects with AbortError when asked to (a cancel).
+  const stubShare = (mode) => {
+    if (mode === "none") {
+      Object.defineProperty(Navigator.prototype, "share", { configurable: true, value: undefined });
+      return;
+    }
+    Object.defineProperty(Navigator.prototype, "share", {
+      configurable: true,
+      value(data) {
+        window.__shared = data;
+        return mode === "cancel" ? Promise.reject(new DOMException("cancelled", "AbortError")) : Promise.resolve();
+      },
+    });
+  };
+  const refuseClipboard = () => Object.defineProperty(Navigator.prototype, "clipboard", {
+    configurable: true,
+    get: () => ({ writeText: () => Promise.reject(new DOMException("refused", "NotAllowedError")) }),
+  });
+  const openPage = async (url, { width = 390, share = "share", clipboard = "allow" } = {}) => {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+    await context.addInitScript(stubShare, share);
+    if (clipboard === "refuse") await context.addInitScript(refuseClipboard);
+    const page = await context.newPage();
+    await page.route((u) => !u.href.startsWith(baseUrl), (r) => r.abort());
+    await page.goto(baseUrl + url, { waitUntil: "load" });
+    return { context, page };
+  };
+  const statusText = (status) => status.evaluate((el) => el.textContent);
+  let shareRuns = 0;
+
+  for (const { locale, prefix } of LOCALES) {
+    const text = SHARE_TEXT[locale];
+    // Photo page: the share menu gets the link only, and nothing is shown.
+    const pageUrl = `${prefix}/fonts/${fontId}/`;
+    const absolute = `${SITE}${pageUrl}`;
+    {
+      const { context, page } = await openPage(pageUrl);
+      const button = page.locator(".detail.page .share-button");
+      await button.waitFor({ state: "visible" });
+      await button.click();
+      const shared = await page.evaluate(() => window.__shared);
+      if (JSON.stringify(shared) !== JSON.stringify({ url: absolute })) fail(`${pageUrl}: navigator.share got ${JSON.stringify(shared)}, expected ${JSON.stringify({ url: absolute })}`);
+      if (await statusText(page.locator(".detail.page .share-status"))) fail(`${pageUrl}: a status is shown after sharing`);
+      await context.close();
+      shareRuns++;
+    }
+    // Cancelling the share menu shows nothing and copies nothing.
+    {
+      const { context, page } = await openPage(pageUrl, { share: "cancel" });
+      await page.locator(".detail.page .share-button").click();
+      await page.waitForTimeout(300);
+      if (await statusText(page.locator(".detail.page .share-status"))) fail(`${pageUrl}: a status is shown after cancelling the share menu`);
+      if ((await page.evaluate(() => navigator.clipboard.readText())) === absolute) fail(`${pageUrl}: the link was copied after cancelling the share menu`);
+      await context.close();
+      shareRuns++;
+    }
+    // A refused copy says so.
+    {
+      const { context, page } = await openPage(pageUrl, { share: "none", clipboard: "refuse" });
+      await page.locator(".detail.page .share-button").click();
+      const status = page.locator(".detail.page .share-status");
+      await page.waitForFunction((el) => el.textContent !== "", await status.elementHandle(), { timeout: 2000 }).catch(() => {});
+      if ((await statusText(status)) !== text.failed) fail(`${pageUrl}: refused copy shows "${await statusText(status)}", expected "${text.failed}"`);
+      await context.close();
+      shareRuns++;
+    }
+    // Gallery panel, no share menu: the keyboard copies the link, the panel stays on the same
+    // photo, the status shows then clears, and nothing scrolls horizontally.
+    for (const width of WIDTHS) {
+      const galleryUrl = `${prefix}/streetart/`;
+      const { context, page } = await openPage(galleryUrl, { width, share: "none" });
+      await page.locator(".item .thumbnail-image").first().click();
+      const panel = page.locator(".detail.open");
+      await panel.waitFor();
+      const index = await panel.getAttribute("data-index");
+      const button = panel.locator(".share-button");
+      const status = panel.locator(".share-status");
+      const expected = await button.getAttribute("data-share-url");
+      await button.focus();
+      for (const key of width === WIDTHS[0] ? ["Enter", "Space"] : ["Enter"]) {
+        await page.evaluate(() => navigator.clipboard.writeText(""));
+        await page.keyboard.press(key);
+        await page.waitForFunction((el) => el.textContent !== "", await status.elementHandle(), { timeout: 2000 }).catch(() => {});
+        const where = `${galleryUrl} panel ${index} at ${width}px, ${key}`;
+        if ((await statusText(status)) !== text.copied) fail(`${where}: status "${await statusText(status)}", expected "${text.copied}"`);
+        const copied = await page.evaluate(() => navigator.clipboard.readText());
+        if (copied !== expected) fail(`${where}: clipboard "${copied}", expected ${expected}`);
+        if ((await page.locator(".detail.open").getAttribute("data-index")) !== index) fail(`${where}: the panel closed or changed photo`);
+      }
+      const [docScroll, docWidth, paneScroll, paneWidth] = await panel.evaluate((el) => [document.documentElement.scrollWidth, window.innerWidth, el.scrollWidth, el.clientWidth]);
+      if (docScroll > docWidth || paneScroll > paneWidth) fail(`${galleryUrl} panel at ${width}px with the status shown: scrolls horizontally (page ${docScroll} > ${docWidth} or panel ${paneScroll} > ${paneWidth})`);
+      if (width === WIDTHS[0]) {
+        await page.waitForTimeout(2300);
+        if (await statusText(status)) fail(`${galleryUrl} panel at ${width}px: status still shown after 2 s`);
+      }
+      await context.close();
+      shareRuns++;
+    }
+  }
+  console.log(`browser: ${shareRuns} share button runs`);
 } finally {
   await browser.close();
   server.close();
