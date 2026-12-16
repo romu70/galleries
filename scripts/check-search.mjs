@@ -80,6 +80,37 @@ const entries = fs
   });
 
 const TOTAL = entries.length;
+// A tag with no artist file, for the "chip of an artist without a page" checks.
+// Picked from the data, not hardcoded: artist-bio PRs keep giving pages to
+// tags, which broke a fixed choice ("Shino"). Plain letters, one spelling on
+// every photo; most photos first, then alphabetical. null when none is left.
+const NO_PAGE_TAG = (() => {
+  const keys = new Set(
+    fs.readdirSync(path.join(ROOT, "src/content/artists"))
+      .filter((f) => f.endsWith(".json"))
+      .flatMap((f) => {
+        const a = JSON.parse(fs.readFileSync(path.join(ROOT, "src/content/artists", f), "utf8"));
+        return [a.name, ...(a.aliases ?? [])].map(fold);
+      }),
+  );
+  const byKey = new Map();
+  for (const f of fs.readdirSync(path.join(ROOT, "src/content/streetarts")).filter((f) => f.endsWith(".json"))) {
+    const e = JSON.parse(fs.readFileSync(path.join(ROOT, "src/content/streetarts", f), "utf8"));
+    for (const t of new Set(e.tag.split("+").map((a) => a.trim()))) {
+      const rec = byKey.get(fold(t)) ?? { spellings: new Set(), count: 0 };
+      rec.spellings.add(t);
+      rec.count += 1;
+      byKey.set(fold(t), rec);
+    }
+  }
+  const candidates = [...byKey.entries()]
+    .filter(([key, rec]) => key !== "unknown" && !keys.has(key) && rec.spellings.size === 1)
+    .map(([, rec]) => ({ tag: [...rec.spellings][0], count: rec.count }))
+    .filter(({ tag }) => /^[A-Za-z]+$/.test(tag));
+  candidates.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+  return candidates[0]?.tag ?? null;
+})();
+
 // Every word of the query is a substring of one of the photo's values (D5).
 const expected = (query) => entries.filter((e) => fold(query).split(" ").filter(Boolean).every((w) => e.text.some((v) => v.includes(w)))).length;
 
@@ -302,13 +333,18 @@ async function urlChecks(browser, baseUrl, locale) {
     // A chip of an artist without a page writes the tag as on the photo.
     await page.locator("#gallery-search-clear").click();
     check(L("field ✕ removes ?q="), same(await params(), {}), JSON.stringify(await params()));
-    await page.locator('.thumbnail .tag[data-tag="Shino"]').first().click();
-    const shino = entries.filter((e) => e.artists.includes("shino")).length;
-    check(L("Shino chip writes ?artist=Shino"), same(await params(), { artist: "Shino" }), JSON.stringify(await params()));
-    check(L(`Shino chip shows ${shino}`), (await visibleCount(page)) === shino && shino > 0);
-    await page.reload();
-    await page.waitForTimeout(200);
-    check(L(`reload of ?artist=Shino shows the same ${shino}`), (await visibleCount(page)) === shino && (await page.locator("#filter-label").textContent()) === "Shino");
+    if (!NO_PAGE_TAG) {
+      console.warn(`skip ${L("chip of an artist without a page")}: every plain-letter tag now has an artist file`);
+    } else {
+      const tag = NO_PAGE_TAG;
+      await page.locator(`.thumbnail .tag[data-tag="${tag}"]`).first().click();
+      const n = entries.filter((e) => e.artists.includes(fold(tag))).length;
+      check(L(`${tag} chip writes ?artist=${tag}`), same(await params(), { artist: tag }), JSON.stringify(await params()));
+      check(L(`${tag} chip shows ${n}`), (await visibleCount(page)) === n && n > 0);
+      await page.reload();
+      await page.waitForTimeout(200);
+      check(L(`reload of ?artist=${tag} shows the same ${n}`), (await visibleCount(page)) === n && (await page.locator("#filter-label").textContent()) === tag);
+    }
 
     // The language switcher keeps both.
     await page.goto(`${baseUrl}${prefix}/streetart/?artist=ador&q=nantes`);

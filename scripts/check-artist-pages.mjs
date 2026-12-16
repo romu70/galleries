@@ -188,6 +188,45 @@ function expectedFigures(artistData) {
   return { count: pubDates.length, last: pubDates[0] ?? null };
 }
 
+// A street-art tag with no artist file, for the "artist without a page" checks
+// (search plan D17). Plain ASCII letters only, so the case and accent variants
+// below are well defined; same spelling on every photo, so the filter label is
+// predictable. Deterministic: most photos first, then alphabetical.
+// Returns null when no such tag is left.
+function tagWithoutPage() {
+  const artistKeys = new Set(
+    fs.readdirSync(ARTISTS_DIR)
+      .filter((f) => f.endsWith(".json"))
+      .flatMap((f) => normalizedNameKeys(JSON.parse(fs.readFileSync(path.join(ARTISTS_DIR, f), "utf-8")))),
+  );
+  const byKey = new Map(); // normalized key -> { spellings: Set, count }
+  for (const f of fs.readdirSync(STREETARTS_DIR).filter((f) => f.endsWith(".json"))) {
+    const entry = JSON.parse(fs.readFileSync(path.join(STREETARTS_DIR, f), "utf-8"));
+    for (const t of new Set(entry.tag.split("+").map((x) => x.trim()))) {
+      const key = normalizeName(t);
+      const rec = byKey.get(key) ?? { spellings: new Set(), count: 0 };
+      rec.spellings.add(t);
+      rec.count += 1;
+      byKey.set(key, rec);
+    }
+  }
+  const candidates = [...byKey.entries()]
+    .filter(([key, rec]) => key !== "unknown" && !artistKeys.has(key) && rec.spellings.size === 1)
+    .map(([, rec]) => ({ tag: [...rec.spellings][0], count: rec.count }))
+    .filter(({ tag }) => /^[A-Za-z]+$/.test(tag) && /[aeiou]/i.test(tag));
+  candidates.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+  return candidates[0]?.tag ?? null;
+}
+
+// "Shino" -> "SHÍNO": upper case, last vowel accented, to test that matching
+// ignores case and diacritics.
+function accentedUpper(tag) {
+  const ACUTE = { A: "Á", E: "É", I: "Í", O: "Ó", U: "Ú" };
+  const up = tag.toUpperCase();
+  const i = up.search(/[AEIOU][^AEIOU]*$/);
+  return up.slice(0, i) + ACUTE[up[i]] + up.slice(i + 1);
+}
+
 function longDate(iso) {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 }
@@ -351,16 +390,15 @@ async function checkPr3(browser, baseUrl) {
 
   // Search plan PR 4 (D17): ?artist=<tag as on the photo> filters on an artist
   // without a page; matching ignores case and accents, like the tag/name match.
-  {
-    const TAG = "Shino";
-    const hasFile = fs.readdirSync(ARTISTS_DIR).some((f) => {
-      const data = JSON.parse(fs.readFileSync(path.join(ARTISTS_DIR, f), "utf-8"));
-      return normalizedNameKeys(data).includes(normalizeName(TAG));
-    });
-    if (hasFile) errors.push(`D17 check: "${TAG}" now has an artist file; pick another tag without a page`);
+  // The tag is picked from the data (tagWithoutPage), not hardcoded: artist-bio
+  // PRs keep giving pages to tags, which broke a fixed choice ("Shino").
+  const TAG = tagWithoutPage();
+  if (!TAG) {
+    console.warn("[pr3] D17 checks skipped: every plain-letter tag now has an artist file");
+  } else {
     const { count } = expectedFigures({ name: TAG });
     if (count === 0) errors.push(`D17 check: no photo tagged "${TAG}"`);
-    for (const param of [TAG, "shino", "SHÍNO"]) {
+    for (const param of [TAG, TAG.toLowerCase(), accentedUpper(TAG)]) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const page = await context.newPage();
       try {
@@ -379,14 +417,14 @@ async function checkPr3(browser, baseUrl) {
 
   // Regression: filtering a tag whose artist has no page must hide the About
   // pill — its display:inline-flex rule must not override the hidden attribute.
-  {
+  if (TAG) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     try {
       await page.goto(new URL("streetart/", baseUrl).href, { waitUntil: "networkidle" });
-      const chip = page.locator('.tag[data-tag="Shino"]').first();
+      const chip = page.locator(`.tag[data-tag="${TAG}"]`).first();
       if ((await chip.count()) === 0) {
-        errors.push("no 'Shino' chip found for the hidden-pill regression check");
+        errors.push(`no '${TAG}' chip found for the hidden-pill regression check`);
       } else {
         await chip.click();
         await page.waitForTimeout(200);
