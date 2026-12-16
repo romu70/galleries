@@ -1,0 +1,18 @@
+{
+  "name": "Persu",
+  "aliases": [
+    "Francis Persu"
+  ],
+  "basedIn": "Nantes, France",
+  "bio": "Persu (Francis Persu) is a graffiti artist from Nantes and a member of the Collectif 100 Pression, active for over twenty years. Although inspired by comics in his characters and landscapes, his specialty remains wildstyle — complex lettering. Tirelessly drawing, he is fascinated by the links between letters, which he plays with the most. Beyond technique and aesthetics, he attaches great importance to the place where he paints.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Persu (Francis Persu) est un graffeur nantais, membre du Collectif 100 Pression, actif depuis plus de vingt ans. Bien qu'inspiré par la bande dessinée pour ses personnages et paysages, sa spécialité reste le « wild style », un lettrage complexe. Dessinant inlassablement, ce sont les liens entre les lettres qui le fascinent et avec lesquels il joue le plus. Au-delà de la technique et de l'esthétique, Persu attache beaucoup d'importance au lieu où il peint."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://www.100pression.com/persu/"
+    }
+  ]
+}
