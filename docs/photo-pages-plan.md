@@ -1,5 +1,6 @@
 # Implementation plan — One page per photo
 
+Revision 7 (2026-12-16): PR 3 implemented. The two route inventories of the Evidence log skip the `[id].astro` photo routes that PR 3 adds, so they still describe the routes that existed before it.
 Revision 6 (2026-12-15): two Evidence log lines replaced by patterns that PR 1 leaves unchanged (`detail.dialog`, the gallery's `[data-wall-target]` handler); the CI checker re-runs them at HEAD.
 Revision 5 (2026-12-15): PR 1 implemented. "Byte-identical" gallery HTML relaxed to identical after normalising the CSS file hash and the `="true"` form of the scoped attribute (section 1): a new CSS rule changes the bundle's hash, and Astro serialises the scoped attribute that way on dynamic tags (`h1`/`h2`, `a`/`button`), which keep one markup for both variants (decision 3).
 Revision 4 (2026-12-15): O7 answered: the "photo removed" page is deferred to the first real removal; until then CI blocks removals (decision 18). Image resizing left as is.
@@ -28,7 +29,7 @@ Verified against main @ 1702911baaf887c50b82510246993d0d5dcfb1ef on 2026-12-15.
 
 ## 3. Current state
 
-- **No URL per photo.** The routes are `git ls-files src/pages` (Evidence log): two gallery pages per locale, about, home, RSS feeds, and `artists/[slug].astro`, the only dynamic route besides its `/fr/` copy (`src/pages/artists/[slug].astro:5`). The detail view is a panel inside the gallery page: `role="dialog"` (`src/components/Detail.astro:51`), fixed over the page on phones (`src/components/Detail.astro:176`), sized by `--detail-pane-height` on desktop (`src/components/Detail.astro:594`, `src/styles/gallery.css:14`). The gallery writes only `?q=` and `?artist=` to the URL (`src/components/Gallery.astro:171`).
+- **No URL per photo.** The routes are listed by `rg --files src/pages` (Evidence log; the `[id].astro` routes of PR 3 excluded): two gallery pages per locale, about, home, RSS feeds, and `artists/[slug].astro`, the only dynamic route besides its `/fr/` copy (`src/pages/artists/[slug].astro:5`). The detail view is a panel inside the gallery page: `role="dialog"` (`src/components/Detail.astro:51`), fixed over the page on phones (`src/components/Detail.astro:176`), sized by `--detail-pane-height` on desktop (`src/components/Detail.astro:594`, `src/styles/gallery.css:14`). The gallery writes only `?q=` and `?artist=` to the URL (`src/components/Gallery.astro:171`).
 - **Entries.** 431 street-art JSON files and 118 fonts Markdown files (Evidence log). File names are dates with a counter (`2023-01-12-01`, `2020-03-28-1`). UNVERIFIED: that the Astro glob loader's `entry.id` equals the file name for each of them; PR 3's check asserts one page per file, which verifies it.
 - **Detail view, parts that depend on the gallery.**
   - Artist without a visible page: a filter button `class="tag artist" data-tag` (`src/components/Detail.astro:96`), handled by the gallery script (`src/components/Gallery.astro:145`).
@@ -162,8 +163,8 @@ Run locally before each PR, and in CI (`.github/workflows/pr-checks.yml`):
 Excerpts: at the baseline, `data-wall-target` is on `src/components/Detail.astro:117`, `src/components/Detail.astro:131`, `src/components/Detail.astro:142` and the gallery handler `src/components/Gallery.astro:360`. PR 1 writes it once, in the `wallAttrs` helper, and rewrites the `role="dialog"` line as a conditional, so the evidence counts the lines that PR 1 keeps: the `detail.dialog` label and the gallery's `[data-wall-target]` handler (revision 6). `rg -n 'git rm|unlink|rmSync' .claude/skills scripts` → `.claude/skills/gallery-ingest/SKILL.md:204` (inbox repo reset), `scripts/add-items.mjs:193` (temp dir), `scripts/walls.mjs:394` (wall files); none removes a photo entry. `rg -n 'image\.alt' src` → the two RSS routes, plus `src/lib/artist-map-client.ts:175`, a DOM property, excluded. The two `rg -l` lines on `"tag"` count files; each entry has one `tag` field.
 
 ```evidence
-git ls-files src/pages → 12
-rg -l getStaticPaths src/pages → 2
+rg --files src/pages --glob '!*\[id\].astro' → 12
+rg -l getStaticPaths src/pages --glob '!*\[id\].astro' → 2
 git ls-files 'src/content/streetarts/*.json' → 431
 git ls-files 'src/content/fonts/*.md' → 118
 rg -l '"tag": "unknown"' src/content/streetarts → 197
