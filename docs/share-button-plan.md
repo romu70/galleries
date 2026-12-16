@@ -1,5 +1,7 @@
 # Implementation plan — Share button
 
+Revision 3 (2026-12-16): PR 1 implemented. Four Evidence log inventories skip the files PR 1 adds or changes (`share-client.ts`, `Detail.astro`, `Page.astro`), so they still describe what existed before it: at the baseline the `share` search counted 11 lines, 2 of them in `Detail.astro` and `Page.astro` comments, and the live-region search 2, one in `Detail.astro`.
+Revision 2 (2026-12-16): Romu answered O1 (decision 7: system share menu first, copy as fallback, on every device) and O2 (decisions 8, 9, 14: wording as proposed).
 Revision 1 (2026-12-16): initial plan, from the chat with Romu on 2026-12-16 (phase 2 of `docs/photo-pages-plan.md`, decision 10).
 
 ## 1. Goal
@@ -33,8 +35,9 @@ Verified against main @ 6eea11737de35a9a4528496854e612fd3ed6622d on 2026-12-16.
 
 ## 4. Open questions
 
-- O1. Desktop share menu (decision 7). The MDN data above shows that Chrome, Edge and Safari on desktop also have `navigator.share`, so on a computer the button opens the system share menu there, and copies the link only in Firefox. PROPOSED (needs Romu): keep that, one rule everywhere ("share menu if the browser has one"). Alternative: always copy on a computer (detected with `(pointer: fine)`), share menu on phones only.
-- O2. Wording (decisions 8, 9, 14): button "Share" / "Partager"; tooltip "Link copied" / "Lien copié"; RSS tooltip "RSS link copied" / "Lien RSS copié"; failure "Couldn't copy the link" / "Impossible de copier le lien". PROPOSED (needs Romu).
+None.
+
+Answered on 2026-12-16, now in Decisions: O1 (7), O2 (8, 9, 14).
 
 ## 5. Decisions
 
@@ -46,14 +49,14 @@ Verified against main @ 6eea11737de35a9a4528496854e612fd3ed6622d on 2026-12-16.
 | 4 | Only the link is shared (`navigator.share({ url })`): the link preview shows the rest | Romu — chat Claude 2026-12-16 | 2026-12-16 | Link plus the alt text |
 | 5 | The button looks like "See on the map" (same pill, icon and text) and sits right after it; its label is decision 14 | Romu — chat Claude 2026-12-16 | 2026-12-16 | Icon only; a button among the panel's arrows |
 | 6 | The RSS button gets the same tooltip instead of `alert()`, in its own PR | Romu — chat Claude 2026-12-16 | 2026-12-16 | Leaving two behaviours for "copy a link" |
-| 7 | One rule on every device: share menu if `navigator.share` exists, else copy | PROPOSED (needs Romu) | 2026-12-16 | Copy on desktop by pointer detection (O1): a guess about the device, and a second code path to test |
-| 8 | Tooltip: "Link copied" / "Lien copié", next to the button, in a `role="status"` element, gone after 2 s; no animation | PROPOSED (needs Romu) | 2026-12-16 | A toast at the bottom of the screen: far from the button, and in the panel on phones it covers the photo |
-| 9 | If copying fails (permission refused, no clipboard), the tooltip says "Couldn't copy the link" / "Impossible de copier le lien" | PROPOSED (needs Romu) | 2026-12-16 | Failing silently |
+| 7 | One rule on every device: share menu if `navigator.share` exists, else copy | Romu — chat Claude 2026-12-16 | 2026-12-16 | Copy on desktop by pointer detection: a guess about the device, and a second code path to test |
+| 8 | Tooltip: "Link copied" / "Lien copié", next to the button, in a `role="status"` element, gone after 2 s; no animation | Romu — chat Claude 2026-12-16 | 2026-12-16 | A toast at the bottom of the screen: far from the button, and in the panel on phones it covers the photo |
+| 9 | If copying fails (permission refused, no clipboard), the tooltip says "Couldn't copy the link" / "Impossible de copier le lien" | Romu — chat Claude 2026-12-16 | 2026-12-16 | Failing silently |
 | 10 | The URL is absolute and built at build time from `site` (`https://streetgalleries.art/...`), as the canonical URL, and stored on the button (`data-share-url`) | Repo convention — `src/layouts/Page.astro:14` (canonical URL from `site`) | 2026-12-16 | `location.origin` at click time: a link shared from a preview build or localhost would point there |
 | 11 | One browser helper, `src/lib/share-client.ts`, does share-or-copy and the tooltip for both the Share button and the RSS button; one delegated `click` listener on the document, so 549 buttons per gallery page need no listener each | Romu — chat Claude 2026-12-15 ("DRY is the king principle", photo pages plan decision 3) | 2026-12-16 | Code in `Detail.astro` and `Heading.astro`: two copies |
 | 12 | The button is rendered with `hidden`; the helper removes it on load, so a visitor without JavaScript sees no button that does nothing | PROPOSED (needs Romu) | 2026-12-16 | Always visible: a dead button without JavaScript |
 | 13 | A user cancelling the share menu (`AbortError`) shows nothing; any other error from `navigator.share` falls back to copy | PROPOSED (needs Romu) | 2026-12-16 | Showing an error on cancel |
-| 14 | Button label: "Share" / "Partager" | PROPOSED (needs Romu) | 2026-12-16 | "Share this photo": longer than the map button's label, wraps sooner on phones |
+| 14 | Button label: "Share" / "Partager" | Romu — chat Claude 2026-12-16 | 2026-12-16 | "Share this photo": longer than the map button's label, wraps sooner on phones |
 
 ## 6. Out of scope
 
@@ -65,7 +68,7 @@ Verified against main @ 6eea11737de35a9a4528496854e612fd3ed6622d on 2026-12-16.
 
 ## 7. PR breakdown
 
-Every PR can start once this plan is reviewed and O1, O2 are answered; PR 2 needs the helper of PR 1.
+Every PR can start once this plan is reviewed; PR 2 needs the helper of PR 1.
 
 ### PR 1 — Share button (decisions 1–5, 7–14)
 
@@ -95,7 +98,7 @@ Run locally before each PR, and in CI (`.github/workflows/pr-checks.yml`):
 - **Escape closes the panel while the share menu is open.** The gallery's `keyup` listener closes the panel on Escape (`src/components/Gallery.astro:421`). UNVERIFIED: whether the key that dismisses a desktop share menu reaches the page. Shows by hand on desktop Chrome (section 8). If it does, the helper marks the time the menu was open and the gallery ignores that Escape; fix in PR 1 before merge.
 - **Heavier gallery pages.** About 549 more buttons per locale with an inline icon; the street-art gallery is 2,033,832 bytes raw and 96,605 bytes gzip on the baseline build. PR 1 reports the increase; if it is large, the icon moves to the `Symbols.astro` sprite used by the panel's arrows (`src/components/Symbols.astro:6`), which the photo page would then also render.
 - **Clipboard refused** (permission, in-app browsers). Shows as the failure tooltip (decision 9), from PR 1.
-- **Desktop users expected a copy** (O1). Shows in Romu's own use after deploy; switching to decision 7's alternative touches only `share-client.ts`.
+- **Desktop users expected a copy** (decision 7). Shows in Romu's own use after deploy; switching to decision 7's alternative touches only `share-client.ts`.
 - Rollback: revert the PR; no content or URL changes.
 
 ## 10. Evidence log
@@ -105,14 +108,14 @@ Excerpts: the `share` word search hits comments only (`src/layouts/Page.astro:14
 ```evidence
 rg -n 'class="map-link"' src/components → 1
 rg -n '<Detail ' src → 2
-rg -n 'navigator\.(share|clipboard)' src → 2
-rg -n -i 'share' src/components src/layouts src/lib → 11
+rg -n 'navigator\.(share|clipboard)' src --glob '!share-client.ts' → 2
+rg -n -i 'share' src/components src/layouts src/lib --glob '!share-client.ts' --glob '!Detail.astro' --glob '!Page.astro' → 9
 rg -n 'alert\(' src → 2
 rg -n 'rss-button' src → 3
 rg -n 'heading.rss.copied' src → 4
 rg -n '"detail.map"' src/i18n/ui.ts → 2
-rg -n 'role="status"|aria-live' src → 2
-rg -n 'i18n-strings' src → 5
+rg -n 'role="status"|aria-live' src --glob '!Detail.astro' --glob '!share-client.ts' → 1
+rg -n 'i18n-strings' src --glob '!share-client.ts' → 5
 git ls-files 'src/content/streetarts/*.json' → 431
 git ls-files 'src/content/fonts/*.md' → 118
 ```
