@@ -352,7 +352,7 @@ async function checkPr3(browser, baseUrl) {
   // Search plan PR 4 (D17): ?artist=<tag as on the photo> filters on an artist
   // without a page; matching ignores case and accents, like the tag/name match.
   {
-    const TAG = "Shino";
+    const TAG = "Comètes";
     const hasFile = fs.readdirSync(ARTISTS_DIR).some((f) => {
       const data = JSON.parse(fs.readFileSync(path.join(ARTISTS_DIR, f), "utf-8"));
       return normalizedNameKeys(data).includes(normalizeName(TAG));
@@ -360,7 +360,7 @@ async function checkPr3(browser, baseUrl) {
     if (hasFile) errors.push(`D17 check: "${TAG}" now has an artist file; pick another tag without a page`);
     const { count } = expectedFigures({ name: TAG });
     if (count === 0) errors.push(`D17 check: no photo tagged "${TAG}"`);
-    for (const param of [TAG, "shino", "SHÍNO"]) {
+    for (const param of [TAG, "cometes", "COMÈTES"]) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const page = await context.newPage();
       try {
@@ -384,9 +384,9 @@ async function checkPr3(browser, baseUrl) {
     const page = await context.newPage();
     try {
       await page.goto(new URL("streetart/", baseUrl).href, { waitUntil: "networkidle" });
-      const chip = page.locator('.tag[data-tag="Shino"]').first();
+      const chip = page.locator('.tag[data-tag="Comètes"]').first();
       if ((await chip.count()) === 0) {
-        errors.push("no 'Shino' chip found for the hidden-pill regression check");
+        errors.push("no 'Comètes' chip found for the hidden-pill regression check");
       } else {
         await chip.click();
         await page.waitForTimeout(200);
