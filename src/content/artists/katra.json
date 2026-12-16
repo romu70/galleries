@@ -1,0 +1,18 @@
+{
+  "name": "Katra",
+  "aliases": [
+    "Studio Katra"
+  ],
+  "basedIn": "Île de Nantes, France",
+  "bio": "Katra (Studio Katra) is a multidisciplinary design studio based on the Île de Nantes, with the motto \"Design for feelings. Design for change.\" Rooted in drawing, the studio works across murals, collective paintings, installations, videos and exhibitions of canvases and drawings.\n\nThe studio regularly collaborates with street artists on large urban works — for example the mural at the Hangar à Bananes on the Île de Nantes, reimagined with the artist Ador, where two banana-suited characters in very different graphic styles scratch their heads against their opponents' plans.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Katra (Studio Katra) est un studio de design pluridisciplinaire basé sur l'île de Nantes, avec la devise « Design for feelings. Design for change. » Ancré dans le dessin, le studio décline son activité sur plusieurs supports : fresques murales, peintures collectives, installations, vidéos, expositions de toiles et de dessins.\n\nLe studio collabore régulièrement avec des artistes de street art sur de grandes œuvres urbaines — par exemple la fresque du Hangar à Bananes sur l'île de Nantes, revisitée avec l'artiste Ador, où deux personnages en costumes banane, dans deux styles graphiques très différents, se creusent la tête pour déjouer les plans de leurs adversaires."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://www.studio-katra.com"
+    }
+  ]
+}
