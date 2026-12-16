@@ -1,4 +1,9 @@
 {
   "name": "OBSO",
-  "basedIn": "Nantes"
+  "basedIn": "Nantes",
+  "bio": "OBSO is a graffiti writer based in the Nantes area, whose pieces appear on the walls of Rezé and Nantes. His main output is lettering: large bubble-style pieces with metallic gold fills, black outlines and purple-magenta shading, accented with orange and cyan highlights, often dated and signed at the bottom corner, as on a 2024 piece painted on wooden boards in Rezé.\n\nHe is also a regular of the collective murals that animate the Nantes scene: he has painted alongside Moke, and took part in large walls shared with Shok, Ador, Fast and Persu in Nantes. The Franco-Swiss artist Jinks Kunst also lists Obso among the writers who started one of his murals, extended with many other names from the local scene.\n\nRooted in the graffiti tradition of the Nantes agglomeration, OBSO keeps a low profile, with no official website or public social media account to be found, and lets his lettering and his appearances on shared walls carry his name.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "OBSO est un graffeur installé dans l’agglomération nantaise, dont les pièces apparaissent sur les murs de Rezé et de Nantes. Sa production principale est le lettrage : de grandes pièces en lettres bulles, remplies d’un doré métallique, au contour noir avec un ombrage violet-magenta, rehaussées d’accents orange et cyan, souvent datées et signées en bas, comme sur une œuvre de 2024 peinte sur des planches de bois à Rezé.\n\nIl est aussi un habitué des fresques collectives qui animent la scène nantaise : il a peint aux côtés de Moke, et a participé à de grands murs partagés avec Shok, Ador, Fast et Persu à Nantes. L’artiste franco-suisse Jinks Kunst cite d’ailleurs Obso parmi les graffeurs ayant lancé l’une de ses fresques, poursuivie avec de nombreux autres noms de la scène locale.\n\nAncré dans la tradition graffiti de l’agglomération nantaise, OBSO garde un profil discret, sans site officiel ni compte public sur les réseaux sociaux, et laisse son lettrage et ses apparitions sur les murs collectifs porter son nom."
+  }
 }
