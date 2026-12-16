@@ -598,8 +598,11 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
 </script>
 
 <style>
+  /* On a phone the name, the ✕ and the "About" link don't fit on one line:
+     the link wraps to its own line instead of squeezing the others. */
   .filter-indicator {
     display: none;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     padding: 0.4rem 1rem;
@@ -629,6 +632,7 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     justify-content: center;
     cursor: pointer;
     padding: 0;
+    flex-shrink: 0;
   }
 
   #filter-clear:hover {
@@ -659,6 +663,20 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     font-size: 14px;
     font-weight: 500;
     text-decoration: none;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* A very long name stays on one line, cut with an ellipsis. */
+  #filter-artist-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #filter-artist-link svg {
+    flex-shrink: 0;
   }
 
   #filter-artist-link::before {
