@@ -1,6 +1,8 @@
 ---
 import Rss from "../assets/Rss.svg";
+import { currentLocale, useTranslations } from "../lib/i18n";
 const { title, rss } = Astro.props;
+const t = useTranslations(currentLocale(Astro.currentLocale));
 // BASE_URL ends with "/": strip it so base + "/path" is not protocol-relative ("//path")
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 // The feed's absolute URL, built from `site` like the share button's (share button plan, decision 10).
@@ -12,7 +14,7 @@ const rssUrl = rss === undefined ? undefined : new URL(`${base}/${rss}`, Astro.s
   {
     rss !== undefined && (
       <span class="rss">
-        <button type="button" class="rss-button" data-copy-url={rssUrl} data-copied-key="heading.rss.copied" hidden>
+        <button type="button" class="rss-button" data-copy-url={rssUrl} data-copied-key="heading.rss.copied" hidden aria-label={t("heading.rss.copy")}>
           <Rss />
         </button>
         <span class="link-status" role="status"></span>
