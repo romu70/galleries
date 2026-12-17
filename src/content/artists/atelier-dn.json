@@ -1,0 +1,18 @@
+{
+  "name": "Atelier D&N",
+  "aliases": [
+    "Atelier D&N Nantes"
+  ],
+  "basedIn": "Nantes, France",
+  "bio": "Atelier D&N is a Nantes creative agency founded in 2019 by the collaboration between Nina Missir, muralist and illustrator, and David Airiau, multi-skilled project manager expert in wood and metal. Together they transform spaces — restaurants, bars, private interiors — into singular places where art and craftsmanship meet. They also paint murals in public space, as in Rezé.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "L'Atelier D&N est une agence créative nantaise née en 2019 de la collaboration entre Nina Missir, artiste muraliste et illustratrice, et David Airiau, chargé de projet polyvalent, expert du bois et du métal. Ensemble, ils transforment des espaces — restaurants, bars, intérieurs privés — en lieux singuliers où l'art et l'artisanat se rencontrent. Ils peignent aussi des fresques dans l'espace public, comme à Rezé."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://atelierdetn.com/"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "E.distribuzione",
+  "basedIn": "Procida, Italy",
+  "bio": "E.distribuzione is the Italian electricity distributor whose \"Cabine d'Autore a Procida 2022\" project turned its electrical cabins into canvases: five street-art works created with students of ABANA, the Academy of Fine Arts of Naples, on the island of Procida.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "E.distribuzione est le distributeur d'électricité italien dont le projet « Cabine d'Autore a Procida 2022 » a transformé ses cabines électriques en toiles : cinq œuvres de street art réalisées avec les étudiants de l'ABANA, l'Académie des beaux-arts de Naples, sur l'île de Procida."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://www.e-distribuzione.it/"
+    }
+  ]
+}

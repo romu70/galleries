@@ -1,0 +1,15 @@
+{
+  "name": "Alice Jousset",
+  "basedIn": "Nantes, France",
+  "bio": "Alice Jousset is a painter and visual artist from Nantes, working as a muralist and fresco artist as well as in collage. She creates interior and exterior murals for individuals and companies. Her murals can be seen in Nantes.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Alice Jousset est une peintre et artiste plasticienne nantaise, qui travaille comme muraliste et fresquiste ainsi qu'en collage. Elle réalise des peintures murales et fresques d'intérieur ou d'extérieur, pour particuliers et entreprises. Ses fresques sont visibles à Nantes."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://www.alicejousset.fr/"
+    }
+  ]
+}

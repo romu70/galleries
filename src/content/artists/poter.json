@@ -1,0 +1,10 @@
+{
+  "name": "Poter",
+  "basedIn": "Paris, France",
+  "bio": "Poter is a street artist whose works are documented in Paris.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Poter est un artiste de street art dont les œuvres sont documentées à Paris."
+  },
+  "links": []
+}

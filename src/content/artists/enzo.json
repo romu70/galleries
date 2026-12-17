@@ -1,0 +1,10 @@
+{
+  "name": "Enzo",
+  "basedIn": "Nantes, France",
+  "bio": "Enzo is a street artist active in Nantes, where his mural is documented on the city's walls.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Enzo est un artiste de street art actif à Nantes, où sa fresque est documentée sur les murs de la ville."
+  },
+  "links": []
+}

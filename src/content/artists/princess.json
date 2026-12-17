@@ -1,0 +1,10 @@
+{
+  "name": "Princess",
+  "basedIn": "Paris, France",
+  "bio": "Princess is a street artist whose works are documented in Paris.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Princess est une artiste de street art dont les œuvres sont documentées à Paris."
+  },
+  "links": []
+}
