@@ -1,6 +1,6 @@
 # Implementation plan — Controls by role
 
-Revision 2 (2026-12-17): Romu accepted the proposals of O1 to O5 (decisions 6 to 10) and chose the Share and map icons (decisions 11, 12); PR 2 and PR 3 written. Decision 4 is still proposed.
+Revision 2 (2026-12-17): Romu accepted the proposals of O1 to O5 (decisions 6 to 10) and chose the Share and map icons (decisions 11, 12); PR 2 and PR 3 written. Romu accepted decision 4 as proposed.
 Revision 1 (2026-12-17): initial plan, from the chat with Romu on 2026-12-17 and the mockup canvas "Galleries controls: current vs proposed" (claude.ai artifact, private to Romu).
 
 ## 1. Goal
@@ -54,7 +54,7 @@ Answered on 2026-12-17 ("O1: ok" to "O5: ok"), now in Decisions: O1 (6), O2 (7),
 | 1 | Controls take one look per role: input, filter, action, navigation (table in section 1) | Romu — chat Claude Code 2026-12-17 (approved the mockup's direction: "Write the plan") | 2026-12-17 | Keeping section 5.1's single outlined shape: "The buttons look like the text field. This is not good enough." |
 | 2 | The filter bar's artist becomes one filter chip with its ✕ inside, the same family as the thumbnail tags | Romu — chat Claude Code 2026-12-17 (mockup, Proposed artboard) | 2026-12-17 | Name as text + separate outlined circle: does not look like the tag that set it |
 | 3 | "About <name> →" becomes a text link, as section 5.4 first specified | Romu — chat Claude Code 2026-12-17 (mockup, Proposed artboard) | 2026-12-17 | Small outlined pill (#81): reads as an action, not as navigation |
-| 4 | The active thumbnail tag is solid white with no extra outline; idle tags stay at 70 % | PROPOSED (needs Romu) | 2026-12-17 | Keeping the outline ring: a second "active" look next to the filter chip |
+| 4 | The active thumbnail tag is solid white with no extra outline; idle tags stay at 70 % | Romu — chat Claude Code 2026-12-17 ("For decision 4, I agree with your proposal") | 2026-12-17 | Keeping the outline ring: a second "active" look next to the filter chip |
 | 5 | Section 5.1 stays the rule for actions only; this plan is the rule for the other roles, and `docs/artist-pages-plan.md` section 5 gets a one-line pointer to it | Repo convention — `AGENTS.md` rule 8 ("Do not document a known bug as a convention") | 2026-12-17 | Rewriting section 5 of the artist plan: that plan is implemented and its decisions are history |
 | 6 | The search field has 8 px corners, not a pill | Romu — chat Claude Code 2026-12-17 ("O1: ok") | 2026-12-17 | Pill: the same shape as the action buttons |
 | 7 | Detail view: an artist without a page is a filter chip; an artist with a page is a text link "Name →" | Romu — chat Claude Code 2026-12-17 ("O2: ok") | 2026-12-17 | Small outlined pills for both (section 5.3): an action look for a filter and for navigation |
