@@ -359,8 +359,17 @@ async function checkPr3(browser, baseUrl) {
         if (href !== `/artists/${artist.slug}/`) errors.push(`?artist=${artist.slug}: About link href is "${href}"`);
         const label = (await page.locator("#filter-artist-label").textContent()) ?? "";
         if (label !== `About ${artist.data.name}`) errors.push(`?artist=${artist.slug}: About label is "${label}", expected "About ${artist.data.name}"`);
+        // Controls plan, decision 3: a text link, no box, 44 px tap area.
         const aboutBox = await about.boundingBox();
-        if (aboutBox && Math.round(aboutBox.height) !== 32) errors.push(`?artist=${artist.slug}: About pill is ${Math.round(aboutBox.height)} px high, expected 32`);
+        if (aboutBox && Math.round(aboutBox.height) < 44) errors.push(`?artist=${artist.slug}: About link is ${Math.round(aboutBox.height)} px high, expected at least 44`);
+        const aboutLook = await about.evaluate((e) => {
+          const cs = getComputedStyle(e);
+          const label = getComputedStyle(e.querySelector("#filter-artist-label"));
+          return { border: cs.borderTopStyle === "none" || parseFloat(cs.borderTopWidth) === 0, bg: cs.backgroundColor, underline: label.textDecorationLine.includes("underline") };
+        });
+        if (!aboutLook.border) errors.push(`?artist=${artist.slug}: About link has a border, expected a text link`);
+        if (aboutLook.bg !== "rgba(0, 0, 0, 0)") errors.push(`?artist=${artist.slug}: About link background is ${aboutLook.bg}, expected none`);
+        if (!aboutLook.underline) errors.push(`?artist=${artist.slug}: About label is not underlined`);
         const aboutIcon = await page.locator("#filter-artist-link svg").first().boundingBox();
         if (aboutIcon && Math.round(aboutIcon.width) !== 14) errors.push(`?artist=${artist.slug}: About icon is ${Math.round(aboutIcon.width)} px, expected 14`);
       }
@@ -507,25 +516,42 @@ async function checkPr4(browser, baseUrl) {
     // Map link icon 18 px.
     await iconSize(".map-link svg", 18);
 
-    // Filter clear: 32 px circle with a 14 px icon, no text. It is in the
+    // Filter chip (controls plan, decisions 2 and 4): clicking an artist in
+    // the detail view filters; the bar shows one solid white chip, 4 px
+    // corners, the name and a 14 px ✕ inside, a 44 px tap area. It is in the
     // gallery bar, not in the detail view.
+    const tagName = await open.locator(".tag").first().getAttribute("data-tag");
     await open.locator(".tag").first().click();
     await page.waitForTimeout(200);
-    const clearBtn = page.locator("#filter-clear");
-    const clearBox = await boxOf(clearBtn);
-    if (!clearBox) {
-      errors.push("#filter-clear not visible after filtering");
+    const chip = page.locator("#filter-clear");
+    const chipBox = await boxOf(chip);
+    if (!chipBox) {
+      errors.push("#filter-clear (filter chip) not visible after filtering");
     } else {
-      const w = Math.round(clearBox.width);
-      const h = Math.round(clearBox.height);
-      // A circle: a square box and a radius of at least half its side (100% is one too).
-      const r = await radiusOf(clearBtn);
-      const isCircle = w === h && (r.endsWith("%") ? parseFloat(r) >= 50 : parseFloat(r) >= w / 2);
-      if (w !== 32 || h !== 32) errors.push(`#filter-clear is ${w}×${h} px, expected 32×32`);
-      if (!isCircle) errors.push(`#filter-clear border-radius is ${r} on ${w}×${h} px, expected a circle`);
+      const look = await chip.evaluate((e) => {
+        const cs = getComputedStyle(e);
+        const r = e.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const hit = (y) => document.elementFromPoint(x, y)?.closest("#filter-clear") === e;
+        return { tag: e.tagName, bg: cs.backgroundColor, radius: cs.borderRadius, tapHeight: hit(r.top + r.height / 2 - 21) && hit(r.top + r.height / 2 + 21) };
+      });
+      if (look.tag !== "BUTTON") errors.push(`#filter-clear is a <${look.tag.toLowerCase()}>, expected a <button>`);
+      if (look.bg !== "rgb(255, 255, 255)") errors.push(`#filter-clear background is ${look.bg}, expected white`);
+      if (look.radius !== "4px") errors.push(`#filter-clear border-radius is ${look.radius}, expected 4px`);
+      if (!look.tapHeight) errors.push(`#filter-clear tap area is under 44 px high (visible box ${Math.round(chipBox.height)} px)`);
+      const label = (await page.locator("#filter-clear #filter-label").textContent()) ?? "";
+      if (label === "") errors.push("#filter-label is not inside the chip, or empty");
       await iconSize("#filter-clear svg", 14, page);
-      const text = (await clearBtn.textContent()) ?? "";
-      if (text.trim() !== "") errors.push(`#filter-clear still has text "${text.trim()}", expected an icon only`);
+    }
+
+    // The active thumbnail tag: solid white, no ring (decision 4).
+    const active = page.locator(`.thumbnail .tag.active[data-tag="${tagName}"]`);
+    if ((await active.count()) === 0) {
+      errors.push(`no active thumbnail tag for "${tagName}" after filtering`);
+    } else {
+      const look = await active.first().evaluate((e) => ({ opacity: getComputedStyle(e).opacity, outline: getComputedStyle(e).outlineStyle }));
+      if (look.opacity !== "1") errors.push(`active thumbnail tag opacity is ${look.opacity}, expected 1`);
+      if (look.outline !== "none") errors.push(`active thumbnail tag has a ${look.outline} outline, expected none`);
     }
   } finally {
     await context.close();
