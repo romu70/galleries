@@ -111,3 +111,14 @@ svg, svg symbol {
     width: 60%;
   }
 }
+
+/* "Link copied" / "RSS link copied", next to the button that copied
+   (share button plan, decision 8; src/lib/share-client.ts). Nothing when empty. */
+.link-status:not(:empty) {
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.75rem;
+  background-color: var(--main-color);
+  color: var(--active-background-color);
+  font-size: 13px;
+  font-weight: 500;
+}

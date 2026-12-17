@@ -25,6 +25,10 @@
 // has no system share menu): the menu gets { url } only; cancelling it shows nothing; without
 // it, Enter and Space copy the link and show "Link copied" for 2 s, the gallery panel staying
 // open on the same photo, with no horizontal scroll at the four widths; a refused copy says so.
+// RSS button (share button plan, PR 2), on the four gallery pages: a hidden copy-only button
+// for the feed's absolute URL, followed by a role="status" element; in Chromium it copies that
+// URL, shows "RSS link copied" / "Lien RSS copié", opens no share menu and no alert(), with no
+// horizontal scroll at 390 and 1440 px.
 //
 // Usage: node scripts/check-photo-pages.mjs   (CHROMIUM_PATH optional, as in the other checks)
 
@@ -79,7 +83,7 @@ const meta = (html, attr, name) => {
 const otherPrefix = (prefix) => (prefix === "" ? "/fr" : "");
 // Share button (share button plan, decisions 5, 10, 12): right after the map link, hidden,
 // then its status. Returns the shared URLs in page order.
-const SHARE_RE = /<a class="map-link"[^>]*>[\s\S]*?<\/a><button type="button" class="share-button" data-share-url="([^"]*)" hidden[^>]*>[\s\S]*?<\/button><span class="share-status" role="status"/g;
+const SHARE_RE = /<a class="map-link"[^>]*>[\s\S]*?<\/a><button type="button" class="share-button" data-share-url="([^"]*)" hidden[^>]*>[\s\S]*?<\/button><span class="share-status link-status" role="status"/g;
 const shareUrls = (html) => [...html.matchAll(SHARE_RE)].map((m) => decode(m[1]));
 
 // --- Static checks on every page ---------------------------------------------
@@ -163,6 +167,9 @@ for (const { route, dir, ext } of COLLECTIONS) {
     const expected = new Set(ids.map((id) => `${SITE}${prefix}/${route}/${id}/`));
     const missing = [...expected].filter((u) => !shares.includes(u));
     if (missing.length) fail(`${url}: no share button for ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? ` and ${missing.length - 3} more` : ""}`);
+    const feed = `${SITE}/${route}/rss.xml`;
+    const rss = html.match(/<button type="button" class="rss-button" data-copy-url="([^"]*)" data-copied-key="heading.rss.copied" hidden[^>]*>[\s\S]*?<\/button><span class="link-status" role="status"/);
+    if (!rss || decode(rss[1]) !== feed) fail(`${url}: RSS button copies ${rss ? decode(rss[1]) : "nothing"}, expected a hidden button copying ${feed}, then its status`);
     for (const share of shares) {
       if (!expected.has(share)) fail(`${url}: share button for ${share}, not a photo of this gallery and locale`);
       else if (read(share.slice(SITE.length)) === null) fail(`${url}: share button for ${share}, which has no page`);
@@ -352,7 +359,33 @@ try {
       shareRuns++;
     }
   }
-  console.log(`browser: ${shareRuns} share button runs`);
+  // RSS button: copy only, no share menu, no alert().
+  const RSS_TEXT = { en: "RSS link copied", fr: "Lien RSS copié" };
+  for (const { locale, prefix } of LOCALES) {
+    for (const { route } of COLLECTIONS) {
+      for (const width of [WIDTHS[0], WIDTHS[WIDTHS.length - 1]]) {
+        const url = `${prefix}/${route}/`;
+        const where = `${url} RSS button at ${width}px`;
+        const { context, page } = await openPage(url, { width });
+        page.on("dialog", (dialog) => { fail(`${where}: opened a ${dialog.type()} dialog`); void dialog.dismiss(); });
+        const button = page.locator(".rss-button");
+        await button.waitFor({ state: "visible", timeout: 5000 }).catch(() => fail(`${where}: RSS button not visible`));
+        await button.click({ timeout: 5000 }).catch(() => {});
+        const rssStatus = () => page.evaluate(() => document.querySelector('.rss .link-status[role="status"]')?.textContent ?? null);
+        await page.waitForFunction(() => document.querySelector(".rss .link-status")?.textContent, null, { timeout: 2000 }).catch(() => {});
+        const shown = await rssStatus();
+        if (shown !== RSS_TEXT[locale]) fail(`${where}: status ${JSON.stringify(shown)}, expected "${RSS_TEXT[locale]}"`);
+        const copied = await page.evaluate(() => navigator.clipboard.readText());
+        if (copied !== `${SITE}/${route}/rss.xml`) fail(`${where}: clipboard "${copied}", expected ${SITE}/${route}/rss.xml`);
+        if (await page.evaluate(() => window.__shared !== undefined)) fail(`${where}: opened the share menu`);
+        const [scrollWidth, innerWidth] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+        if (scrollWidth > innerWidth) fail(`${where}, status shown: scrolls horizontally (${scrollWidth} > ${innerWidth})`);
+        await context.close();
+        shareRuns++;
+      }
+    }
+  }
+  console.log(`browser: ${shareRuns} share and RSS button runs`);
 } finally {
   await browser.close();
   server.close();
