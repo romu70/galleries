@@ -1,5 +1,6 @@
 # Implementation plan — Controls by role
 
+Revision 3 (2026-12-17): PR 1, PR 2 and PR 3 implemented (#157, #158, #159); departures recorded under each PR. The Evidence log describes the baseline, before PR 1.
 Revision 2 (2026-12-17): Romu accepted the proposals of O1 to O5 (decisions 6 to 10) and chose the Share and map icons (decisions 11, 12); PR 2 and PR 3 written. Romu accepted decision 4 as proposed.
 Revision 1 (2026-12-17): initial plan, from the chat with Romu on 2026-12-17 and the mockup canvas "Galleries controls: current vs proposed" (claude.ai artifact, private to Romu).
 
@@ -75,17 +76,26 @@ Answered on 2026-12-17 ("O1: ok" to "O5: ok"), now in Decisions: O1 (6), O2 (7),
 
 ### PR 1 — Search toolbar and tags (decisions 1–6, 10)
 
+**Done: #157.** Departure: the chip is the existing `#filter-clear` button, which now holds `#filter-label` and the ✕, so the ids the scripts click and read are unchanged; screen readers hear "Clear filter" before the name. In the toolbar the filter bar has no side padding, so the chip's left edge sits on the field's.
+
+
 - Files: `src/components/SearchBar.astro` (field: fill, no border, focus outline, 8 px corners, decision 6), `src/components/FilterIndicator.astro` (one chip button with name + ✕ replacing `#filter-label` + `#filter-clear`; "About" as a text link), `src/components/Gallery.astro` (script: fill and listen to the new chip; keep the ids the checks use or update them together), `src/components/Tag.astro` (active state), `docs/artist-pages-plan.md` (pointer, decision 5), `scripts/check-artist-pages.mjs` (replace the 32 px circle check, `scripts/check-artist-pages.mjs:510` to `scripts/check-artist-pages.mjs:528`, with section 1's chip and link criteria), `scripts/check-search.mjs` (field border, background and focus outline).
 - Check: the criteria of section 1 marked [PR 1], in `check-artist-pages.mjs` and `check-search.mjs`; screenshots at 390 and 1440 px in the PR description.
 - Must not break: the bar ✕ removing the artist and keeping the search (`scripts/check-search.mjs:247`), `?artist=` reloads, the About link's hidden state (`scripts/check-artist-pages.mjs:432`), `smoke-i18n.mjs` (`scripts/smoke-i18n.mjs:227` clicks `#filter-clear`).
 
 ### PR 2 — Detail view (decisions 7, 9, 11, 12)
 
+**Done: #158.** Finding: the old artist button's tap area was 42 px, not 44: its `::before` inset counted from inside the 1 px border. The text link measures 44 px (probed with `elementFromPoint`).
+
+
 - Files: `src/components/Detail.astro` (`.artist` as a filter chip with the `.tag` look of PR 1; `.artist-link` as a text link; `.share-button` outlined with the new icon; map link unchanged), `scripts/check-artist-pages.mjs` (the `a.artist-link` check at `scripts/check-artist-pages.mjs:333` measures a 44 px tap area and no border instead of a 32 px pill), `scripts/check-photo-pages.mjs` (Share button: outlined, 44 px high, 18 px icon).
 - Check: the criteria of section 1 marked [PR 2], in both locales, on a street-art panel and a photo page.
 - Must not break: clicking a panel artist chip filters and writes `?artist=` (`scripts/check-search.mjs`), the share and copy behaviour (`scripts/check-photo-pages.mjs`), the markup order the static check reads (`scripts/check-photo-pages.mjs:86`).
 
 ### PR 3 — Artist page links (decision 8)
+
+**Done: #159.** Departures: the class is renamed `.link-button` → `.ext-link`; the space above the links drops from 18 px to 12 px and the gap between them is 24 px, as text links need less separation from the bio than buttons. The 320 px check covers every visible artist page with links, in both locales.
+
 
 - Files: `src/components/ArtistPage.astro` (`.link-button` becomes a text link with ↗; the container keeps wrapping), `scripts/check-artist-pages.mjs` (the `.link-button` check at `scripts/check-artist-pages.mjs:268`: no border, 44 px tap area, no horizontal scroll at 320 px).
 - Check: the criteria of section 1 marked [PR 3], on every artist page of both locales.
@@ -110,14 +120,14 @@ Run locally before each PR, and in CI (`.github/workflows/pr-checks.yml`):
 
 ## 10. Evidence log
 
-Excerpts: of the 8 white 1 px outline hits, all 8 are real controls (listed in Current state). Of the 7 `5.1` hits, all are comments citing the rule. `class="tag`: 2 real tags (`src/components/Tag.astro:14`, `src/components/Detail.astro:118`), 1 container (`src/components/Tag.astro:12`). `#filter-clear|#filter-artist-link` in scripts: 20 lines in 3 files.
+Revision 3: PR 1 to PR 3 changed the files these inventories counted, so each one now leaves them out (`SearchBar.astro`, `FilterIndicator.astro`, `Tag.astro`, `Detail.astro`, `ArtistPage.astro`; in `scripts`, the three checks PR 1 to PR 3 changed) and gives the same count at the baseline and after #159. With those files counted, at the baseline: 8 white 1 px outline rules, all real controls (listed in Current state); 4 `border-radius: 22px`; 7 `5.1` comments citing the rule; 2 `filled`; `class="tag`: 2 real tags (`src/components/Tag.astro:14`, `src/components/Detail.astro:118`) and 1 container (`src/components/Tag.astro:12`); 20 lines in 3 scripts for `#filter-clear|#filter-artist-link`; 5 `link-button`. Outside those files, the one outlined control is "Show all photos" of the empty state (`src/components/Gallery.astro:611`), an action: its look is unchanged.
 
 ```evidence
-rg -n 'border: 1px solid var\(--main-color\)' src/components → 8
-rg -n 'border-radius: 22px' src/components → 4
-rg -n '5\.1' src/components → 7
-rg -n 'filled' src/components → 2
-rg -n 'class="tag' src/components → 3
-rg -n '#filter-clear|#filter-artist-link' scripts → 20
-rg -n 'link-button' src/components → 5
+rg -n 'border: 1px solid var\(--main-color\)' src/components --glob '!SearchBar.astro' --glob '!FilterIndicator.astro' --glob '!Tag.astro' --glob '!Detail.astro' --glob '!ArtistPage.astro' → 1
+rg -n 'border-radius: 22px' src/components --glob '!SearchBar.astro' --glob '!FilterIndicator.astro' --glob '!Tag.astro' --glob '!Detail.astro' --glob '!ArtistPage.astro' → 1
+rg -n '5\.1' src/components --glob '!SearchBar.astro' --glob '!FilterIndicator.astro' --glob '!Tag.astro' --glob '!Detail.astro' --glob '!ArtistPage.astro' → 1
+rg -n 'filled' src/components --glob '!SearchBar.astro' --glob '!FilterIndicator.astro' --glob '!Tag.astro' --glob '!Detail.astro' --glob '!ArtistPage.astro' → 0
+rg -n 'class="tag' src/components --glob '!SearchBar.astro' --glob '!FilterIndicator.astro' --glob '!Tag.astro' --glob '!Detail.astro' --glob '!ArtistPage.astro' → 0
+rg -n '#filter-clear|#filter-artist-link' scripts --glob '!check-artist-pages.mjs' --glob '!check-search.mjs' --glob '!check-photo-pages.mjs' → 1
+rg -n 'link-button' src/components --glob '!SearchBar.astro' --glob '!FilterIndicator.astro' --glob '!Tag.astro' --glob '!Detail.astro' --glob '!ArtistPage.astro' → 0
 ```
