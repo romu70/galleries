@@ -1,0 +1,18 @@
+{
+  "name": "Super Bourdi",
+  "aliases": [
+    "Lénaïc Bourdelaud"
+  ],
+  "basedIn": "La Rochelle, France",
+  "bio": "Super Bourdi is the stage name of illustrator Lénaïc Bourdelaud, who lives and works in La Rochelle. His colorful, joyful universe of collages and murals can be seen on the walls of many cities — La Rochelle, Nantes, Paris, Bordeaux, Reims and London.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Super Bourdi est le nom de scène de l'illustrateur Lénaïc Bourdelaud, qui vit et travaille à La Rochelle. Son univers coloré et joyeux, fait de collages et de fresques, est visible sur les murs de nombreuses villes — La Rochelle, Nantes, Paris, Bordeaux, Reims et Londres."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://www.superbourdi.fr/"
+    }
+  ]
+}
