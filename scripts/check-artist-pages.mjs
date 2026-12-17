@@ -316,7 +316,9 @@ async function checkPr3(browser, baseUrl) {
           }
         }
       }
-      // A detail view of an Ador-tagged photo: "Ador →" is a link, 32 px high.
+      // A detail view of an Ador-tagged photo: "Ador →" is a text link
+      // (controls plan, decision 7): no border, no background, underlined,
+      // 44 px tap area.
       const adorItem = page.locator('.item', { has: page.locator('.tag[data-tag="Ador"]') }).first();
       if ((await adorItem.count()) === 0) {
         errors.push("streetart page: no item with an Ador chip");
@@ -330,9 +332,23 @@ async function checkPr3(browser, baseUrl) {
           // Measured in the open detail view: in a hidden one the box is null.
           await adorItem.locator(".thumbnail").click();
           await page.locator(".detail.open").waitFor({ state: "visible", timeout: 5000 });
-          const box = await page.locator(".detail.open a.artist-link").first().boundingBox();
+          const open = page.locator(".detail.open a.artist-link").first();
+          const box = await open.boundingBox();
           if (!box) errors.push("detail artist link not visible in the open detail view");
-          else if (Math.round(box.height) !== 32) errors.push(`detail artist link is ${Math.round(box.height)} px high, expected 32`);
+          else {
+            const look = await open.evaluate((e) => {
+              const cs = getComputedStyle(e);
+              const r = e.getBoundingClientRect();
+              const x = r.left + r.width / 2;
+              const mid = r.top + r.height / 2;
+              const hit = (y) => document.elementFromPoint(x, y)?.closest("a.artist-link") === e;
+              return { border: cs.borderTopStyle === "none" || parseFloat(cs.borderTopWidth) === 0, bg: cs.backgroundColor, underline: cs.textDecorationLine.includes("underline"), tap: hit(mid - 21) && hit(mid + 21) };
+            });
+            if (!look.border) errors.push("detail artist link has a border, expected a text link");
+            if (look.bg !== "rgba(0, 0, 0, 0)") errors.push(`detail artist link background is ${look.bg}, expected none`);
+            if (!look.underline) errors.push("detail artist link is not underlined");
+            if (!look.tap) errors.push(`detail artist link tap area is under 44 px high (visible box ${Math.round(box.height)} px)`);
+          }
         }
       }
     } finally {
@@ -520,8 +536,19 @@ async function checkPr4(browser, baseUrl) {
     // the detail view filters; the bar shows one solid white chip, 4 px
     // corners, the name and a 14 px ✕ inside, a 44 px tap area. It is in the
     // gallery bar, not in the detail view.
-    const tagName = await open.locator(".tag").first().getAttribute("data-tag");
-    await open.locator(".tag").first().click();
+    // The artist without a page in the detail view is a filter chip
+    // (controls plan, decision 7): white at 70 %, 4 px corners, no border.
+    const artistChip = open.locator(".tag").first();
+    const chipLook = await artistChip.evaluate((e) => {
+      const cs = getComputedStyle(e);
+      return { bg: cs.backgroundColor, radius: cs.borderRadius, opacity: cs.opacity, border: cs.borderTopStyle === "none" || parseFloat(cs.borderTopWidth) === 0 };
+    });
+    if (chipLook.bg !== "rgb(255, 255, 255)") errors.push(`detail artist chip background is ${chipLook.bg}, expected white`);
+    if (chipLook.radius !== "4px") errors.push(`detail artist chip border-radius is ${chipLook.radius}, expected 4px`);
+    if (chipLook.opacity !== "0.7") errors.push(`detail artist chip opacity at rest is ${chipLook.opacity}, expected 0.7`);
+    if (!chipLook.border) errors.push("detail artist chip has a border, expected none");
+    const tagName = await artistChip.getAttribute("data-tag");
+    await artistChip.click();
     await page.waitForTimeout(200);
     const chip = page.locator("#filter-clear");
     const chipBox = await boxOf(chip);

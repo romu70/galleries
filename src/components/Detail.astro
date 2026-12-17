@@ -181,7 +181,7 @@ const shareUrl = new URL(getRelativeLocaleUrl(locale, `/${isFonts ? "fonts" : "s
           {t("detail.map")}
         </a>
         <button type="button" class="share-button" data-share-url={shareUrl} hidden>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
           {t("detail.share")}
         </button>
         <span class="share-status link-status" role="status"></span>
@@ -287,7 +287,7 @@ const shareUrl = new URL(getRelativeLocaleUrl(locale, `/${isFonts ? "fonts" : "s
     padding-top: 0.1rem;
   }
 
-  /* Lines the label up with the middle of the 32 px artist buttons (5.3).
+  /* Lines the label up with the middle of the 32 px artist row (5.3).
      Only this row: the other labels stay aligned with their text. */
   .fields dt.artists-label {
     padding-top: 0.45rem;
@@ -302,37 +302,70 @@ const shareUrl = new URL(getRelativeLocaleUrl(locale, `/${isFonts ? "fonts" : "s
     opacity: 0.75;
   }
 
+  /* Rows 32 px high, so the label lines up whatever the artists are. */
   .artists {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    align-items: center;
+    gap: 8px 16px;
+    min-height: 32px;
   }
 
-  /* 5.3: one small outlined button per artist (5.1 small), 44 px tap area */
-  .artist,
+  /* Controls plan, decision 7: an artist without a page is a filter chip,
+     the same look as the thumbnail tags (white at 70 %, solid when active);
+     28 px visible, 44 px tap area through ::before. */
+  .artist {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--main-color);
+    color: #303030;
+    opacity: 0.7;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .artist::before {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+
+  .artist:hover,
+  .artist.active {
+    opacity: 1;
+  }
+
+  /* Controls plan, decision 7: an artist with a page is a text link
+     "Name →", underline at 45 % white; 44 px tap area through ::before. */
   .artist-link {
     position: relative;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     height: 32px;
-    padding: 0 14px;
-    border: 1px solid var(--main-color);
-    border-radius: 16px;
-    background: transparent;
     color: var(--main-color);
-    font: inherit;
     font-size: 14px;
     font-weight: 500;
-    text-decoration: none;
-    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 255, 255, 0.45);
+    text-underline-offset: 0.25em;
   }
 
-  .artist::before,
   .artist-link::before {
     content: "";
     position: absolute;
     inset: -6px 0;
+  }
+
+  .artist-link:hover {
+    text-decoration-color: var(--main-color);
   }
 
   /* Photo page: an artist without a page is plain text (decision 12) */
@@ -342,11 +375,6 @@ const shareUrl = new URL(getRelativeLocaleUrl(locale, `/${isFonts ? "fonts" : "s
     height: 32px;
     font-size: 14px;
     font-weight: 500;
-  }
-
-  .artist:hover,
-  .artist-link:hover {
-    background: #5a5a5a;
   }
 
   .artist-link svg {
@@ -387,7 +415,9 @@ const shareUrl = new URL(getRelativeLocaleUrl(locale, `/${isFonts ? "fonts" : "s
     gap: 0.5rem 0.75rem;
   }
 
-  /* 5.1 large filled button: 44 px, fully rounded, 18 px side padding, 10 px gap */
+  /* 5.1 large button: 44 px, fully rounded, 18 px side padding, 10 px gap.
+     "See on the map" is the panel's one filled button; "Share" is outlined
+     (controls plan, decision 9). */
   .map-link,
   .share-button {
     display: inline-flex;
@@ -404,7 +434,10 @@ const shareUrl = new URL(getRelativeLocaleUrl(locale, `/${isFonts ? "fonts" : "s
   }
 
   .share-button {
-    border: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--main-color);
+    background-color: transparent;
+    color: var(--main-color);
     margin: 0;
     font-family: inherit;
     line-height: inherit;
@@ -416,9 +449,12 @@ const shareUrl = new URL(getRelativeLocaleUrl(locale, `/${isFonts ? "fonts" : "s
     display: none;
   }
 
-  .map-link:hover,
-  .share-button:hover {
+  .map-link:hover {
     opacity: 0.85;
+  }
+
+  .share-button:hover {
+    background-color: #5a5a5a;
   }
 
   .controls button:focus-visible,
