@@ -1,0 +1,15 @@
+{
+  "name": "Arnaud Enroc",
+  "basedIn": "Nantes, France",
+  "bio": "Arnaud Enroc, born in 1983, grew up in the south of Brittany and started graffiti at the end of the 90s. Now based in Nantes, his works can be seen on the city's walls.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Arnaud Enroc, né en 1983, a grandi dans le sud de la Bretagne et a commencé le graffiti à la fin des années 90. Aujourd'hui basé à Nantes, ses œuvres sont visibles sur les murs de la ville."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://arnaudenroc.com/"
+    }
+  ]
+}
