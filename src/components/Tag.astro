@@ -35,11 +35,12 @@ const display = (artist: string) => (artist.toLowerCase() === "unknown" ? t("tag
     transition: opacity 0.2s;
   }
 
+  /* Filter chip (controls plan, decision 4): idle white at 70 %, solid white
+     on hover and when active, with no ring: the same look as the filter
+     bar's chip. */
   .tag:hover,
   .tag.active {
     opacity: 1;
-    outline: 2px solid var(--main-color);
-    outline-offset: 2px;
   }
 </style>
 

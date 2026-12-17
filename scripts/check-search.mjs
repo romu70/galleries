@@ -166,6 +166,23 @@ async function galleryChecks(browser, baseUrl, locale) {
     }));
     check(L("toolbar has one field and no select"), controls.inputs === 1 && controls.selects === 0, JSON.stringify(controls));
     check(L("placeholder"), (await page.getAttribute("#gallery-search", "placeholder")) === S.placeholder);
+
+    // Controls plan, decisions 6 and 10: a filled input, no visible border
+    // at rest, 8 px corners, a 2 px white outline on focus.
+    const rest = await page.locator("#gallery-search").evaluate((e) => {
+      const cs = getComputedStyle(e);
+      return { border: cs.borderTopColor, width: cs.borderTopWidth, bg: cs.backgroundColor, radius: cs.borderTopLeftRadius };
+    });
+    check(L("field has no visible border at rest"), rest.border === "rgba(0, 0, 0, 0)" || rest.width === "0px", JSON.stringify(rest));
+    check(L("field is filled"), rest.bg !== "rgb(48, 48, 48)" && rest.bg !== "rgba(0, 0, 0, 0)", rest.bg);
+    check(L("field has 8 px corners"), rest.radius === "8px", rest.radius);
+    await page.focus("#gallery-search");
+    const focused = await page.locator("#gallery-search").evaluate((e) => {
+      const cs = getComputedStyle(e);
+      return { style: cs.outlineStyle, width: cs.outlineWidth, color: cs.outlineColor };
+    });
+    check(L("field shows a 2 px white outline on focus"), focused.style === "solid" && focused.width === "2px" && focused.color === "rgb(255, 255, 255)", JSON.stringify(focused));
+    await page.locator("#gallery-search").evaluate((e) => e.blur());
     check(L(`count at load "${countLabel(locale, TOTAL)}"`), (await countText(page)) === countLabel(locale, TOTAL), await countText(page));
 
     // [PR 5] Case and accents ignored; matches as you type.
@@ -386,6 +403,22 @@ async function phoneChecks(browser, baseUrl) {
   }
 }
 
+// Controls plan, PR 1: with an artist filter on, nothing scrolls sideways.
+async function widthChecks(browser, baseUrl) {
+  for (const width of [320, 390, 768, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    try {
+      for (const u of ["/streetart/?artist=ador", "/fr/streetart/?artist=ador"]) {
+        await page.goto(baseUrl + u);
+        const sizes = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth, bar: document.querySelector("#filter-indicator").getBoundingClientRect().right }));
+        check(`${width} px ${u}: no horizontal scroll, filter bar inside`, sizes.scroll <= sizes.vw && sizes.bar <= sizes.vw, JSON.stringify(sizes));
+      }
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function fontsChecks(browser, baseUrl) {
   const page = await browser.newPage();
   try {
@@ -442,6 +475,7 @@ try {
   for (const locale of ["en", "fr"]) await galleryChecks(browser, baseUrl, locale);
   for (const locale of ["en", "fr"]) await urlChecks(browser, baseUrl, locale);
   await phoneChecks(browser, baseUrl);
+  await widthChecks(browser, baseUrl);
   await fontsChecks(browser, baseUrl);
   await timing(browser, baseUrl);
 } finally {

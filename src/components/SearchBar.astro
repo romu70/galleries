@@ -73,16 +73,17 @@ const countKey = new Intl.PluralRules(locale).select(total) === "one" ? "gallery
     height: 18px;
   }
 
-  /* Same language as the detail pane: 1 px white outline, transparent
-     background, white text, 44 px high (artist plan 5.1). 16 px text so iOS
-     does not zoom in on focus. */
+  /* Input (controls plan, decisions 6 and 10): a filled surface with no
+     outline at rest and 8 px corners, so it does not read as a button; the
+     white outline only shows on focus. 44 px high; 16 px text so iOS does
+     not zoom in on focus. The transparent border keeps the box size. */
   #gallery-search {
     width: 100%;
     min-height: 44px;
     padding: 0 44px 0 44px;
-    border: 1px solid var(--main-color);
-    border-radius: 22px;
-    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: #424242;
     color: var(--main-color);
     font-family: inherit;
     font-size: 1rem;
@@ -141,10 +142,11 @@ const countKey = new Intl.PluralRules(locale).select(total) === "one" ? "gallery
     padding-left: 1rem;
   }
 
-  /* The filter bar (slot) lines up with the field's text column on a phone
-     too: its own side padding goes, the bar's 2rem applies. */
+  /* The filter bar (slot) lines up with the field on a phone too: its own
+     side padding goes, the bar's 2rem applies, and the chip's left edge
+     sits on the field's. */
   .search-bar > :global(.filter-indicator) {
-    padding: 0 0 0 1rem;
+    padding: 0;
   }
 
   /* Desktop: one centred group, at most the menu width (Menu.astro: 80 %,
@@ -174,7 +176,7 @@ const countKey = new Intl.PluralRules(locale).select(total) === "one" ? "gallery
 
     .search-bar > :global(.filter-indicator) {
       grid-column: 1;
-      padding: 0 0 0 1rem;
+      padding: 0;
     }
   }
 

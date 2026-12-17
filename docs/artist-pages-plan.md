@@ -130,6 +130,8 @@ Done when (Playwright): every element listed above has the size and radius of se
 
 ## 5. Visual spec
 
+Since 2026-12-17, section 5.1 is the rule for actions only: inputs, filters and navigation follow `docs/controls-plan.md`, which replaces 5.3 and 5.4 where they differ.
+
 Existing tokens: --main-color (white), --active-background-color (#464646), page background #303030, Inter for UI text, Montserrat (light) for page titles.
 
 ### 5.1 Button rule
