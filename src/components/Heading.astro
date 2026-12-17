@@ -3,15 +3,20 @@ import Rss from "../assets/Rss.svg";
 const { title, rss } = Astro.props;
 // BASE_URL ends with "/": strip it so base + "/path" is not protocol-relative ("//path")
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
+// The feed's absolute URL, built from `site` like the share button's (share button plan, decision 10).
+const rssUrl = rss === undefined ? undefined : new URL(`${base}/${rss}`, Astro.site).href;
 ---
 
 <div class="heading">
   <h1>{title}</h1>
   {
     rss !== undefined && (
-      <a class="rss-button" href="#" data-url={`${base}/${rss}`}>
-        <Rss />
-      </a>
+      <span class="rss">
+        <button type="button" class="rss-button" data-copy-url={rssUrl} data-copied-key="heading.rss.copied" hidden>
+          <Rss />
+        </button>
+        <span class="link-status" role="status"></span>
+      </span>
     )
   }
 </div>
@@ -29,42 +34,42 @@ const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
     height: 2rem;
   }
 
-  a {
-    color:var(--main-color);
-    text-align: center;
-    text-decoration: none;
-    font-size: 1.2rem;
-    font-weight: 500;
+  /* The status sits under the button, out of the flow, so the title does not move. */
+  .rss {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .rss-button {
+    color: var(--main-color);
+    background: none;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
     padding: 1rem;
   }
 
-  a:hover,
-  a:focus {
+  .rss-button[hidden] {
+    display: none;
+  }
+
+  .rss-button:hover,
+  .rss-button:focus-visible {
     background-color: var(--main-color);
     color: var(--active-background-color);
+  }
+
+  .rss .link-status {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
   }
 
 </style>
 
 <script>
-  let rssButton = document.querySelectorAll(".rss-button");
-  rssButton[0]?.addEventListener('click', onRssClick);
-
-  // Script-side strings come from the #i18n-strings JSON block rendered by the
-  // layout (plan F7): a server-side t() cannot reach this script.
-  function i18nString(key: string): string | undefined {
-    const el = document.getElementById("i18n-strings");
-    if (!el?.textContent) return undefined;
-    try { return JSON.parse(el.textContent)[key]; } catch { return undefined; }
-  }
-
-  function onRssClick(this: HTMLElement, e: Event) {
-    let url: string | undefined = "https://" + document.location.host + this.dataset.url;
-    if(url) {
-      navigator.clipboard.writeText(url);
-      alert((i18nString("heading.rss.copied") ?? "RSS link copied!\n\n{url}").replace("{url}", url));
-      let element: HTMLElement | null = document?.activeElement as HTMLElement;
-      element?.blur();
-    }
-  }
+  // Copy and status: src/lib/share-client.ts (share button plan, PR 2).
+  import "../lib/share-client";
 </script>

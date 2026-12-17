@@ -1,6 +1,7 @@
 // Share button of the detail view, in the gallery panel and on the photo page
-// (docs/share-button-plan.md, PR 1). One module, one delegated listener for
-// every button of the page (decision 11).
+// (docs/share-button-plan.md, PR 1), and copy-only buttons such as the RSS
+// button (PR 2, decision 6). One module, one delegated listener for every
+// button of the page (decision 11).
 //
 // A click opens the browser's share menu with the link only (decisions 4, 7);
 // where there is none, or it fails for another reason than the visitor
@@ -37,8 +38,18 @@ export async function copyLink(button: HTMLElement, url: string, copiedText: str
   }
 }
 
-async function onShareClick(event: MouseEvent): Promise<void> {
-  const button = (event.target as Element | null)?.closest<HTMLElement>(".share-button");
+/** A copy-only button: `data-copy-url`, and `data-copied-key` for its status text. */
+async function onCopyClick(button: HTMLElement): Promise<void> {
+  const url = button.dataset.copyUrl;
+  if (!url) return;
+  await copyLink(button, url, i18nString(button.dataset.copiedKey ?? "detail.share.copied", "Link copied"));
+}
+
+async function onClick(event: MouseEvent): Promise<void> {
+  const target = event.target as Element | null;
+  const copyButton = target?.closest<HTMLElement>("[data-copy-url]");
+  if (copyButton) return onCopyClick(copyButton);
+  const button = target?.closest<HTMLElement>(".share-button");
   const url = button?.dataset.shareUrl;
   if (!button || !url) return;
   if (typeof navigator.share === "function") {
@@ -54,5 +65,5 @@ async function onShareClick(event: MouseEvent): Promise<void> {
 }
 
 // The buttons are rendered hidden: without JavaScript they would do nothing (decision 12).
-for (const button of document.querySelectorAll<HTMLElement>(".share-button[hidden]")) button.hidden = false;
-document.addEventListener("click", (event) => { void onShareClick(event); });
+for (const button of document.querySelectorAll<HTMLElement>(".share-button[hidden], [data-copy-url][hidden]")) button.hidden = false;
+document.addEventListener("click", (event) => { void onClick(event); });

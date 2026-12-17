@@ -1,5 +1,6 @@
 # Implementation plan — Share button
 
+Revision 4 (2026-12-17): PR 2 implemented. Romu confirmed decisions 12 and 13 (chat, 2026-12-17). Six Evidence log inventories also skip `Heading.astro`, which PR 2 rewrites: at the baseline it held 1 of the 2 `navigator.clipboard` lines, 1 of the 2 `alert(` lines, 2 of the 3 `rss-button` lines and 2 of the 5 `i18n-strings` lines (the rest are in `Menu.astro` comments and `Gallery.astro` / `Page.astro`).
 Revision 3 (2026-12-16): PR 1 implemented. Four Evidence log inventories skip the files PR 1 adds or changes (`share-client.ts`, `Detail.astro`, `Page.astro`), so they still describe what existed before it: at the baseline the `share` search counted 11 lines, 2 of them in `Detail.astro` and `Page.astro` comments, and the live-region search 2, one in `Detail.astro`.
 Revision 2 (2026-12-16): Romu answered O1 (decision 7: system share menu first, copy as fallback, on every device) and O2 (decisions 8, 9, 14: wording as proposed).
 Revision 1 (2026-12-16): initial plan, from the chat with Romu on 2026-12-16 (phase 2 of `docs/photo-pages-plan.md`, decision 10).
@@ -54,8 +55,8 @@ Answered on 2026-12-16, now in Decisions: O1 (7), O2 (8, 9, 14).
 | 9 | If copying fails (permission refused, no clipboard), the tooltip says "Couldn't copy the link" / "Impossible de copier le lien" | Romu — chat Claude 2026-12-16 | 2026-12-16 | Failing silently |
 | 10 | The URL is absolute and built at build time from `site` (`https://streetgalleries.art/...`), as the canonical URL, and stored on the button (`data-share-url`) | Repo convention — `src/layouts/Page.astro:14` (canonical URL from `site`) | 2026-12-16 | `location.origin` at click time: a link shared from a preview build or localhost would point there |
 | 11 | One browser helper, `src/lib/share-client.ts`, does share-or-copy and the tooltip for both the Share button and the RSS button; one delegated `click` listener on the document, so 549 buttons per gallery page need no listener each | Romu — chat Claude 2026-12-15 ("DRY is the king principle", photo pages plan decision 3) | 2026-12-16 | Code in `Detail.astro` and `Heading.astro`: two copies |
-| 12 | The button is rendered with `hidden`; the helper removes it on load, so a visitor without JavaScript sees no button that does nothing | PROPOSED (needs Romu) | 2026-12-16 | Always visible: a dead button without JavaScript |
-| 13 | A user cancelling the share menu (`AbortError`) shows nothing; any other error from `navigator.share` falls back to copy | PROPOSED (needs Romu) | 2026-12-16 | Showing an error on cancel |
+| 12 | The button is rendered with `hidden`; the helper removes it on load, so a visitor without JavaScript sees no button that does nothing | Romu — chat Claude 2026-12-17 | 2026-12-16 | Always visible: a dead button without JavaScript |
+| 13 | A user cancelling the share menu (`AbortError`) shows nothing; any other error from `navigator.share` falls back to copy | Romu — chat Claude 2026-12-17 | 2026-12-16 | Showing an error on cancel |
 | 14 | Button label: "Share" / "Partager" | Romu — chat Claude 2026-12-16 | 2026-12-16 | "Share this photo": longer than the map button's label, wraps sooner on phones |
 
 ## 6. Out of scope
@@ -108,14 +109,14 @@ Excerpts: the `share` word search hits comments only (`src/layouts/Page.astro:14
 ```evidence
 rg -n 'class="map-link"' src/components → 1
 rg -n '<Detail ' src → 2
-rg -n 'navigator\.(share|clipboard)' src --glob '!share-client.ts' → 2
-rg -n -i 'share' src/components src/layouts src/lib --glob '!share-client.ts' --glob '!Detail.astro' --glob '!Page.astro' → 9
-rg -n 'alert\(' src → 2
-rg -n 'rss-button' src → 3
+rg -n 'navigator\.(share|clipboard)' src --glob '!share-client.ts' --glob '!Heading.astro' → 1
+rg -n -i 'share' src/components src/layouts src/lib --glob '!share-client.ts' --glob '!Detail.astro' --glob '!Page.astro' --glob '!Heading.astro' → 9
+rg -n 'alert\(' src --glob '!Heading.astro' → 1
+rg -n 'rss-button' src --glob '!Heading.astro' → 1
 rg -n 'heading.rss.copied' src → 4
 rg -n '"detail.map"' src/i18n/ui.ts → 2
-rg -n 'role="status"|aria-live' src --glob '!Detail.astro' --glob '!share-client.ts' → 1
-rg -n 'i18n-strings' src --glob '!share-client.ts' → 5
+rg -n 'role="status"|aria-live' src --glob '!Detail.astro' --glob '!share-client.ts' --glob '!Heading.astro' → 1
+rg -n 'i18n-strings' src --glob '!share-client.ts' --glob '!Heading.astro' → 3
 git ls-files 'src/content/streetarts/*.json' → 431
 git ls-files 'src/content/fonts/*.md' → 118
 ```
