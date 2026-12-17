@@ -26,7 +26,8 @@
 // it, Enter and Space copy the link and show "Link copied" for 2 s, the gallery panel staying
 // open on the same photo, with no horizontal scroll at the four widths; a refused copy says so.
 // RSS button (share button plan, PR 2), on the four gallery pages: a hidden copy-only button
-// for the feed's absolute URL, followed by a role="status" element; in Chromium it copies that
+// for the feed's absolute URL, labelled "Copy the RSS feed link" / "Copier le lien du flux RSS",
+// followed by a role="status" element; in Chromium it copies that
 // URL, shows "RSS link copied" / "Lien RSS copié", opens no share menu and no alert(), with no
 // horizontal scroll at 390 and 1440 px.
 //
@@ -170,6 +171,10 @@ for (const { route, dir, ext } of COLLECTIONS) {
     const feed = `${SITE}/${route}/rss.xml`;
     const rss = html.match(/<button type="button" class="rss-button" data-copy-url="([^"]*)" data-copied-key="heading.rss.copied" hidden[^>]*>[\s\S]*?<\/button><span class="link-status" role="status"/);
     if (!rss || decode(rss[1]) !== feed) fail(`${url}: RSS button copies ${rss ? decode(rss[1]) : "nothing"}, expected a hidden button copying ${feed}, then its status`);
+    // Its accessible name: the button holds only an icon.
+    const rssLabel = { en: "Copy the RSS feed link", fr: "Copier le lien du flux RSS" }[prefix ? "fr" : "en"];
+    const label = rss?.[0].match(/aria-label="([^"]*)"/)?.[1];
+    if (rss && (label === undefined ? undefined : decode(label)) !== rssLabel) fail(`${url}: RSS button label ${JSON.stringify(label)}, expected "${rssLabel}"`);
     for (const share of shares) {
       if (!expected.has(share)) fail(`${url}: share button for ${share}, not a photo of this gallery and locale`);
       else if (read(share.slice(SITE.length)) === null) fail(`${url}: share button for ${share}, which has no page`);
