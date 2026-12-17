@@ -1,5 +1,6 @@
 # Implementation plan — Controls by role
 
+Revision 2 (2026-12-17): Romu accepted the proposals of O1 to O5 (decisions 6 to 10) and chose the Share and map icons (decisions 11, 12); PR 2 and PR 3 written. Decision 4 is still proposed.
 Revision 1 (2026-12-17): initial plan, from the chat with Romu on 2026-12-17 and the mockup canvas "Galleries controls: current vs proposed" (claude.ai artifact, private to Romu).
 
 ## 1. Goal
@@ -20,11 +21,13 @@ Acceptance criteria (checked on `dist/` in Chromium, both locales; the PR that m
 - [PR 1] "About <name> →" has no border and no background, is underlined, and keeps a 44 px tap area.
 - [PR 1] The active thumbnail tag is white (`opacity: 1`), idle tags stay at 70 %: the same family as the filter chip.
 - [PR 1] Nothing scrolls horizontally at 320, 390, 768 and 1440 px on `/streetart/?artist=ador`.
-- [PR 2, after O2] and [PR 3, after O3]: criteria written once the questions are answered.
+- [PR 2] In a gallery panel, an artist without a page is a filter chip (`.tag`, solid, 4 px corners, no border) and clicking it filters as today; an artist with a page is a text link "Name →" with no border and a 44 px tap area. On a photo page, an artist without a page stays plain text.
+- [PR 2] "See on the map" is the panel's one filled button; "Share" is an outlined pill of the same size (44 px, 22 px corners), with the three-connected-dots icon (18 px).
+- [PR 3] On an artist page, each external link is a text link with ↗, no border and no background, with a 44 px tap area; the links still wrap at 320 px with no horizontal scroll.
 
 ## 2. Baseline
 
-Verified against main @ 8da3f943ee9adaf2abd8644f87526379117c64b0 on 2026-12-17.
+Verified against main @ 8121f5df9e53bd90cc6d090bcaaf8fd061f72028 on 2026-12-17.
 
 ## 3. Current state
 
@@ -34,15 +37,15 @@ Verified against main @ 8da3f943ee9adaf2abd8644f87526379117c64b0 on 2026-12-17.
 - **The filter bar.** The artist name is plain text (`src/components/FilterIndicator.astro:12`) followed by a separate 32 px outlined circle `#filter-clear` (`src/components/FilterIndicator.astro:13`); `scripts/check-artist-pages.mjs:524` and `scripts/check-artist-pages.mjs:525` require that 32 px circle.
 - **Thumbnail tags.** A solid chip, white at 70 % opacity on the whole element, 4 px corners (`src/components/Tag.astro:26`, `src/components/Tag.astro:29`); hover and active add a 2 px white outline (`src/components/Tag.astro:39`).
 - **Two filled buttons on one screen.** "See on the map" and "Share" share one filled style (`src/components/Detail.astro:391`, `src/components/Detail.astro:392`), against section 5.1's "at most one per screen".
+- **Icons.** "See on the map" has a map pin (`src/components/Detail.astro:180`); "Share" has an arrow rising out of an open tray (`src/components/Detail.astro:184`), close to Apple's share icon.
+- **Checks bound to the current looks.** `.link-button` on artist pages (`scripts/check-artist-pages.mjs:268`), the 32 px `a.artist-link` in the panel (`scripts/check-artist-pages.mjs:333`), and the markup order map link → share button (`scripts/check-photo-pages.mjs:86`).
 - **Detail view artists.** An artist without a page is `class="tag artist"` (`src/components/Detail.astro:118`) but styled as an outlined pill (`src/components/Detail.astro:312`); with a page, an outlined pill with → (`src/components/Detail.astro:110`).
 
 ## 4. Open questions
 
-- **O1. Field shape.** Keep the pill or use 8 px corners? The mockup's Proposed artboard switches between the two. PROPOSED (needs Romu): 8 px corners, so the field does not share the action buttons' shape.
-- **O2. Detail view artists (section 5.3).** Artist without a page → filter chip; with a page → text link "Name →"? PROPOSED (needs Romu): yes, same rule as the filter bar. Blocks PR 2.
-- **O3. Artist page external links** (`src/components/ArtistPage.astro:60`). Text links with ↗ instead of large outlined buttons? PROPOSED (needs Romu): yes. Blocks PR 3.
-- **O4. Share button.** Outlined instead of filled, so "See on the map" stays the one filled action? PROPOSED (needs Romu): outlined. Goes in PR 2.
-- **O5. Colours.** Field surface #424242 on the #303030 page (placeholder #bdbdbd on it: 5.4:1 by the WCAG formula, computed in the chat of 2026-12-17). PROPOSED (needs Romu), to be judged on the real page in PR 1's screenshots.
+None.
+
+Answered on 2026-12-17 ("O1: ok" to "O5: ok"), now in Decisions: O1 (6), O2 (7), O3 (8), O4 (9), O5 (10).
 
 ## 5. Decisions
 
@@ -53,6 +56,13 @@ Verified against main @ 8da3f943ee9adaf2abd8644f87526379117c64b0 on 2026-12-17.
 | 3 | "About <name> →" becomes a text link, as section 5.4 first specified | Romu — chat Claude Code 2026-12-17 (mockup, Proposed artboard) | 2026-12-17 | Small outlined pill (#81): reads as an action, not as navigation |
 | 4 | The active thumbnail tag is solid white with no extra outline; idle tags stay at 70 % | PROPOSED (needs Romu) | 2026-12-17 | Keeping the outline ring: a second "active" look next to the filter chip |
 | 5 | Section 5.1 stays the rule for actions only; this plan is the rule for the other roles, and `docs/artist-pages-plan.md` section 5 gets a one-line pointer to it | Repo convention — `AGENTS.md` rule 8 ("Do not document a known bug as a convention") | 2026-12-17 | Rewriting section 5 of the artist plan: that plan is implemented and its decisions are history |
+| 6 | The search field has 8 px corners, not a pill | Romu — chat Claude Code 2026-12-17 ("O1: ok") | 2026-12-17 | Pill: the same shape as the action buttons |
+| 7 | Detail view: an artist without a page is a filter chip; an artist with a page is a text link "Name →" | Romu — chat Claude Code 2026-12-17 ("O2: ok") | 2026-12-17 | Small outlined pills for both (section 5.3): an action look for a filter and for navigation |
+| 8 | Artist page external links are text links with ↗ | Romu — chat Claude Code 2026-12-17 ("O3: ok") | 2026-12-17 | Large outlined buttons: an action look for navigation |
+| 9 | "Share" is an outlined pill; "See on the map" stays the panel's one filled button | Romu — chat Claude Code 2026-12-17 ("O4: ok") | 2026-12-17 | Both filled: two main actions on one screen, against section 5.1 |
+| 10 | Field surface #424242 on the #303030 page, placeholder #bdbdbd; judged again on PR 1's screenshots | Romu — chat Claude Code 2026-12-17 ("O5: ok") | 2026-12-17 | None proposed |
+| 11 | "See on the map" keeps its map pin icon | Romu — chat Claude Code 2026-12-17 ("Don't see a need to change the first one") | 2026-12-17 | None proposed |
+| 12 | "Share" takes the three-connected-dots icon (18 px, 2 px stroke, as the other action icons) | Romu — chat Claude Code 2026-12-17 (picked "Three connected dots" over the square with an up arrow) | 2026-12-17 | Arrow out of a square (Apple's icon): close to the current one, which Romu wants replaced; reads as upload |
 
 ## 6. Out of scope
 
@@ -63,19 +73,23 @@ Verified against main @ 8da3f943ee9adaf2abd8644f87526379117c64b0 on 2026-12-17.
 
 ## 7. PR breakdown
 
-### PR 1 — Search toolbar and tags (decisions 1–5, O1, O5)
+### PR 1 — Search toolbar and tags (decisions 1–6, 10)
 
-- Files: `src/components/SearchBar.astro` (field: fill, no border, focus outline, corner radius from O1), `src/components/FilterIndicator.astro` (one chip button with name + ✕ replacing `#filter-label` + `#filter-clear`; "About" as a text link), `src/components/Gallery.astro` (script: fill and listen to the new chip; keep the ids the checks use or update them together), `src/components/Tag.astro` (active state), `docs/artist-pages-plan.md` (pointer, decision 5), `scripts/check-artist-pages.mjs` (replace the 32 px circle check, `scripts/check-artist-pages.mjs:510` to `scripts/check-artist-pages.mjs:528`, with section 1's chip and link criteria), `scripts/check-search.mjs` (field border, background and focus outline).
+- Files: `src/components/SearchBar.astro` (field: fill, no border, focus outline, 8 px corners, decision 6), `src/components/FilterIndicator.astro` (one chip button with name + ✕ replacing `#filter-label` + `#filter-clear`; "About" as a text link), `src/components/Gallery.astro` (script: fill and listen to the new chip; keep the ids the checks use or update them together), `src/components/Tag.astro` (active state), `docs/artist-pages-plan.md` (pointer, decision 5), `scripts/check-artist-pages.mjs` (replace the 32 px circle check, `scripts/check-artist-pages.mjs:510` to `scripts/check-artist-pages.mjs:528`, with section 1's chip and link criteria), `scripts/check-search.mjs` (field border, background and focus outline).
 - Check: the criteria of section 1 marked [PR 1], in `check-artist-pages.mjs` and `check-search.mjs`; screenshots at 390 and 1440 px in the PR description.
 - Must not break: the bar ✕ removing the artist and keeping the search (`scripts/check-search.mjs:247`), `?artist=` reloads, the About link's hidden state (`scripts/check-artist-pages.mjs:432`), `smoke-i18n.mjs` (`scripts/smoke-i18n.mjs:227` clicks `#filter-clear`).
 
-### PR 2 — Detail view (O2, O4)
+### PR 2 — Detail view (decisions 7, 9, 11, 12)
 
-Written once O2 and O4 are answered.
+- Files: `src/components/Detail.astro` (`.artist` as a filter chip with the `.tag` look of PR 1; `.artist-link` as a text link; `.share-button` outlined with the new icon; map link unchanged), `scripts/check-artist-pages.mjs` (the `a.artist-link` check at `scripts/check-artist-pages.mjs:333` measures a 44 px tap area and no border instead of a 32 px pill), `scripts/check-photo-pages.mjs` (Share button: outlined, 44 px high, 18 px icon).
+- Check: the criteria of section 1 marked [PR 2], in both locales, on a street-art panel and a photo page.
+- Must not break: clicking a panel artist chip filters and writes `?artist=` (`scripts/check-search.mjs`), the share and copy behaviour (`scripts/check-photo-pages.mjs`), the markup order the static check reads (`scripts/check-photo-pages.mjs:86`).
 
-### PR 3 — Artist page links (O3)
+### PR 3 — Artist page links (decision 8)
 
-Written once O3 is answered.
+- Files: `src/components/ArtistPage.astro` (`.link-button` becomes a text link with ↗; the container keeps wrapping), `scripts/check-artist-pages.mjs` (the `.link-button` check at `scripts/check-artist-pages.mjs:268`: no border, 44 px tap area, no horizontal scroll at 320 px).
+- Check: the criteria of section 1 marked [PR 3], on every artist page of both locales.
+- Must not break: the links' `target="_blank"` and `rel="noopener"`, the bio spacing above them.
 
 ## 8. Verification
 
@@ -85,7 +99,7 @@ Run locally before each PR, and in CI (`.github/workflows/pr-checks.yml`):
 - `npm run test:scripts` → all tests pass. CI: `plans` job.
 - `npm run check-plans -- docs/controls-plan.md` → no error. CI: `plans` job, on changed plans.
 - `node scripts/smoke-i18n.mjs`, `node scripts/check-artist-pages.mjs`, `node scripts/check-search.mjs`, `node scripts/check-photo-pages.mjs` → exit 0. CI: `smoke` job.
-- Not enforced by CI: how the colours look on a real screen (O5). Checked by Romu on the PR's screenshots and after deploy.
+- Not enforced by CI: how the colours look on a real screen (decision 10). Checked by Romu on the PR's screenshots and after deploy.
 
 ## 9. Risks
 
