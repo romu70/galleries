@@ -2,8 +2,8 @@ export const locales = ["en", "fr"] as const;
 export const defaultLocale: (typeof locales)[number] = "en";
 
 export const en = {
-  "nav.streetart": "Street Art Gallery",
-  "nav.fonts": "Fonts Gallery",
+  "nav.streetart": "Street Art",
+  "nav.fonts": "Fonts",
   "nav.about": "About",
   "home.intro":
     "I'm passionate about fonts and street art, capturing both in photos whenever I discover them. This gallery showcases my collection along with contributions from others. Enjoy browsing! To share your own font or street art photos here, contact me on GitHub (link in menu above). Thanks for visiting!",
@@ -103,8 +103,8 @@ export const ui = {
   en,
   // Typed so a missing French key is a compile error (plan F2): no silent fallback.
   fr: {
-    "nav.streetart": "Galerie Street Art",
-    "nav.fonts": "Galerie Typo",
+    "nav.streetart": "Street Art",
+    "nav.fonts": "Typo",
     "nav.about": "\u00c0 propos",
     "home.intro":
       "Je suis passionn\u00e9 de typographie et de street art, et je les photographie d\u00e8s que j'en d\u00e9couvre. Cette galerie pr\u00e9sente ma collection ainsi que des contributions d'autres personnes. Bonne visite\u00a0! Pour partager ici vos propres photos de typographie ou de street art, contactez-moi sur GitHub (lien dans le menu ci-dessus). Merci de votre visite\u00a0!",
