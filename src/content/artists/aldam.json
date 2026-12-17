@@ -1,0 +1,15 @@
+{
+  "name": "ALDAM",
+  "basedIn": "Naples, Italy",
+  "bio": "ALDAM, born in Naples in 1985, has been experimenting with his artistic talent since elementary school, drawing adventures of imaginary characters on his math notebooks. As a teenager, inspired by hip-hop culture, he founded a crew, and the techniques of writing, graffiti and tagging — lived between clandestinity and adrenaline — became his means of giving voice to his creative instinct. His murals can be seen in Naples.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "ALDAM, né à Naples en 1985, expérimente son talent artistique depuis l'école primaire, dessinant les aventures de personnages imaginaires sur ses cahiers de mathématiques. Adolescent, inspiré par la culture hip-hop, il fonde un crew, et les techniques du writing, du graffiti et du tagging — vécues entre clandestinité et adrénaline — deviennent pour lui le moyen d'exprimer son instinct créatif. Ses fresques sont visibles à Naples."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://www.aldam.it/"
+    }
+  ]
+}

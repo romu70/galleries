@@ -1,0 +1,15 @@
+{
+  "name": "Etienne Racine",
+  "basedIn": "Arles, France",
+  "bio": "Etienne Racine is a former DJ and graffiti artist based in Arles, fond of urban atmospheres and social effervescence. He also works as a photographer and collage artist, documenting the streets of Arles. His murals can be seen in Arles.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Etienne Racine est un ancien DJ et graffeur basé à Arles, affectionnant les atmosphères urbaines et les effervescences sociales. Il travaille aussi comme photographe et collagiste, documentant les rues d'Arles. Ses fresques sont visibles à Arles."
+  },
+  "links": [
+    {
+      "label": "Website",
+      "url": "https://www.etienneracine.com/"
+    }
+  ]
+}
