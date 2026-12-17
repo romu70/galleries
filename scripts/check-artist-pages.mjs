@@ -265,22 +265,45 @@ async function checkArtistPages(browser, baseUrl) {
       }
       const backHref = await page.locator("#back-link").getAttribute("href");
       if (backHref !== "/streetart/") errors.push(`/artists/${artist.slug}/: back link href is "${backHref}", expected "/streetart/"`);
-      const linkButtons = page.locator(".link-button");
-      const nLinks = linkButtons.count();
+      // Controls plan, decision 8: links to other sites are text links with
+      // ↗: no border, no background, underlined, a 44 px tap area.
+      const extLinks = page.locator(".ext-link");
+      const nLinks = extLinks.count();
       if ((await nLinks) !== (artist.data.links ?? []).length) {
-        errors.push(`/artists/${artist.slug}/: ${await nLinks} link button(s), expected ${(artist.data.links ?? []).length}`);
+        errors.push(`/artists/${artist.slug}/: ${await nLinks} external link(s), expected ${(artist.data.links ?? []).length}`);
       }
       for (let i = 0; i < (await nLinks); i++) {
-        const btn = linkButtons.nth(i);
-        if ((await btn.getAttribute("target")) !== "_blank" || !(await btn.getAttribute("rel") ?? "").includes("noopener")) {
-          errors.push(`/artists/${artist.slug}/: link button ${i} must have target="_blank" rel="noopener"`);
+        const link = extLinks.nth(i);
+        if ((await link.getAttribute("target")) !== "_blank" || !(await link.getAttribute("rel") ?? "").includes("noopener")) {
+          errors.push(`/artists/${artist.slug}/: external link ${i} must have target="_blank" rel="noopener"`);
         }
-        const box = await btn.boundingBox();
-        if (box && Math.round(box.height) !== 44) errors.push(`/artists/${artist.slug}/: link button ${i} is ${Math.round(box.height)} px high, expected 44`);
+        const look = await link.evaluate((e) => {
+          const cs = getComputedStyle(e);
+          return { height: Math.round(e.getBoundingClientRect().height), border: cs.borderTopStyle === "none" || parseFloat(cs.borderTopWidth) === 0, bg: cs.backgroundColor, underline: cs.textDecorationLine.includes("underline") };
+        });
+        if (look.height < 44) errors.push(`/artists/${artist.slug}/: external link ${i} is ${look.height} px high, expected at least 44`);
+        if (!look.border) errors.push(`/artists/${artist.slug}/: external link ${i} has a border, expected a text link`);
+        if (look.bg !== "rgba(0, 0, 0, 0)") errors.push(`/artists/${artist.slug}/: external link ${i} background is ${look.bg}, expected none`);
+        if (!look.underline) errors.push(`/artists/${artist.slug}/: external link ${i} is not underlined`);
       }
     } finally {
       await context.close();
     }
+  }
+  // Controls plan, PR 3: at 320 px the external links wrap with no
+  // horizontal scroll, in both locales.
+  const narrow = await browser.newContext({ viewport: { width: 320, height: 700 } });
+  try {
+    const page = await narrow.newPage();
+    for (const artist of artists.filter((a) => (a.data.visible ?? true) && (a.data.links ?? []).length > 0)) {
+      for (const prefix of ["", "fr/"]) {
+        await page.goto(new URL(`${prefix}artists/${artist.slug}/`, baseUrl).href);
+        const sizes = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth }));
+        if (sizes.scroll > sizes.vw) errors.push(`/${prefix}artists/${artist.slug}/ at 320 px: scrolls horizontally (${sizes.scroll} > ${sizes.vw})`);
+      }
+    }
+  } finally {
+    await narrow.close();
   }
   return errors;
 }
