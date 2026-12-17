@@ -1,7 +1,9 @@
 ---
 // Search toolbar (docs/search-plan.md, PR 5): one field and the result count.
-// Rendered by Gallery.astro above the filter bar, street art only (D11). The
-// behaviour lives in Gallery.astro's script, next to the filter state.
+// Rendered by Gallery.astro, street art only (D11). The slot takes the artist
+// filter bar (FilterIndicator.astro), laid out under the field: both narrow
+// the grid, so they read as one group. The behaviour lives in Gallery.astro's
+// script, next to the filter state.
 import { currentLocale, useTranslations } from "../lib/i18n";
 
 const { total } = Astro.props as { total: number };
@@ -30,6 +32,7 @@ const countKey = new Intl.PluralRules(locale).select(total) === "one" ? "gallery
   <p id="gallery-count" class="search-count">{t(countKey, { count: total })}</p>
   <!-- Screen readers hear the count once typing pauses (plan PR 5), not on every keystroke. -->
   <p id="gallery-count-live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+  <slot />
 </div>
 
 <style>
@@ -138,26 +141,40 @@ const countKey = new Intl.PluralRules(locale).select(total) === "one" ? "gallery
     padding-left: 1rem;
   }
 
-  /* Desktop: one centred row, at most the menu width (Menu.astro: 80 %, 70 %
-     from 1024 px, 60 % from 1280 px); the count to the right of the field. */
+  /* The filter bar (slot) lines up with the field's text column on a phone
+     too: its own side padding goes, the bar's 2rem applies. */
+  .search-bar > :global(.filter-indicator) {
+    padding: 0 0 0 1rem;
+  }
+
+  /* Desktop: one centred group, at most the menu width (Menu.astro: 80 %,
+     70 % from 1024 px, 60 % from 1280 px). Row 1: the field, the count to
+     its right. Row 2: the filter bar, in the field's column, so the name
+     starts under the field and "About <name>" ends at its right edge. */
   @media (min-width: 768px) {
     .search-bar {
-      flex-direction: row;
-      align-items: center;
+      display: grid;
+      grid-template-columns: minmax(0, 32rem) minmax(6rem, max-content);
       justify-content: center;
-      gap: 1rem;
+      align-items: center;
+      column-gap: 1rem;
+      row-gap: 0.5rem;
       width: 80%;
       padding: 0;
       margin-bottom: 1rem;
     }
 
     .search-field {
-      flex: 0 1 32rem;
+      grid-column: 1;
     }
 
     .search-count {
       padding-left: 0;
-      min-width: 6rem;
+    }
+
+    .search-bar > :global(.filter-indicator) {
+      grid-column: 1;
+      padding: 0 0 0 1rem;
     }
   }
 
