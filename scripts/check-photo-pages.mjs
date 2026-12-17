@@ -338,6 +338,30 @@ try {
       const button = panel.locator(".share-button");
       const status = panel.locator(".share-status");
       const expected = await button.getAttribute("data-share-url");
+      // Controls plan, decisions 9, 11, 12: "See on the map" is the panel's one
+      // filled button (map pin kept); "Share" is an outlined 44 px pill with
+      // the three-connected-dots icon (3 circles), 18 px.
+      if (width === WIDTHS[0]) {
+        const looks = await panel.evaluate((el) => {
+          const share = el.querySelector(".share-button");
+          const map = el.querySelector(".map-link");
+          const cs = getComputedStyle(share);
+          const icon = share.querySelector("svg");
+          return {
+            share: { border: `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`, bg: cs.backgroundColor, height: Math.round(share.getBoundingClientRect().height), radius: cs.borderTopLeftRadius, circles: icon.querySelectorAll("circle").length, icon: Math.round(icon.getBoundingClientRect().width) },
+            map: { bg: getComputedStyle(map).backgroundColor, pin: map.querySelectorAll("svg circle").length },
+            filled: Array.from(el.querySelectorAll("a, button")).filter((b) => b.offsetParent && getComputedStyle(b).backgroundColor === "rgb(255, 255, 255)" && !b.classList.contains("tag")).length,
+          };
+        });
+        const where = `${galleryUrl} panel ${index}`;
+        if (looks.share.border !== "1px solid rgb(255, 255, 255)") fail(`${where}: Share border is "${looks.share.border}", expected 1px solid white`);
+        if (looks.share.bg !== "rgba(0, 0, 0, 0)") fail(`${where}: Share background is ${looks.share.bg}, expected none (outlined)`);
+        if (looks.share.height !== 44 || looks.share.radius !== "22px") fail(`${where}: Share is ${looks.share.height} px high with ${looks.share.radius} corners, expected 44 px and 22px`);
+        if (looks.share.circles !== 3 || looks.share.icon !== 18) fail(`${where}: Share icon has ${looks.share.circles} circles at ${looks.share.icon} px, expected 3 at 18 px`);
+        if (looks.map.bg !== "rgb(255, 255, 255)") fail(`${where}: See on the map background is ${looks.map.bg}, expected white (filled)`);
+        if (looks.map.pin !== 1) fail(`${where}: See on the map icon changed (expected the map pin)`);
+        if (looks.filled !== 1) fail(`${where}: ${looks.filled} filled buttons in the panel, expected 1`);
+      }
       await button.focus();
       for (const key of width === WIDTHS[0] ? ["Enter", "Space"] : ["Enter"]) {
         await page.evaluate(() => navigator.clipboard.writeText(""));
