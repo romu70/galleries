@@ -510,16 +510,17 @@ async function checkPr4(browser, baseUrl) {
   const page = await context.newPage();
   try {
     await page.goto(new URL("streetart/", baseUrl).href, { waitUntil: "networkidle" });
-    // Open the detail view of a photo that is on a wall and has an artist chip
-    // (.tag, clicked below to show #filter-clear), to reach the controls, wall
-    // buttons and map link. Every photo has a hidden .detail in the page, so
-    // the selectors below are scoped to the open one.
-    const candidates = page.locator(".detail:has(.wall-button):has(.tag)");
-    if ((await candidates.count()) === 0) {
-      errors.push("no photo on a wall with an artist chip: the PR 4 checks cannot run");
+    // Open the detail view of a photo that is on a wall, to reach the controls,
+    // wall buttons and map link. Every photo has a hidden .detail in the page,
+    // so the selectors below are scoped to the open one. The artist chip is
+    // checked on another photo below: as artists get pages, their chips become
+    // text links, and since 2026-12-17 no photo on a wall has a chip left.
+    const walls = page.locator(".detail:has(.wall-button)");
+    if ((await walls.count()) === 0) {
+      errors.push("no photo on a wall: the PR 4 checks cannot run");
       return errors;
     }
-    const wallIndex = await candidates.first().getAttribute("data-index");
+    const wallIndex = await walls.first().getAttribute("data-index");
     await page.locator(`.thumbnail[data-index="${wallIndex}"]`).click();
     const open = page.locator(".detail.open");
     await open.waitFor({ state: "visible", timeout: 5000 });
@@ -561,17 +562,34 @@ async function checkPr4(browser, baseUrl) {
     // gallery bar, not in the detail view.
     // The artist without a page in the detail view is a filter chip
     // (controls plan, decision 7): white at 70 %, 4 px corners, no border.
-    const artistChip = open.locator(".tag").first();
-    const chipLook = await artistChip.evaluate((e) => {
-      const cs = getComputedStyle(e);
-      return { bg: cs.backgroundColor, radius: cs.borderRadius, opacity: cs.opacity, border: cs.borderTopStyle === "none" || parseFloat(cs.borderTopWidth) === 0 };
-    });
-    if (chipLook.bg !== "rgb(255, 255, 255)") errors.push(`detail artist chip background is ${chipLook.bg}, expected white`);
-    if (chipLook.radius !== "4px") errors.push(`detail artist chip border-radius is ${chipLook.radius}, expected 4px`);
-    if (chipLook.opacity !== "0.7") errors.push(`detail artist chip opacity at rest is ${chipLook.opacity}, expected 0.7`);
-    if (!chipLook.border) errors.push("detail artist chip has a border, expected none");
-    const tagName = await artistChip.getAttribute("data-tag");
-    await artistChip.click();
+    // Checked on the first photo that still has one; when every artist has a
+    // page there is none, and the filter is reached from a thumbnail tag.
+    let filterTag;
+    const withChip = page.locator(".detail:has(.tag)");
+    if ((await withChip.count()) > 0) {
+      const chipIndex = await withChip.first().getAttribute("data-index");
+      await page.locator(`.thumbnail[data-index="${chipIndex}"]`).click();
+      await page.locator(`.detail.open[data-index="${chipIndex}"]`).waitFor({ state: "visible", timeout: 5000 });
+      const artistChip = page.locator(".detail.open .tag").first();
+      const chipLook = await artistChip.evaluate((e) => {
+        const cs = getComputedStyle(e);
+        return { bg: cs.backgroundColor, radius: cs.borderRadius, opacity: cs.opacity, border: cs.borderTopStyle === "none" || parseFloat(cs.borderTopWidth) === 0 };
+      });
+      if (chipLook.bg !== "rgb(255, 255, 255)") errors.push(`detail artist chip background is ${chipLook.bg}, expected white`);
+      if (chipLook.radius !== "4px") errors.push(`detail artist chip border-radius is ${chipLook.radius}, expected 4px`);
+      if (chipLook.opacity !== "0.7") errors.push(`detail artist chip opacity at rest is ${chipLook.opacity}, expected 0.7`);
+      if (!chipLook.border) errors.push("detail artist chip has a border, expected none");
+      filterTag = artistChip;
+    } else {
+      console.warn("[pr4] detail chip checks skipped: every artist in the gallery has a page");
+      filterTag = page.locator(".thumbnail .tag[data-tag]").first();
+      if ((await filterTag.count()) === 0) {
+        errors.push("no tag to filter with: the filter chip checks cannot run");
+        return errors;
+      }
+    }
+    const tagName = await filterTag.getAttribute("data-tag");
+    await filterTag.click();
     await page.waitForTimeout(200);
     const chip = page.locator("#filter-clear");
     const chipBox = await boxOf(chip);
