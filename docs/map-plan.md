@@ -1,0 +1,164 @@
+# Implementation plan — Map of every photo (phase 1)
+
+Revision 1 (2026-12-18): initial plan, from the chat with Romu on 2026-12-17 and 2026-12-18.
+
+## 1. Goal
+
+A new page, `/map/` (and `/fr/map/`), shows every located photo of the site on one map, for street-art hunters and for people browsing. Street art and fonts are told apart by colour and by shape: street art is a circle, fonts a diamond. A street-art wall is one pin; photos without a wall are grouped by place, with the 15 m rule the artist map already uses. Pins of one category that overlap at low zoom are grouped into a bubble of the same shape and colour, with a count. Tapping a pin lists its photos, each a link to the photo's own page.
+
+Acceptance criteria (checked on `dist/` in Chromium, both locales; the PR that makes each one testable is in brackets):
+
+- [PR 1] For the content at the baseline, the map data has 225 street-art pins (18 of them walls) and 107 font pins. A font and a street-art photo never share a pin, whatever the distance (D3).
+- [PR 2] The artist map is unchanged: `scripts/check-artist-map.mjs` passes without edits.
+- [PR 3] The menu of each page has a "Map" link ("Carte" in French) to the map page of the same locale (D17).
+- [PR 3] `/map/` and `/fr/map/` show the map, framed on the pins of both categories (D15). Street-art pins are circles in `#f5c24c`, font pins diamonds in the fonts colour (D4, D5).
+- [PR 3] At the opening view, for each category, the unclustered pins plus the counts of its bubbles equal the number of pins of that category in the page data: no pin is lost (D6).
+- [PR 3] Clicking or tapping a bubble zooms in on it; a bubble never mixes the two categories (D6).
+- [PR 3] The page has an accessible name and a screen-reader-only summary with the number of places per category and links to the two galleries (D8).
+- [PR 3] Nothing scrolls horizontally at 390, 768, 1200 and 1440 px.
+- [PR 3] If the map cannot start (style unreachable, no WebGL), the page shows a message and links to the two galleries instead of an empty box (D16).
+- [PR 4] Clicking or tapping a pin opens a popup listing the pin's photos, newest first: thumbnail and date, each a link to `/streetart/<id>/` or `/fonts/<id>/` in the page's locale, and every linked page exists in `dist/` (D7). Escape closes the popup.
+
+## 2. Baseline
+
+Verified against main @ bd5a36d871521d4ccf9f3dfe0e27262830ebe402 on 2026-12-18.
+
+## 3. Current state
+
+- No map page: `rg --files src/pages --glob '*map*'` → 0, and no source or script refers to a `/map` URL (Evidence log).
+- Photo position: `geo` is a string (`src/content.config.ts:12`), an OpenStreetMap fragment such as `mlat=47.20491&mlon=-1.55254#map=…`. 430 of 431 street-art entries contain `mlat=`; the one without is `src/content/streetarts/2023-02-19-01.json` (`"geo": "#"`). 118 of 118 font entries contain `mlat=` (Evidence log).
+- Walls: street art has an optional `wall` reference (`src/content.config.ts:30`); walls have optional `lat`/`lon` (`src/content.config.ts:49`, `src/content.config.ts:50`). 18 wall files, 18 with `"lon":`, 67 street-art entries reference a wall (Evidence log). Fonts have no wall field (`src/content.config.ts:34`–`src/content.config.ts:37` use the base schema only).
+- Pin model: `buildPins(works, walls, { radiusM = 15 })` (`src/lib/artist-map.mjs:79`, radius at `src/lib/artist-map.mjs:5`) puts walled photos on their wall's pin, then groups the other located photos around anchors within 15 m, wall pins first (artist-map plan D1, D18). `parseGeo` reads the `geo` string (`src/lib/artist-map.mjs:15`), `bounds` frames pins (`src/lib/artist-map.mjs:136`). Its callers: `src/components/ArtistPage.astro:41` and `hasPins` (`src/lib/artist-map.mjs:127`) (Evidence log).
+- Pin counts for the whole site, computed by running `buildPins` from `src/lib/artist-map.mjs` with Node on the content files (one-off script, not in the Evidence log; PR 1 turns it into a test): street art 225 pins, 18 of them on a wall, at most 16 photos on one pin; fonts (no walls) 107 pins, 10 with more than one photo, at most 3. The pins span latitude 40.75 to 48.89 and longitude −2.76 to 14.50 (Napoli to Paris, Brittany to Italy).
+- Map stack: `maplibre-gl` 6.22 (`package.json:22`), used only by the artist map (`rg -il 'leaflet|maplibre' src package.json` → 4, Evidence log). The client loads the library, its worker, its CSS and the OpenFreeMap `dark` style on demand, and recolours the background layer to `#303030` (`src/lib/artist-map-client.ts:29`, `src/lib/artist-map-client.ts:30`, `src/lib/artist-map-client.ts:69`, `src/lib/artist-map-client.ts:74`). It uses `cooperativeGestures` (`src/lib/artist-map-client.ts:92`) and one DOM marker per pin in `#f5c24c` (`src/lib/artist-map-client.ts:106`).
+- No clustering code in the site: `rg -n -i 'cluster' src` → 0 (Evidence log).
+- Artist-map popup thumbnails: `getImage` at 160 px, WebP (`src/components/ArtistMap.astro:62`). Build-time data reaches the page script as `<script type="application/json">` (`src/components/ArtistMap.astro:80`, `src/components/Gallery.astro:46`).
+- Photo pages: one page per photo, routes from `getPhotoStaticPaths` (`src/lib/photos.ts:27`), files `src/pages/streetart/[id].astro`, `src/pages/fonts/[id].astro` and their `src/pages/fr/` copies.
+- Menu: home icon, Street Art, Fonts, About, GitHub (`src/components/Menu.astro:11`–`src/components/Menu.astro:17`); four locale links with `getRelativeLocaleUrl` (Evidence log). Labels in `src/i18n/ui.ts:5`–`src/i18n/ui.ts:7` and `src/i18n/ui.ts:107`–`src/i18n/ui.ts:109`. Between 768 and 1023 px the menu keeps room for the language switcher (`src/components/Menu.astro:90`–`src/components/Menu.astro:94`).
+- Smoke test routes include `/about` and `/fr/` with expected strings (`scripts/smoke-i18n.mjs:85`, `scripts/smoke-i18n.mjs:95`).
+- CI: build (`.github/workflows/pr-checks.yml:34`), `test:scripts` (`.github/workflows/pr-checks.yml:50`), Chromium checks incl. `check-artist-map.mjs` and `check-photo-pages.mjs` (`.github/workflows/pr-checks.yml:78`, `.github/workflows/pr-checks.yml:82`).
+
+External facts (checked 2026-12-18, not repo evidence):
+
+- maplibre-gl 6.22.0 (`node_modules/maplibre-gl/dist/maplibre-gl.d.ts` after `npm ci`): GeoJSON sources accept `cluster`, `clusterRadius`, `clusterMaxZoom` and `clusterProperties`; the source has `getClusterExpansionZoom(clusterId)` and `getClusterLeaves()`; the map has `addImage(id, image)` for runtime icons.
+- The OpenFreeMap `dark` style (https://tiles.openfreemap.org/styles/dark) declares glyphs at `https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf`; its only text font is `Noto Sans Regular`.
+- Contrast against the page colour `#303030`, computed with the WCAG relative-luminance formula: `#f5c24c` 7.98:1, `#5ec8f2` 6.93:1.
+
+## 4. Open questions
+
+All seven have a proposed answer in section 5. PR 1 and PR 2 do not depend on them; PRs 3 and 4 wait for Romu's answers.
+
+- Q1. Fonts colour: `#5ec8f2` (light blue)? → D5.
+- Q2. Opening view: all pins (France and Italy), or Nantes, where most photos are? → D15.
+- Q3. Page layout: the map fills the screen below the header and the page does not scroll, so plain gestures move the map (no "use two fingers" message)? → D14.
+- Q4. Menu: "Map" / "Carte", after Fonts? → D17.
+- Q5. Popup: no place name, as on the artist map? → D7.
+- Q6. If the map cannot start: message and links to the galleries? → D16.
+- Q7. Add a line to the About page changelog? → D19.
+
+## 5. Decisions
+
+| # | Decision | Decided by | Date | Alternatives rejected and why |
+|---|---|---|---|---|
+| 1 | One map for the whole site, both categories, on a page of its own: `/map/` and `/fr/map/`, linked from the menu. For street-art hunters and people browsing | Romu — chat Claude 2026-12-18 | 2026-12-18 | Map view inside each gallery, following its filters: Romu chose one map with both categories. Two map pages: same reason |
+| 2 | Street-art pins: `buildPins` as on the artist map: one pin per wall, at the wall's coordinates; photos without a wall join a wall within 15 m, else group around anchors within 15 m (artist-map plan D1, D18) | Romu — chat Claude 2026-12-18 | 2026-12-18 | One pin per photo without a wall: 381 street-art pins instead of 225, many stacked on the same spot |
+| 3 | Fonts: the same 15 m rule, with no walls. Fonts and street art are grouped separately and never share a pin | Romu — chat Claude 2026-12-18 | 2026-12-18 | One pin per font photo: 118 instead of 107, stacked. Mixed pins: a pin could no longer have one colour and one shape |
+| 4 | Each category has its own colour and its own shape: street art a circle in `#f5c24c` (the artist map's colour), fonts a diamond | Romu — chat Claude 2026-12-18 | 2026-12-18 | Colour alone: harder for colour-blind visitors |
+| 5 | Fonts colour `#5ec8f2`, both shapes with a dark outline; final check on the PR 3 screenshots | PROPOSED (needs Romu) | 2026-12-18 | Yellow and orange tones: too close to `#f5c24c`. Dark colours: low contrast on the dark map |
+| 6 | Pins are grouped into bubbles at low zoom, one clustered source per category, so a bubble keeps its category's shape and colour and shows a count. Clicking a bubble zooms to its expansion zoom | Romu — chat Claude 2026-12-18 | 2026-12-18 | No grouping (artist-map D17): about 330 pins, half in Nantes, unreadable at city zoom. One mixed source: a bubble mixing both categories has no shape or colour |
+| 7 | Popup: the pin's photos newest first, thumbnail and date, each a link to its photo page in the page's locale; title "3 photos". No place name (artist-map D12) | Romu — chat Claude 2026-12-18 (content); PROPOSED (needs Romu) (no place name) | 2026-12-18 | Link to the gallery filtered on an artist (artist map): fonts have no artist, and photo pages exist now |
+| 8 | Pins are drawn by the map (WebGL layers), not as DOM markers, so they are not keyboard-focusable. The galleries stay the keyboard path; the page has a screen-reader summary with links to both galleries | Romu — chat Claude 2026-12-18 | 2026-12-18 | One focusable DOM marker per pin: about 330 tab stops, and DOM markers cannot form bubbles without extra code |
+| 9 | Exact positions, no blurring of any area | Romu — chat Claude 2026-12-18 | 2026-12-18 | Rounded positions for some areas or for fonts: Romu has no privacy concern |
+| 10 | Phase 1 is only this: no "near me", no category toggle, no filters | Romu — chat Claude 2026-12-18 | 2026-12-18 | Geolocation: asks for the visitor's position. Filters: later phase |
+| 11 | Same map stack as the artist map: maplibre-gl, OpenFreeMap `dark` style recoloured to `#303030`, library and worker loaded with dynamic `import()` | Repo convention — `docs/artist-map-plan.md` decisions 2 and 8 | 2026-12-18 | Second map library: two stacks to maintain |
+| 12 | Pins and their photos computed at build time and embedded in the page as `<script type="application/json">` | Repo convention — `src/components/ArtistMap.astro` | 2026-12-18 | Separate GeoJSON file fetched at load: one more request for data the page always needs |
+| 13 | Data shaping (pins per category, GeoJSON features, bounds) in a pure module, `src/lib/site-map.mjs`, tested in `test:scripts` | Repo convention — `src/lib/artist-map.mjs` | 2026-12-18 | Logic in the page script: untestable without a browser |
+| 14 | The map fills the viewport below the header; the page does not scroll, so `cooperativeGestures` is off. Height in CSS, so nothing moves when the map loads | PROPOSED (needs Romu) | 2026-12-18 | Fixed-height box in a scrolling page: two-finger gestures needed on phone, less map on screen |
+| 15 | Opening view framed on the pins of both categories, with padding | PROPOSED (needs Romu) | 2026-12-18 | Open on Nantes: hides that the site covers other cities; a visitor from Napoli starts far away |
+| 16 | If the style cannot load or the map cannot start (no WebGL), the map area is replaced by a short message and links to the two galleries. Single tile errors are ignored (artist-map D15) | PROPOSED (needs Romu) | 2026-12-18 | Hide the area (artist map): on this page that leaves an empty page |
+| 17 | Menu link "Map" / "Carte", after Fonts, before About | PROPOSED (needs Romu) | 2026-12-18 | Home page button: Romu asked for the menu; can come later |
+| 18 | For the CI check, the map area writes on each `idle` event: per category the number of rendered pins plus the sum of bubble counts, the current zoom, and the screen position of one unclustered pin per category, as `data-` attributes | PROPOSED (needs Romu) | 2026-12-18 | A global `window` handle to the map: exposes the whole map API on the live site. Pixel probing of the canvas: fragile |
+| 19 | One line in the About page changelog: "Added a map of all photos" / its French text | PROPOSED (needs Romu) | 2026-12-18 | No mention: the changelog lists the earlier features |
+
+## 6. Out of scope
+
+- "Near me" / geolocation, a category toggle, search or artist filters on the map (D10).
+- Map view inside the galleries; home page button (D17).
+- Keyboard navigation between pins (D8).
+- Place names, artist names or the wall timeline in the popup (D7; the photo page shows them).
+- Fixing the street-art photo without position (`2023-02-19-01`), and grouping photos onto walls (gallery-walls skill).
+- Changes to the artist map, other than moving its loading code into a shared module (PR 2).
+
+## 7. PR breakdown
+
+**PR 1 — Map data model (no visible change).**
+Files: new `src/lib/site-map.mjs` and `src/lib/site-map.d.mts` (as `src/lib/artist-map.d.mts`): `buildSiteMapPins({ streetarts, fonts, walls })` → `{ streetart: Pin[], fonts: Pin[] }`, street art through `buildPins(streetarts, walls)`, fonts through `buildPins(fonts, [])` (D2, D3); `toFeatureCollection(pins)` → GeoJSON points in `[lon, lat]` order, `properties: { pin: <index>, photos: <count> }`; `siteBounds(pins…)` over both categories. New `scripts/site-map.test.mjs`, added to `test:scripts` in `package.json`.
+Check: `npm run test:scripts` green. Tests: a font photo 5 m from a street-art photo stays on a font pin (D3); a font photo 5 m from a wall is not put on the wall (D3); street-art output equals `buildPins` output; unlocated photos left out; one feature per pin, coordinates `[lon, lat]`; bounds cover both categories; empty input → no pins, bounds `null`. One test reads the real content files and asserts 225 street-art pins (18 walls) and 107 font pins: it fails when content changes, and is then updated with the new counts in the same PR (it documents the figure in section 3).
+Must not break: build, `scripts/artist-map.test.mjs`.
+
+**PR 2 — Shared map loader (no visible change).**
+Files: new `src/lib/map-loader.ts`, with the code now in `src/lib/artist-map-client.ts` that loads maplibre-gl, its worker (`?worker&url`), its CSS (`?url` then `<link>`), fetches the style and recolours the background (D11); `panToFit` moves there too. `src/lib/artist-map-client.ts` uses it.
+Check: `npm run build`; `node scripts/check-artist-map.mjs` passes unchanged (D11).
+Must not break: artist map lazy loading (no request before scroll), keyboard popups.
+
+**PR 3 — Map page with pins and bubbles.** Waits for Q1–Q4, Q6, Q7.
+Files: new `src/pages/map.astro`, `src/pages/fr/map.astro`, `src/components/SiteMap.astro`, `src/lib/site-map-client.ts`; `src/components/Menu.astro` (link, D17); `src/i18n/ui.ts` (en + fr: menu label, page title, map accessible name, summary per category with plural forms, fallback message, changelog line); About page changelog (D19); `scripts/smoke-i18n.mjs` (`/map` and `/fr/map` entries).
+Build time: `buildSiteMapPins`, thumbnails with `getImage` at 160 px WebP as the artist map, photo page URLs with `getRelativeLocaleUrl`, embedded as JSON (D12).
+Client: map fills the area below the header (D14), framed with `siteBounds` (D15). Two GeoJSON sources with `cluster: true`. Street art: circle layer for pins, larger circle plus count for bubbles. Fonts: a diamond drawn on a canvas and added with `addImage`, used by a symbol layer for pins and, larger with a count, for bubbles; counts in `Noto Sans Regular`. Click on a bubble → `getClusterExpansionZoom` then `easeTo` (duration 0 under `prefers-reduced-motion`). Pointer cursor over pins and bubbles. Fallback per D16. Test attributes per D18.
+Check: new `scripts/check-map.mjs` (Playwright on `dist/`, both locales, added to `pr-checks.yml` after `check-artist-map.mjs`): menu link to the map page on the home page, a gallery, the About page and a photo page; tile requests made; at the opening view, per category, rendered pins plus bubble counts equal the pin count in the page data (D6); a bubble click increases the zoom and keeps the totals; no horizontal scroll at 390, 768, 1200, 1440 px; with the style URL blocked, the fallback message and both gallery links are shown (D16). In the PR: screenshots at 390 and 1440 px (pins, bubbles, menu at 768–1023 px next to the language switcher), build time and `dist/` size before and after, page weight.
+Must not break: `smoke-i18n.mjs`, `check-artist-pages.mjs`, `check-artist-map.mjs`, `check-photo-pages.mjs`.
+
+**PR 4 — Popups.** Waits for Q5.
+Files: `src/lib/site-map-client.ts`, `src/components/SiteMap.astro` (popup styles, as the artist map's).
+Click or tap on a pin → popup: title "n photos", rows newest first with thumbnail and date, each row a link to the photo page (D7). Escape closes it; a popup near the edge pans the map (`panToFit`). Focus moves into the popup when it opens.
+Check: `check-map.mjs` clicks the pin position given by D18 for each category, asserts the popup's photo count, that each link starts with `/streetart/` or `/fonts/` (with `/fr/` on the French page) and that each target page exists in `dist/`, and that Escape closes the popup.
+
+## 8. Verification
+
+- `npm run build` → passes (CI: `build` job).
+- `npm run test:scripts` → passes, including `scripts/site-map.test.mjs` from PR 1 (CI: `plans` job).
+- `node scripts/check-artist-map.mjs` → passes on `dist/` (CI: `smoke` job, from before this plan).
+- `node scripts/check-map.mjs` → passes on `dist/` (CI: `smoke` job, from PR 3).
+- `node scripts/smoke-i18n.mjs` → passes with the `/map` entries (CI: `smoke` job).
+- `npm run check-plans -- docs/map-plan.md` → no errors (CI on plan PRs).
+- Not enforced by CI: screenshot review by Romu (colours, shapes, menu), phone test, build time and page weight figures written in the PR 3 description.
+
+## 9. Risks
+
+- **Tile provider down or changed** (OpenFreeMap, free and as-is). Shows as a style load failure. Mechanism: fallback message and gallery links (D16), from PR 3. Rollback: remove the menu link (one line in `src/components/Menu.astro`).
+- **Glyphs unreachable**: bubble counts need the style's glyph server. Shows as bubbles without numbers; pins and bubbles still render. Mechanism: `check-map.mjs` totals come from the source data, not from the text; screenshot review in PR 3.
+- **Build time and output size**: about 550 thumbnails at 160 px. UNVERIFIED: whether Astro reuses the artist map's identical transforms; verify by comparing build time and `dist/` size before and after PR 3 (written in the PR).
+- **Page data size**: about 330 pins and 548 photo rows inline. UNVERIFIED: size; verify with the gzip size of `dist/map/index.html` in PR 3. If it exceeds 50 KB gzip, move the data to a JSON file fetched at load (reverses D12, needs Romu).
+- **Overlapping pins of the two categories** at the same spot: one can hide the other at street zoom. Mechanism: font diamonds drawn above street-art circles; screenshot review in PR 3. Accepted for phase 1.
+- **Menu crowding** between 768 and 1023 px with a fourth text link next to the language switcher (`src/components/Menu.astro:90`). Mechanism: screenshots at 768 px in PR 3; `check-map.mjs` horizontal-scroll check at 768 px.
+- **Keyboard and screen-reader users cannot reach pins** (D8, accepted). Mechanism: summary and gallery links, from PR 3.
+- **Shared loader regression** on the artist map (PR 2). Mechanism: `check-artist-map.mjs` in CI, unchanged.
+- **Test attributes on the live page** (D18): visible in the page source only, no behaviour.
+
+## 10. Evidence log
+
+```evidence
+rg --files --glob '*.json' src/content/streetarts → 431
+rg -l 'mlat=' src/content/streetarts → 430
+rg --files --glob '*.md' src/content/fonts → 118
+rg -l 'mlat=' src/content/fonts → 118
+rg -l '"wall": "' src/content/streetarts → 67
+rg --files src/content/walls → 18
+rg -l '"lon":' src/content/walls → 18
+rg --files src/pages --glob '*map*' → 0
+rg -n '"/map' src scripts → 0
+rg -n -i 'cluster' src → 0
+rg -il 'leaflet|maplibre' src package.json → 4
+rg -n 'new maplibregl.Marker' src → 1
+rg -n 'buildPins\(' src → 3
+rg -n 'getRelativeLocaleUrl\(locale, "/' src/components/Menu.astro → 4
+rg -n '<a href=' src/components/Menu.astro → 5
+rg -n 'nav\.' src/i18n/ui.ts → 6
+```
+
+Excerpts and notes:
+
+- `rg -n 'buildPins\(' src`: the definition (`src/lib/artist-map.mjs:79`), `hasPins` (`src/lib/artist-map.mjs:127`) and the artist page (`src/components/ArtistPage.astro:41`). 2 real callers.
+- Menu, two patterns: by syntax (`getRelativeLocaleUrl(locale, "/`) 4 hits, by intent (`<a href=`) 5 hits. The extra hit is the GitHub link (`src/components/Menu.astro:17`), an external URL.
+- `rg -l 'mlat=' src/content/fonts` → 118, equal to the 118 font entries: every font photo is located.
+- `rg -n 'nav\.' src/i18n/ui.ts`: 3 English and 3 French labels; PR 3 adds a fourth to each.
