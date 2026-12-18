@@ -1,5 +1,6 @@
 # Implementation plan — Map of every photo (phase 1)
 
+Revision 3 (2026-12-18, PR 2): PR 1 implemented (PR #165). Re-baselined on main @ 0ee1755 (AGENTS.md rule 5). The map-library and `buildPins` inventories skip the files this plan adds (`src/lib/site-map*`, `src/lib/map-loader.ts`), so they still describe the code before it; `src/lib/site-map.mjs` is the third caller of `buildPins`. Line references describe main before PR 2, which moves the loading code of `src/lib/artist-map-client.ts` into `src/lib/map-loader.ts`. No decision changes.
 Revision 2 (2026-12-18, PR 1): re-baselined on main @ f8fc19c (AGENTS.md rule 5). PR #163 added one street-art photo (`2026-07-24-14`, Sète): 432 entries, 431 located. It joins the pin of `2026-07-24-13`, so the pin counts are unchanged (225 street art, 18 walls; 107 fonts). No code line moved, no decision changes. PR 1 change: the real-content test asserts invariants instead of fixed counts (a fixed count would fail the next ingest PR that adds a pin); the counts come from `node scripts/site-map-counts.mjs`.
 Revision 1 (2026-12-18): initial plan, from the chat with Romu on 2026-12-17 and 2026-12-18.
 
@@ -22,16 +23,16 @@ Acceptance criteria (checked on `dist/` in Chromium, both locales; the PR that m
 
 ## 2. Baseline
 
-Verified against main @ f8fc19c on 2026-12-18.
+Verified against main @ 0ee1755 on 2026-12-18.
 
 ## 3. Current state
 
 - No map page: `rg --files src/pages --glob '*map*'` → 0, and no source or script refers to a `/map` URL (Evidence log).
 - Photo position: `geo` is a string (`src/content.config.ts:12`), an OpenStreetMap fragment such as `mlat=47.20491&mlon=-1.55254#map=…`. 431 of 432 street-art entries contain `mlat=`; the one without is `src/content/streetarts/2023-02-19-01.json` (`"geo": "#"`). 118 of 118 font entries contain `mlat=` (Evidence log).
 - Walls: street art has an optional `wall` reference (`src/content.config.ts:30`); walls have optional `lat`/`lon` (`src/content.config.ts:49`, `src/content.config.ts:50`). 18 wall files, 18 with `"lon":`, 67 street-art entries reference a wall (Evidence log). Fonts have no wall field (`src/content.config.ts:34`–`src/content.config.ts:37` use the base schema only).
-- Pin model: `buildPins(works, walls, { radiusM = 15 })` (`src/lib/artist-map.mjs:79`, radius at `src/lib/artist-map.mjs:5`) puts walled photos on their wall's pin, then groups the other located photos around anchors within 15 m, wall pins first (artist-map plan D1, D18). `parseGeo` reads the `geo` string (`src/lib/artist-map.mjs:15`), `bounds` frames pins (`src/lib/artist-map.mjs:136`). Its callers: `src/components/ArtistPage.astro:41` and `hasPins` (`src/lib/artist-map.mjs:127`) (Evidence log).
+- Pin model: `buildPins(works, walls, { radiusM = 15 })` (`src/lib/artist-map.mjs:79`, radius at `src/lib/artist-map.mjs:5`) puts walled photos on their wall's pin, then groups the other located photos around anchors within 15 m, wall pins first (artist-map plan D1, D18). `parseGeo` reads the `geo` string (`src/lib/artist-map.mjs:15`), `bounds` frames pins (`src/lib/artist-map.mjs:136`). Its callers before this plan: `src/components/ArtistPage.astro:41` and `hasPins` (`src/lib/artist-map.mjs:127`) (Evidence log); PR 1 added `buildSiteMapPins` (`src/lib/site-map.mjs:15`), which calls it for each category.
 - Pin counts for the whole site, computed by running `buildPins` from `src/lib/artist-map.mjs` with Node on the content files (one-off script, not in the Evidence log; PR 1 adds `scripts/site-map-counts.mjs`, which gives the same figures): street art 225 pins, 18 of them on a wall, at most 16 photos on one pin; fonts (no walls) 107 pins, 10 with more than one photo, at most 3. The pins span latitude 40.75 to 48.89 and longitude −2.76 to 14.50 (Napoli to Paris, Brittany to Italy).
-- Map stack: `maplibre-gl` 6.22 (`package.json:22`), used only by the artist map (`rg -il 'leaflet|maplibre' src package.json` → 4, Evidence log). The client loads the library, its worker, its CSS and the OpenFreeMap `dark` style on demand, and recolours the background layer to `#303030` (`src/lib/artist-map-client.ts:29`, `src/lib/artist-map-client.ts:30`, `src/lib/artist-map-client.ts:69`, `src/lib/artist-map-client.ts:74`). It uses `cooperativeGestures` (`src/lib/artist-map-client.ts:92`) and one DOM marker per pin in `#f5c24c` (`src/lib/artist-map-client.ts:106`).
+- Map stack: `maplibre-gl` 6.22 (`package.json:22`), used only by the artist map before this plan (Evidence log, 4 files outside the files this plan adds). The client loads the library, its worker, its CSS and the OpenFreeMap `dark` style on demand, and recolours the background layer to `#303030` (`src/lib/artist-map-client.ts:29`, `src/lib/artist-map-client.ts:30`, `src/lib/artist-map-client.ts:69`, `src/lib/artist-map-client.ts:74`). It uses `cooperativeGestures` (`src/lib/artist-map-client.ts:92`) and one DOM marker per pin in `#f5c24c` (`src/lib/artist-map-client.ts:106`).
 - No clustering code in the site: `rg -n -i 'cluster' src` → 0 (Evidence log).
 - Artist-map popup thumbnails: `getImage` at 160 px, WebP (`src/components/ArtistMap.astro:62`). Build-time data reaches the page script as `<script type="application/json">` (`src/components/ArtistMap.astro:80`, `src/components/Gallery.astro:46`).
 - Photo pages: one page per photo, routes from `getPhotoStaticPaths` (`src/lib/photos.ts:27`), files `src/pages/streetart/[id].astro`, `src/pages/fonts/[id].astro` and their `src/pages/fr/` copies.
@@ -149,9 +150,9 @@ rg -l '"lon":' src/content/walls → 18
 rg --files src/pages --glob '*map*' → 0
 rg -n '"/map' src scripts → 0
 rg -n -i 'cluster' src → 0
-rg -il 'leaflet|maplibre' src package.json → 4
+rg -il 'leaflet|maplibre' src package.json --glob '!src/lib/site-map*' --glob '!src/lib/map-loader.ts' → 4
 rg -n 'new maplibregl.Marker' src → 1
-rg -n 'buildPins\(' src → 3
+rg -n 'buildPins\(' src --glob '!src/lib/site-map*' → 3
 rg -n 'getRelativeLocaleUrl\(locale, "/' src/components/Menu.astro → 4
 rg -n '<a href=' src/components/Menu.astro → 5
 rg -n 'nav\.' src/i18n/ui.ts → 6
@@ -159,7 +160,7 @@ rg -n 'nav\.' src/i18n/ui.ts → 6
 
 Excerpts and notes:
 
-- `rg -n 'buildPins\(' src`: the definition (`src/lib/artist-map.mjs:79`), `hasPins` (`src/lib/artist-map.mjs:127`) and the artist page (`src/components/ArtistPage.astro:41`). 2 real callers.
+- `rg -n 'buildPins\(' src --glob '!src/lib/site-map*'`: the definition (`src/lib/artist-map.mjs:79`), `hasPins` (`src/lib/artist-map.mjs:127`) and the artist page (`src/components/ArtistPage.astro:41`). 2 real callers.
 - Menu, two patterns: by syntax (`getRelativeLocaleUrl(locale, "/`) 4 hits, by intent (`<a href=`) 5 hits. The extra hit is the GitHub link (`src/components/Menu.astro:17`), an external URL.
 - `rg -l 'mlat=' src/content/fonts` → 118, equal to the 118 font entries: every font photo is located.
 - `rg -n 'nav\.' src/i18n/ui.ts`: 3 English and 3 French labels; PR 3 adds a fourth to each.

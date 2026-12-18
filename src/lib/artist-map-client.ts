@@ -1,6 +1,9 @@
 // Browser side of the artist map (docs/artist-map-plan.md, PR 2). Loaded with
 // the page, but maplibre-gl, its CSS, its worker, the style and the tiles are
-// only fetched when initArtistMap() runs (D6).
+// only fetched when initArtistMap() runs (D6). Loading is shared with the map
+// of every photo (src/lib/map-loader.ts, docs/map-plan.md D11).
+
+import { loadMapLibre, panToFit, type MapLibre, type MapStyle } from "./map-loader";
 
 export interface ArtistMapPhoto {
   id: string;
@@ -24,22 +27,7 @@ export interface ArtistMapData {
   pins: ArtistMapPin[];
 }
 
-// D8: OpenFreeMap dark, background recoloured to the page colour. Fallback if
-// the screenshot review rejects it: "https://tiles.openfreemap.org/styles/positron".
-const STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
-const PAGE_BACKGROUND = "#303030";
 const MAX_ZOOM_ON_OPEN = 16;
-
-function loadStylesheet(href: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = href;
-    link.onload = () => resolve();
-    link.onerror = () => reject(new Error(`stylesheet ${href} failed to load`));
-    document.head.append(link);
-  });
-}
 
 export async function initArtistMap(section: HTMLElement, data: ArtistMapData): Promise<void> {
   const container = section.querySelector<HTMLElement>(".artist-map-canvas");
@@ -54,31 +42,13 @@ export async function initArtistMap(section: HTMLElement, data: ArtistMapData): 
     section.hidden = true;
   };
 
-  let maplibregl: typeof import("maplibre-gl");
-  let style: { layers?: { id: string; type: string; paint?: Record<string, unknown> }[] };
+  let maplibregl: MapLibre;
+  let style: MapStyle;
   try {
-    const [lib, worker, response] = await Promise.all([
-      import("maplibre-gl"),
-      // ?worker&url bundles the worker into a .js file: MapLibre starts it as a
-      // module worker, which needs a JavaScript MIME type, and hosts may not
-      // serve .mjs as JavaScript.
-      import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
-      fetch(STYLE_URL),
-      // ?url, then a <link>: a plain CSS import would be hoisted into the
-      // <head> of every artist page by Astro, before the visitor scrolls (D6).
-      import("maplibre-gl/dist/maplibre-gl.css?url").then((css) => loadStylesheet(css.default)),
-    ]);
-    if (!response.ok) throw new Error(`style HTTP ${response.status}`);
-    style = await response.json();
-    maplibregl = lib;
-    maplibregl.setWorkerUrl(worker.default);
+    ({ maplibregl, style } = await loadMapLibre());
   } catch (error) {
     hide(error);
     return;
-  }
-
-  for (const layer of style.layers ?? []) {
-    if (layer.type === "background") layer.paint = { ...layer.paint, "background-color": PAGE_BACKGROUND };
   }
 
   let map: InstanceType<typeof maplibregl.Map>;
@@ -131,26 +101,6 @@ export async function initArtistMap(section: HTMLElement, data: ArtistMapData): 
     // the other order do not open with Enter or Space.
     marker.addTo(map).setPopup(popup);
   }
-}
-
-// A popup opened near the edge of the map is cut off (on a phone the map is
-// narrow and low): move the map so the whole popup is inside it.
-function panToFit(map: { getContainer(): HTMLElement; panBy(offset: [number, number], options?: { duration?: number }): unknown }, popup: HTMLElement | undefined): void {
-  if (!popup) return;
-  const margin = 12;
-  // Keep clear of the attribution bar at the bottom.
-  const attribution = map.getContainer().querySelector(".maplibregl-ctrl-bottom-right")?.getBoundingClientRect().height ?? 0;
-  const box = map.getContainer().getBoundingClientRect();
-  const rect = popup.getBoundingClientRect();
-  // Negative: move the map content right/down; positive: left/up. The start
-  // edge wins when the popup is larger than the map.
-  const shift = (start: number, end: number, min: number, max: number, endMargin: number) =>
-    start < min + margin ? start - min - margin : end > max - endMargin ? Math.min(end - max + endMargin, start - min - margin) : 0;
-  const dx = shift(rect.left, rect.right, box.left, box.right, margin);
-  const dy = shift(rect.top, rect.bottom, box.top, box.bottom, margin + attribution);
-  if (dx === 0 && dy === 0) return;
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  map.panBy([dx, dy], { duration: reduceMotion ? 0 : 300 });
 }
 
 // D3, D12: photos newest first (thumbnail and date), one link to the gallery
