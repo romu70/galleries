@@ -9,6 +9,10 @@
 // - the legend gives each category's number of places and links to its
 //   gallery (D8, D20); the attribution names OpenStreetMap and OpenFreeMap;
 // - a click on a bubble zooms in (D6);
+// - PR 4: every popup entry links to a photo page of the same locale that
+//   exists in dist/, one popup per pin; a click on a pin of each category
+//   opens its popup (count, place, photos newest first, links), the focus
+//   goes into it, and Escape closes it (D7);
 // - with the style unreachable, the message and both gallery links show (D16).
 // Needs network access to tiles.openfreemap.org.
 //
@@ -129,6 +133,56 @@ async function checkMap(browser, baseUrl, { locale, prefix }) {
 
       const attribution = (await page.locator("#site-map .maplibregl-ctrl-attrib").innerText()).trim();
       if (!/OpenStreetMap/.test(attribution) || !/OpenFreeMap/.test(attribution)) errors.push(`${label}: attribution "${attribution}" lacks OpenStreetMap or OpenFreeMap`);
+
+      // D7: popup data, one entry per pin, links to existing photo pages.
+      for (const [category, collection] of [["streetart", "streetart"], ["fonts", "fonts"]]) {
+        const popups = data.popups[category];
+        if (popups.length !== pins[category]) errors.push(`${label}: ${popups.length} ${category} popups for ${pins[category]} pins`);
+        for (const [i, pin] of popups.entries()) {
+          if (!pin.place) errors.push(`${label}: ${category} pin ${i} has no place`);
+          if (!pin.label.startsWith(`${pin.photos.length} `)) errors.push(`${label}: ${category} pin ${i} label "${pin.label}" for ${pin.photos.length} photos`);
+          for (const photo of pin.photos) {
+            const prefixOk = photo.url.startsWith(`/${prefix}${collection}/`);
+            const file = path.join(DIST, decodeURIComponent(photo.url), "index.html");
+            if (!prefixOk || !fs.existsSync(file)) errors.push(`${label}: ${category} pin ${i} links to ${photo.url}, not a ${collection} photo page of this locale in dist/`);
+          }
+        }
+      }
+
+      // D7: a click on a pin opens its popup; Escape closes it.
+      if (width === 1440 || width === 390) {
+        const box = await page.locator("#site-map .site-map-canvas").boundingBox();
+        for (const category of ["streetart", "fonts"]) {
+          const sample = state[category === "streetart" ? "pinStreetart" : "pinFonts"];
+          if (!sample) {
+            // On a phone every pin of a category can be inside a bubble at
+            // the opening view; at 1440 px both categories have lone pins.
+            if (width === 1440) errors.push(`${label}: no ${category} pin reachable by a click at the opening view`);
+            continue;
+          }
+          const [index, x, y] = sample.split(",").map(Number);
+          const expected = data.popups[category][index];
+          await page.mouse.click(box.x + x, box.y + y);
+          const popup = page.locator("#site-map .site-map-popup");
+          try {
+            await popup.waitFor({ timeout: 5000 });
+          } catch {
+            errors.push(`${label}: clicking the ${category} pin ${index} at ${x},${y} opened no popup`);
+            continue;
+          }
+          const title = (await popup.locator(".popup-title").textContent()).trim();
+          const place = (await popup.locator(".popup-place").textContent()).trim();
+          if (title !== expected.label) errors.push(`${label}: ${category} popup title "${title}", expected "${expected.label}"`);
+          if (place !== expected.place) errors.push(`${label}: ${category} popup place "${place}", expected "${expected.place}"`);
+          const hrefs = await popup.locator(".popup-photos a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+          if (hrefs.join() !== expected.photos.map((p) => p.url).join()) errors.push(`${label}: ${category} popup links ${hrefs.join(", ")}, expected ${expected.photos.map((p) => p.url).join(", ")}`);
+          const dates = await popup.locator(".popup-photos time").evaluateAll((els) => els.map((el) => el.getAttribute("datetime")));
+          if (dates.join() !== [...dates].sort().reverse().join()) errors.push(`${label}: ${category} popup photos are not newest first: ${dates.join(", ")}`);
+          if (!(await popup.evaluate((el) => el.contains(document.activeElement)))) errors.push(`${label}: focus is not in the ${category} popup`);
+          await page.keyboard.press("Escape");
+          await popup.waitFor({ state: "detached", timeout: 5000 }).catch(() => errors.push(`${label}: Escape did not close the ${category} popup`));
+        }
+      }
 
       // D6: a click on a bubble zooms in.
       if (width === 1440) {

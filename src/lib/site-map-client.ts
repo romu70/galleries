@@ -1,13 +1,28 @@
-// Browser side of the map of every photo (docs/map-plan.md, PR 3). Street art
-// as circles, fonts as diamonds (D4, D5), each category in its own clustered
-// source so a bubble keeps its shape and colour (D6). Pins are drawn by the
-// map, not as DOM markers (D8).
+// Browser side of the map of every photo (docs/map-plan.md, PR 3 and 4).
+// Street art as circles, fonts as diamonds (D4, D5), each category in its own
+// clustered source so a bubble keeps its shape and colour (D6). Pins are drawn
+// by the map, not as DOM markers (D8); a click on a pin opens its popup (D7).
 
 import type { PinFeatureCollection } from "./site-map.mjs";
-import { loadMapLibre, type MapLibre, type MapStyle } from "./map-loader";
+import { loadMapLibre, panToFit, type MapLibre, type MapStyle } from "./map-loader";
+
+export interface PopupPhoto {
+  url: string;
+  date: string;
+  dateText: string;
+  thumb: string;
+}
+
+export interface PopupPin {
+  label: string;
+  place: string;
+  photos: PopupPhoto[];
+}
 
 export interface SiteMapData {
   bounds: [[number, number], [number, number]] | null;
+  // D7: index i is the popup of the feature whose `pin` property is i.
+  popups: { streetart: PopupPin[]; fonts: PopupPin[] };
   streetart: PinFeatureCollection;
   fonts: PinFeatureCollection;
   maplibreLocale: Record<string, string>;
@@ -33,6 +48,10 @@ const CATEGORIES = {
   fonts: { source: "fonts", pin: "fonts-pin", bubble: "fonts-bubble" },
 } as const;
 type Category = keyof typeof CATEGORIES;
+// Layers a click can hit, top first (the order they are drawn in, reversed).
+const CLICKABLE = ["fonts-bubble", "fonts-pin", "streetart-bubble", "streetart-pin"];
+const categoryOf = (layerId: string): Category => (layerId.startsWith("fonts") ? "fonts" : "streetart");
+const shiftOf = (category: Category) => (category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT);
 
 type MapInstance = InstanceType<MapLibre["Map"]>;
 
@@ -139,31 +158,118 @@ function addLayers(map: MapInstance, data: SiteMapData): void {
   });
 }
 
-// D6: a click on a bubble zooms to the level where it splits.
-function zoomOnBubbles(map: MapInstance): void {
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  for (const category of Object.keys(CATEGORIES) as Category[]) {
-    const { source, bubble } = CATEGORIES[category];
-    map.on("click", bubble, async (event) => {
-      const feature = event.features?.[0];
-      const clusterId = feature?.properties?.cluster_id;
-      if (!feature || typeof clusterId !== "number") return;
-      const geojson = map.getSource(source) as { getClusterExpansionZoom(id: number): Promise<number> } | undefined;
-      if (!geojson) return;
-      const zoom = await geojson.getClusterExpansionZoom(clusterId);
-      const [lon, lat] = pointOf(feature);
-      map.easeTo({ center: [lon, lat], zoom, duration: reduceMotion ? 0 : 500 });
-    });
-    map.on("mouseenter", bubble, () => (map.getCanvas().style.cursor = "pointer"));
-    map.on("mouseleave", bubble, () => (map.getCanvas().style.cursor = ""));
+type Popup = InstanceType<MapLibre["Popup"]>;
+
+// Where a pin or bubble is drawn, in screen pixels: shifted while bubbles exist (D22).
+function drawnPoint(map: MapInstance, category: Category, lngLat: [number, number]): { x: number; y: number } {
+  const point = map.project(lngLat);
+  const shift = map.getZoom() < CLUSTER.clusterMaxZoom + 1 ? shiftOf(category) : 0;
+  return { x: point.x + shift, y: point.y };
+}
+
+// D7: photos newest first (thumbnail and date), each a link to its photo
+// page, under the number of photos and the place.
+function popupContent(pin: PopupPin): HTMLElement {
+  const root = document.createElement("div");
+  root.setAttribute("role", "group");
+  root.setAttribute("aria-label", `${pin.label}, ${pin.place}`);
+  root.className = "popup-body";
+  root.tabIndex = -1;
+
+  const title = document.createElement("p");
+  title.className = "popup-title";
+  title.textContent = pin.label;
+  const place = document.createElement("p");
+  place.className = "popup-place";
+  place.textContent = pin.place;
+
+  const list = document.createElement("ul");
+  list.className = "popup-photos";
+  for (const photo of pin.photos) {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = photo.url;
+    const image = document.createElement("img");
+    image.src = photo.thumb;
+    image.alt = ""; // the date in the link says which photo it is
+    image.width = 64;
+    image.height = 48;
+    image.loading = "lazy";
+    image.decoding = "async";
+    const time = document.createElement("time");
+    time.dateTime = photo.date;
+    time.textContent = photo.dateText;
+    link.append(image, time);
+    item.append(link);
+    list.append(item);
   }
+  root.append(title, place, list);
+  return root;
+}
+
+// One handler for every clickable layer, so a click on overlapping features
+// acts on the topmost only: a bubble zooms in (D6), a pin opens its popup (D7).
+function handleClicks(map: MapInstance, maplibregl: MapLibre, data: SiteMapData): void {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let open: Popup | undefined;
+
+  map.on("click", async (event) => {
+    const feature = map.queryRenderedFeatures(event.point, { layers: CLICKABLE })[0];
+    if (!feature) return;
+    const category = categoryOf(feature.layer.id);
+    const props = feature.properties ?? {};
+    const lngLat = pointOf(feature);
+
+    if (typeof props.cluster_id === "number") {
+      const source = map.getSource(CATEGORIES[category].source) as { getClusterExpansionZoom(id: number): Promise<number> } | undefined;
+      if (!source) return;
+      const zoom = await source.getClusterExpansionZoom(props.cluster_id);
+      map.easeTo({ center: lngLat, zoom, duration: reduceMotion ? 0 : 500 });
+      return;
+    }
+
+    const pin = data.popups[category][props.pin as number];
+    if (!pin) return;
+    open?.remove();
+    const content = popupContent(pin);
+    const at = drawnPoint(map, category, lngLat);
+    // focusAfterOpen would focus the first link and skip the title: the group
+    // is focused instead, so a screen reader reads "3 photos, Nantes" first.
+    const popup = new maplibregl.Popup({ offset: 14, maxWidth: "300px", className: "site-map-popup", focusAfterOpen: false })
+      .setLngLat(map.unproject([at.x, at.y]))
+      .setDOMContent(content);
+    // MapLibre has no Escape handling: close, and give the focus to the map.
+    const onKeydown = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key !== "Escape") return;
+      popup.remove();
+      map.getCanvas().focus();
+    };
+    popup.on("open", () => {
+      document.addEventListener("keydown", onKeydown);
+      content.focus({ preventScroll: true });
+      requestAnimationFrame(() => panToFit(map, popup.getElement()));
+    });
+    popup.on("close", () => {
+      document.removeEventListener("keydown", onKeydown);
+      if (open === popup) open = undefined;
+    });
+    open = popup;
+    popup.addTo(map);
+  });
+
+  map.on("mousemove", (event) => {
+    const hit = map.queryRenderedFeatures(event.point, { layers: CLICKABLE }).length > 0;
+    map.getCanvas().style.cursor = hit ? "pointer" : "";
+  });
 }
 
 // D18: for the CI check (scripts/check-map.mjs), on each idle: per category,
 // the pins on screen plus the photo-pin counts of the bubbles on screen; the
-// zoom; and where one bubble is, in CSS pixels from the map's top left.
+// zoom; where one bubble is, and per category one pin that a click reaches
+// (topmost at its position), in CSS pixels from the map's top left.
 function report(map: MapInstance, section: HTMLElement): void {
   let bubble: string | undefined;
+  const reachable: Partial<Record<Category, string>> = {};
   for (const category of Object.keys(CATEGORIES) as Category[]) {
     const { pin, bubble: bubbleLayer } = CATEGORIES[category];
     const seen = new Set<string>();
@@ -174,16 +280,21 @@ function report(map: MapInstance, section: HTMLElement): void {
       if (seen.has(key)) continue; // a feature can be returned once per tile
       seen.add(key);
       total += typeof props.point_count === "number" ? props.point_count : 1;
+      const point = drawnPoint(map, category, pointOf(feature));
       if (!bubble && typeof props.cluster_id === "number") {
-        const point = map.project(pointOf(feature));
-        const shift = category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT;
-        bubble = `${category},${Math.round(point.x + shift)},${Math.round(point.y)}`;
+        bubble = `${category},${Math.round(point.x)},${Math.round(point.y)}`;
+      }
+      if (!reachable[category] && typeof props.pin === "number") {
+        const top = map.queryRenderedFeatures([point.x, point.y], { layers: CLICKABLE })[0];
+        if (top?.layer.id === pin && top.properties?.pin === props.pin) reachable[category] = `${props.pin},${Math.round(point.x)},${Math.round(point.y)}`;
       }
     }
     section.dataset[`rendered${category === "streetart" ? "Streetart" : "Fonts"}`] = String(total);
   }
   section.dataset.zoom = map.getZoom().toFixed(2);
   section.dataset.bubble = bubble ?? "";
+  section.dataset.pinStreetart = reachable.streetart ?? "";
+  section.dataset.pinFonts = reachable.fonts ?? "";
   section.dataset.state = "ready";
 }
 
@@ -244,7 +355,7 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
       fail(error);
       return;
     }
-    zoomOnBubbles(map);
+    handleClicks(map, maplibregl, data);
     map.on("idle", () => report(map, section));
   });
 }
