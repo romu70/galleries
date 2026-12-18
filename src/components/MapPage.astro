@@ -1,12 +1,15 @@
 ---
-// Map of every photo (docs/map-plan.md, PR 3), shared by src/pages/map.astro
-// and src/pages/fr/map.astro. Pins are computed at build time (D2, D3, D12)
-// and embedded as JSON; site-map-client.ts draws them with MapLibre.
+// Map of every photo (docs/map-plan.md, PR 3 and 4), shared by
+// src/pages/map.astro and src/pages/fr/map.astro. Pins and their popup
+// content are computed at build time (D2, D3, D7, D12) and embedded as JSON;
+// site-map-client.ts draws them with MapLibre.
+import { getImage } from "astro:assets";
 import { getCollection } from "astro:content";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import Page from "../layouts/Page.astro";
 import { buildSiteMapPins, siteBounds, toFeatureCollection } from "../lib/site-map.mjs";
 import { currentLocale, useTranslations } from "../lib/i18n";
+import { formatLongDate } from "../lib/walls";
 
 const locale = currentLocale(Astro.currentLocale);
 const t = useTranslations(locale);
@@ -16,8 +19,16 @@ const streetarts = (await getCollection("streetarts")).map((entry) => ({
   pubDate: entry.data.pubDate,
   geo: entry.data.geo,
   wall: entry.data.wall?.id ?? null,
+  place: entry.data.place,
+  image: entry.data.image.file,
 }));
-const fonts = (await getCollection("fonts")).map((entry) => ({ id: entry.id, pubDate: entry.data.pubDate, geo: entry.data.geo }));
+const fonts = (await getCollection("fonts")).map((entry) => ({
+  id: entry.id,
+  pubDate: entry.data.pubDate,
+  geo: entry.data.geo,
+  place: entry.data.place,
+  image: entry.data.image.file,
+}));
 const walls = (await getCollection("walls")).map((wall) => ({ id: wall.id, lat: wall.data.lat, lon: wall.data.lon }));
 const pins = buildSiteMapPins({ streetarts, fonts, walls });
 
@@ -25,8 +36,30 @@ const places = (n: number) => t(`map.places.${n === 1 ? "one" : "other"}`, { cou
 const streetartUrl = getRelativeLocaleUrl(locale, "/streetart/");
 const fontsUrl = getRelativeLocaleUrl(locale, "/fonts/");
 
+// D7: what a pin's popup lists, in the same order as the GeoJSON features
+// (a feature's `pin` property is its index here). Photos newest first (from
+// buildPins); the place is the newest photo's.
+type Photo = (typeof streetarts)[number] | (typeof fonts)[number];
+const popups = (list: { photos: Photo[] }[], collection: "streetart" | "fonts") =>
+  Promise.all(
+    list.map(async (pin) => ({
+      label: t(`artistMap.pin.${pin.photos.length === 1 ? "one" : "other"}`, { count: pin.photos.length }),
+      place: pin.photos[0].place,
+      photos: await Promise.all(
+        pin.photos.map(async (photo) => ({
+          url: getRelativeLocaleUrl(locale, `/${collection}/${photo.id}/`),
+          date: photo.pubDate.toISOString().slice(0, 10),
+          dateText: formatLongDate(photo.pubDate, locale),
+          // Same transform as the artist map's popups (ArtistMap.astro).
+          thumb: (await getImage({ src: photo.image, width: 160, format: "webp" })).src,
+        })),
+      ),
+    })),
+  );
+
 const data = {
   bounds: siteBounds(pins.streetart, pins.fonts),
+  popups: { streetart: await popups(pins.streetart, "streetart"), fonts: await popups(pins.fonts, "fonts") },
   streetart: toFeatureCollection(pins.streetart),
   fonts: toFeatureCollection(pins.fonts),
   // MapLibre UI strings (map option `locale`), keys as in maplibre-gl 6.22
@@ -218,6 +251,106 @@ const data = {
   .fallback-links {
     display: flex;
     gap: 1.5rem;
+  }
+
+  /* Popup (PR 4, D7), built by site-map-client.ts inside the map container;
+     same look as the artist map's (ArtistMap.astro). */
+  .site-map :global(.site-map-popup) {
+    z-index: 3;
+  }
+
+  .site-map :global(.site-map-popup .maplibregl-popup-content) {
+    padding: 14px 14px 12px;
+    border-radius: 10px;
+    background: #1f1f1f;
+    color: #fff;
+    font-family: inherit;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .site-map :global(.site-map-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip),
+  .site-map :global(.site-map-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip),
+  .site-map :global(.site-map-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip) {
+    border-top-color: #1f1f1f;
+  }
+
+  .site-map :global(.site-map-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip),
+  .site-map :global(.site-map-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip),
+  .site-map :global(.site-map-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip) {
+    border-bottom-color: #1f1f1f;
+  }
+
+  .site-map :global(.site-map-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
+    border-right-color: #1f1f1f;
+  }
+
+  .site-map :global(.site-map-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
+    border-left-color: #1f1f1f;
+  }
+
+  .site-map :global(.site-map-popup .maplibregl-popup-close-button) {
+    width: 32px;
+    height: 32px;
+    color: #fff;
+    font-size: 20px;
+    border-radius: 0 10px 0 6px;
+  }
+
+  .site-map :global(.site-map-popup .maplibregl-popup-close-button:hover) {
+    background: #3a3a3a;
+  }
+
+  .site-map :global(.popup-body:focus) {
+    outline: none;
+  }
+
+  .site-map :global(.popup-title) {
+    margin: 0 28px 2px 0;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .site-map :global(.popup-place) {
+    margin: 0 28px 10px 0;
+    color: #e0e0e0;
+    font-size: 13px;
+  }
+
+  .site-map :global(.popup-photos) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 232px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  .site-map :global(.popup-photos a) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    color: #fff;
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .site-map :global(.popup-photos img) {
+    flex: none;
+    width: 64px;
+    height: 48px;
+    border-radius: 4px;
+    object-fit: cover;
+    background: #383838;
+  }
+
+  .site-map :global(.popup-photos a:focus-visible),
+  .site-map :global(.site-map-popup .maplibregl-popup-close-button:focus-visible) {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
 
   @media screen and (min-width: 768px) {
