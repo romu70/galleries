@@ -1,5 +1,6 @@
 # Implementation plan — Map of every photo (phase 1)
 
+Revision 2 (2026-12-18, PR 1): re-baselined on main @ f8fc19c (AGENTS.md rule 5). PR #163 added one street-art photo (`2026-07-24-14`, Sète): 432 entries, 431 located. It joins the pin of `2026-07-24-13`, so the pin counts are unchanged (225 street art, 18 walls; 107 fonts). No code line moved, no decision changes. PR 1 change: the real-content test asserts invariants instead of fixed counts (a fixed count would fail the next ingest PR that adds a pin); the counts come from `node scripts/site-map-counts.mjs`.
 Revision 1 (2026-12-18): initial plan, from the chat with Romu on 2026-12-17 and 2026-12-18.
 
 ## 1. Goal
@@ -8,7 +9,7 @@ A new page, `/map/` (and `/fr/map/`), shows every located photo of the site on o
 
 Acceptance criteria (checked on `dist/` in Chromium, both locales; the PR that makes each one testable is in brackets):
 
-- [PR 1] For the content at the baseline, the map data has 225 street-art pins (18 of them walls) and 107 font pins. A font and a street-art photo never share a pin, whatever the distance (D3).
+- [PR 1] For the content at the baseline, `node scripts/site-map-counts.mjs` gives 225 street-art pins (18 of them walls) and 107 font pins. A font and a street-art photo never share a pin, whatever the distance (D3).
 - [PR 2] The artist map is unchanged: `scripts/check-artist-map.mjs` passes without edits.
 - [PR 3] The menu of each page has a "Map" link ("Carte" in French) to the map page of the same locale (D17).
 - [PR 3] `/map/` and `/fr/map/` show the map, framed on the pins of both categories (D15). Street-art pins are circles in `#f5c24c`, font pins diamonds in the fonts colour (D4, D5).
@@ -21,15 +22,15 @@ Acceptance criteria (checked on `dist/` in Chromium, both locales; the PR that m
 
 ## 2. Baseline
 
-Verified against main @ bd5a36d871521d4ccf9f3dfe0e27262830ebe402 on 2026-12-18.
+Verified against main @ f8fc19c on 2026-12-18.
 
 ## 3. Current state
 
 - No map page: `rg --files src/pages --glob '*map*'` → 0, and no source or script refers to a `/map` URL (Evidence log).
-- Photo position: `geo` is a string (`src/content.config.ts:12`), an OpenStreetMap fragment such as `mlat=47.20491&mlon=-1.55254#map=…`. 430 of 431 street-art entries contain `mlat=`; the one without is `src/content/streetarts/2023-02-19-01.json` (`"geo": "#"`). 118 of 118 font entries contain `mlat=` (Evidence log).
+- Photo position: `geo` is a string (`src/content.config.ts:12`), an OpenStreetMap fragment such as `mlat=47.20491&mlon=-1.55254#map=…`. 431 of 432 street-art entries contain `mlat=`; the one without is `src/content/streetarts/2023-02-19-01.json` (`"geo": "#"`). 118 of 118 font entries contain `mlat=` (Evidence log).
 - Walls: street art has an optional `wall` reference (`src/content.config.ts:30`); walls have optional `lat`/`lon` (`src/content.config.ts:49`, `src/content.config.ts:50`). 18 wall files, 18 with `"lon":`, 67 street-art entries reference a wall (Evidence log). Fonts have no wall field (`src/content.config.ts:34`–`src/content.config.ts:37` use the base schema only).
 - Pin model: `buildPins(works, walls, { radiusM = 15 })` (`src/lib/artist-map.mjs:79`, radius at `src/lib/artist-map.mjs:5`) puts walled photos on their wall's pin, then groups the other located photos around anchors within 15 m, wall pins first (artist-map plan D1, D18). `parseGeo` reads the `geo` string (`src/lib/artist-map.mjs:15`), `bounds` frames pins (`src/lib/artist-map.mjs:136`). Its callers: `src/components/ArtistPage.astro:41` and `hasPins` (`src/lib/artist-map.mjs:127`) (Evidence log).
-- Pin counts for the whole site, computed by running `buildPins` from `src/lib/artist-map.mjs` with Node on the content files (one-off script, not in the Evidence log; PR 1 turns it into a test): street art 225 pins, 18 of them on a wall, at most 16 photos on one pin; fonts (no walls) 107 pins, 10 with more than one photo, at most 3. The pins span latitude 40.75 to 48.89 and longitude −2.76 to 14.50 (Napoli to Paris, Brittany to Italy).
+- Pin counts for the whole site, computed by running `buildPins` from `src/lib/artist-map.mjs` with Node on the content files (one-off script, not in the Evidence log; PR 1 adds `scripts/site-map-counts.mjs`, which gives the same figures): street art 225 pins, 18 of them on a wall, at most 16 photos on one pin; fonts (no walls) 107 pins, 10 with more than one photo, at most 3. The pins span latitude 40.75 to 48.89 and longitude −2.76 to 14.50 (Napoli to Paris, Brittany to Italy).
 - Map stack: `maplibre-gl` 6.22 (`package.json:22`), used only by the artist map (`rg -il 'leaflet|maplibre' src package.json` → 4, Evidence log). The client loads the library, its worker, its CSS and the OpenFreeMap `dark` style on demand, and recolours the background layer to `#303030` (`src/lib/artist-map-client.ts:29`, `src/lib/artist-map-client.ts:30`, `src/lib/artist-map-client.ts:69`, `src/lib/artist-map-client.ts:74`). It uses `cooperativeGestures` (`src/lib/artist-map-client.ts:92`) and one DOM marker per pin in `#f5c24c` (`src/lib/artist-map-client.ts:106`).
 - No clustering code in the site: `rg -n -i 'cluster' src` → 0 (Evidence log).
 - Artist-map popup thumbnails: `getImage` at 160 px, WebP (`src/components/ArtistMap.astro:62`). Build-time data reaches the page script as `<script type="application/json">` (`src/components/ArtistMap.astro:80`, `src/components/Gallery.astro:46`).
@@ -92,8 +93,8 @@ All seven have a proposed answer in section 5. PR 1 and PR 2 do not depend on th
 ## 7. PR breakdown
 
 **PR 1 — Map data model (no visible change).**
-Files: new `src/lib/site-map.mjs` and `src/lib/site-map.d.mts` (as `src/lib/artist-map.d.mts`): `buildSiteMapPins({ streetarts, fonts, walls })` → `{ streetart: Pin[], fonts: Pin[] }`, street art through `buildPins(streetarts, walls)`, fonts through `buildPins(fonts, [])` (D2, D3); `toFeatureCollection(pins)` → GeoJSON points in `[lon, lat]` order, `properties: { pin: <index>, photos: <count> }`; `siteBounds(pins…)` over both categories. New `scripts/site-map.test.mjs`, added to `test:scripts` in `package.json`.
-Check: `npm run test:scripts` green. Tests: a font photo 5 m from a street-art photo stays on a font pin (D3); a font photo 5 m from a wall is not put on the wall (D3); street-art output equals `buildPins` output; unlocated photos left out; one feature per pin, coordinates `[lon, lat]`; bounds cover both categories; empty input → no pins, bounds `null`. One test reads the real content files and asserts 225 street-art pins (18 walls) and 107 font pins: it fails when content changes, and is then updated with the new counts in the same PR (it documents the figure in section 3).
+Files: new `src/lib/site-map.mjs`, `src/lib/site-map.d.mts` and `scripts/site-map-counts.mjs` (as `src/lib/artist-map.d.mts`): `buildSiteMapPins({ streetarts, fonts, walls })` → `{ streetart: Pin[], fonts: Pin[] }`, street art through `buildPins(streetarts, walls)`, fonts through `buildPins(fonts, [])` (D2, D3); `toFeatureCollection(pins)` → GeoJSON points in `[lon, lat]` order, `properties: { pin: <index>, photos: <count> }`; `siteBounds(pins…)` over both categories. New `scripts/site-map.test.mjs`, added to `test:scripts` in `package.json`.
+Check: `npm run test:scripts` green. Tests: a font photo 5 m from a street-art photo stays on a font pin (D3); a font photo 5 m from a wall is not put on the wall (D3); street-art output equals `buildPins` output; unlocated photos left out; one feature per pin, coordinates `[lon, lat]`; bounds cover both categories; empty input → no pins, bounds `null`. Two tests read the real content files and assert invariants: each located photo is on exactly one pin of its category, and there is one street-art pin per wall with coordinates that has photos, none for fonts. The figures of section 3 come from the new `scripts/site-map-counts.mjs`, not from a test, so an ingest that adds photos does not fail CI.
 Must not break: build, `scripts/artist-map.test.mjs`.
 
 **PR 2 — Shared map loader (no visible change).**
@@ -138,8 +139,8 @@ Check: `check-map.mjs` clicks the pin position given by D18 for each category, a
 ## 10. Evidence log
 
 ```evidence
-rg --files --glob '*.json' src/content/streetarts → 431
-rg -l 'mlat=' src/content/streetarts → 430
+rg --files --glob '*.json' src/content/streetarts → 432
+rg -l 'mlat=' src/content/streetarts → 431
 rg --files --glob '*.md' src/content/fonts → 118
 rg -l 'mlat=' src/content/fonts → 118
 rg -l '"wall": "' src/content/streetarts → 67
