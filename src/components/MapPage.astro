@@ -1,0 +1,228 @@
+---
+// Map of every photo (docs/map-plan.md, PR 3), shared by src/pages/map.astro
+// and src/pages/fr/map.astro. Pins are computed at build time (D2, D3, D12)
+// and embedded as JSON; site-map-client.ts draws them with MapLibre.
+import { getCollection } from "astro:content";
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Page from "../layouts/Page.astro";
+import { buildSiteMapPins, siteBounds, toFeatureCollection } from "../lib/site-map.mjs";
+import { currentLocale, useTranslations } from "../lib/i18n";
+
+const locale = currentLocale(Astro.currentLocale);
+const t = useTranslations(locale);
+
+const streetarts = (await getCollection("streetarts")).map((entry) => ({
+  id: entry.id,
+  pubDate: entry.data.pubDate,
+  geo: entry.data.geo,
+  wall: entry.data.wall?.id ?? null,
+}));
+const fonts = (await getCollection("fonts")).map((entry) => ({ id: entry.id, pubDate: entry.data.pubDate, geo: entry.data.geo }));
+const walls = (await getCollection("walls")).map((wall) => ({ id: wall.id, lat: wall.data.lat, lon: wall.data.lon }));
+const pins = buildSiteMapPins({ streetarts, fonts, walls });
+
+const places = (n: number) => t(`map.places.${n === 1 ? "one" : "other"}`, { count: n });
+const streetartUrl = getRelativeLocaleUrl(locale, "/streetart/");
+const fontsUrl = getRelativeLocaleUrl(locale, "/fonts/");
+
+const data = {
+  bounds: siteBounds(pins.streetart, pins.fonts),
+  streetart: toFeatureCollection(pins.streetart),
+  fonts: toFeatureCollection(pins.fonts),
+  // MapLibre UI strings (map option `locale`), keys as in maplibre-gl 6.22
+  // src/ui/default_locale.ts.
+  maplibreLocale: {
+    "Map.Title": t("map.label"),
+    "NavigationControl.ZoomIn": t("map.zoomIn"),
+    "NavigationControl.ZoomOut": t("map.zoomOut"),
+    "Popup.Close": t("artistMap.popupClose"),
+    "AttributionControl.ToggleAttribution": t("artistMap.toggleAttribution"),
+    "AttributionControl.MapFeedback": t("artistMap.mapFeedback"),
+  },
+};
+---
+
+<Page title={t("page.title.map")} heading={false}>
+  <div class="map-page">
+    <h1 class="sr-only">{t("page.title.map")}</h1>
+    {/* D8, D20: legend and summary in one, each category name a link to its gallery. */}
+    <ul class="map-legend">
+      <li>
+        <span class="legend-shape legend-circle" aria-hidden="true"></span>
+        <a href={streetartUrl}>{t("nav.streetart")}</a>
+        <span class="legend-count">· {places(pins.streetart.length)}</span>
+      </li>
+      <li>
+        <span class="legend-shape legend-diamond" aria-hidden="true"></span>
+        <a href={fontsUrl}>{t("nav.fonts")}</a>
+        <span class="legend-count">· {places(pins.fonts.length)}</span>
+      </li>
+    </ul>
+    <section id="site-map" class="site-map" aria-label={t("map.label")}>
+      <div class="site-map-canvas"></div>
+      {/* D16: shown instead of the map when it cannot start. */}
+      <div class="site-map-fallback" hidden>
+        <p>{t("map.fallback")}</p>
+        <p class="fallback-links">
+          <a href={streetartUrl}>{t("nav.streetart")}</a>
+          <a href={fontsUrl}>{t("nav.fonts")}</a>
+        </p>
+      </div>
+      <noscript>
+        <div class="site-map-fallback">
+          <p>{t("map.fallback")}</p>
+          <p class="fallback-links">
+            <a href={streetartUrl}>{t("nav.streetart")}</a>
+            <a href={fontsUrl}>{t("nav.fonts")}</a>
+          </p>
+        </div>
+      </noscript>
+    </section>
+  </div>
+  <script type="application/json" id="site-map-data" set:html={JSON.stringify(data)}></script>
+</Page>
+
+<script>
+  import { initSiteMap } from "../lib/site-map-client";
+
+  const section = document.getElementById("site-map");
+  const dataElement = document.getElementById("site-map-data");
+  if (section && dataElement) {
+    // D14: the map fills the screen below its own top. The height is set
+    // before the map loads, so nothing moves when it appears.
+    const fit = () => {
+      const top = section.getBoundingClientRect().top + window.scrollY;
+      document.documentElement.style.setProperty("--site-map-top", `${Math.round(top)}px`);
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    // The legend can wrap once the web font arrives, and the menu changes
+    // height when it opens: measure again whenever either changes size.
+    const observer = new ResizeObserver(fit);
+    for (const element of [document.querySelector(".map-legend"), document.getElementById("header")]) {
+      if (element) observer.observe(element);
+    }
+    initSiteMap(section, JSON.parse(dataElement.textContent ?? "{}"));
+  }
+</script>
+
+<style>
+  .map-page {
+    padding: 0 1rem;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    margin: 0 0 0.75rem;
+    padding: 0;
+    list-style: none;
+    color: #fff;
+    font-size: 0.95rem;
+  }
+
+  .map-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .map-legend a,
+  .fallback-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: #fff;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .map-legend a:focus-visible,
+  .fallback-links a:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  .legend-count {
+    color: #e0e0e0;
+  }
+
+  /* Same colours and outline as the pins (D4, D5; site-map-client.ts). */
+  .legend-shape {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #111111;
+  }
+
+  .legend-circle {
+    border-radius: 50%;
+    background: #f5c24c;
+  }
+
+  .legend-diamond {
+    width: 12px;
+    height: 12px;
+    margin: 0 1px;
+    transform: rotate(45deg);
+    background: #c39bf5;
+  }
+
+  .site-map {
+    position: relative;
+    /* D14: fills the viewport below its top (set by the script above);
+       1rem left at the bottom. */
+    height: calc(100dvh - var(--site-map-top, 9rem) - 1rem);
+    min-height: 18rem;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #383838;
+  }
+
+  .site-map-canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  .site-map-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1.5rem;
+    color: #fff;
+    text-align: center;
+  }
+
+  .site-map-fallback[hidden] {
+    display: none;
+  }
+
+  .fallback-links {
+    display: flex;
+    gap: 1.5rem;
+  }
+
+  @media screen and (min-width: 768px) {
+    .map-page {
+      padding: 0 2rem;
+    }
+  }
+</style>
