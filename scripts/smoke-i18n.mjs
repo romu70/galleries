@@ -82,7 +82,9 @@ const EN_PAGES = [
   ["/streetart", ["<title>Street Art</title>", 'id="items-grid"', 'alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "See on the map", ">unknown</span>", 'aria-label="About Ador"']],
   // Fonts: the tag is a style, not an artist (docs/photo-pages-plan.md, decision 15).
   ["/fonts", ["<title>Fonts</title>", 'id="items-grid"', ">Style<", " lettering, "], ['alt="Work by ', ">Artist<", ">Artists<"]],
-  ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", "Added a French version of the site, with a language switcher", 'href="https://astro.build"', "This site sets no cookies", 'href="https://openfreemap.org"', 'href="https://rsms.me/inter/"']],
+  ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", "Added a French version of the site, with a language switcher", 'href="https://astro.build"', "This site sets no cookies", 'href="https://openfreemap.org"', 'href="https://rsms.me/inter/"', "Added a map of all photos"]],
+  // Map of every photo (docs/map-plan.md, PR 3).
+  ["/map", ["<title>Map</title>", 'id="site-map"', 'aria-label="Map of every photo"', "The map could not be loaded."]],
   ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist", ">Artist<", "Based in Nantes", "Website", "Last photo"]],
 ];
 // RSS feeds are XML, not HTML pages: no lang attribute, English content only (plan F6).
@@ -104,6 +106,7 @@ const FR_PAGES = [
     ["<title>À propos</title>", "Bienvenue sur mon site de galeries.", "Mises à jour", "Ajout de la navigation au clavier", "Ajout d'une version française du site, avec un sélecteur de langue", 'href="https://astro.build"', "Ce site ne dépose aucun cookie", 'href="https://openfreemap.org"'],
     ["Welcome to my galleries web site.", "Changelog<", "Added new street arts", "Added a French version", "This site sets no cookies", "map tiles on artist pages"],
   ],
+  ["/fr/map", ["<title>Carte</title>", 'id="site-map"', 'aria-label="Carte de toutes les photos"', "La carte n'a pas pu être chargée."], ["Map of every photo", "The map could not be loaded.", " places<"]],
   [
     "/fr/artists/ador",
     ["<title>Ador</title>", ">Artiste<", "Basé.e à Nantes", "Site web", "Dernière photo", "Ador est un street artiste français"],

@@ -4,6 +4,7 @@ export const defaultLocale: (typeof locales)[number] = "en";
 export const en = {
   "nav.streetart": "Street Art",
   "nav.fonts": "Fonts",
+  "nav.map": "Map",
   "nav.about": "About",
   "home.intro":
     "I'm passionate about fonts and street art, capturing both in photos whenever I discover them. This gallery showcases my collection along with contributions from others. Enjoy browsing! To share your own font or street art photos here, contact me on GitHub (link in menu above). Thanks for visiting!",
@@ -13,6 +14,7 @@ export const en = {
   "page.title.fonts": "Fonts",
   "page.title.streetart": "Street Art",
   "page.title.about": "About",
+  "page.title.map": "Map",
   "about.p1": "Hi,",
   "about.p2": "Welcome to my galleries web site.",
   "about.p3":
@@ -22,10 +24,10 @@ export const en = {
   "about.p5":
     "This work is NOT a professional project nor my portfolio. While I try to respect the best practises as much as possible, I can't say it's perfect. So if you think some things can be made better, please feel free to contact me on GitHub (link here above).",
   "about.privacy":
-    "This site sets no cookies and does not track you. Two things are loaded from other servers, which receive your IP address as any web server does: the Inter font, from {rsms}, on every page, and the map tiles on artist pages, from {openfreemap}.",
+    "This site sets no cookies and does not track you. Two things are loaded from other servers, which receive your IP address as any web server does: the Inter font, from {rsms}, on every page, and the map tiles on artist pages and on the map page, from {openfreemap}.",
   "about.p6": "Thanks for reading, happy browsing.",
   "about.changelog.title": "Changelog",
-  "about.changelog.2026-12": "Added a French version of the site, with a language switcher\nAdded a map of the artist's works on each artist page",
+  "about.changelog.2026-12": "Added a French version of the site, with a language switcher\nAdded a map of the artist's works on each artist page\nRework of the design system\nAdded a map of all photos",
   "about.changelog.2026-11": "New publication process without a computer, only my phone\nAdded new fonts and street arts",
   "about.changelog.2026-08": "Added new street arts\nAdded new fonts",
   "about.changelog.2026-05": "Added new street arts\nAdded keyboard navigation\nReworked the UI\nCreated a Claude SKILL to process the new images",
@@ -93,6 +95,12 @@ export const en = {
   "artistMap.pin.one": "{count} photo",
   "artistMap.pin.other": "{count} photos",
   "artistMap.seeInGallery": "See in the gallery",
+  "map.label": "Map of every photo",
+  "map.places.one": "{count} place",
+  "map.places.other": "{count} places",
+  "map.zoomIn": "Zoom in",
+  "map.zoomOut": "Zoom out",
+  "map.fallback": "The map could not be loaded. Every photo is also in the galleries:",
   "switcher.label": "Language",
   "rss.fonts.title": "Fonts Gallery",
   "rss.fonts.description": "Galleries of nice fonts found in real life.",
@@ -106,6 +114,7 @@ export const ui = {
   fr: {
     "nav.streetart": "Street Art",
     "nav.fonts": "Typo",
+    "nav.map": "Carte",
     "nav.about": "\u00c0 propos",
     "home.intro":
       "Je suis passionn\u00e9 de typographie et de street art, et je les photographie d\u00e8s que j'en d\u00e9couvre. Cette galerie pr\u00e9sente ma collection ainsi que des contributions d'autres personnes. Bonne visite\u00a0! Pour partager ici vos propres photos de typographie ou de street art, contactez-moi sur GitHub (lien dans le menu ci-dessus). Merci de votre visite\u00a0!",
@@ -115,6 +124,7 @@ export const ui = {
     "page.title.fonts": "Typo",
     "page.title.streetart": "Street Art",
     "page.title.about": "\u00c0 propos",
+    "page.title.map": "Carte",
     "about.p1": "Bonjour,",
     "about.p2": "Bienvenue sur mon site de galeries.",
     "about.p3":
@@ -124,10 +134,10 @@ export const ui = {
     "about.p5":
       "Ce travail n'est PAS un projet professionnel ni mon portfolio. M\u00eame si j'essaie de respecter au mieux les bonnes pratiques, je ne peux pas dire qu'il soit parfait. Si vous pensez que certaines choses peuvent \u00eatre am\u00e9lior\u00e9es, n'h\u00e9sitez pas \u00e0 me contacter sur GitHub (lien ci-dessus).",
     "about.privacy":
-      "Ce site ne d\u00e9pose aucun cookie et ne vous suit pas. Deux \u00e9l\u00e9ments sont charg\u00e9s depuis d'autres serveurs, qui re\u00e7oivent votre adresse IP comme tout serveur web\u00a0: la police Inter, depuis {rsms}, sur toutes les pages, et les fonds de carte des pages d'artistes, depuis {openfreemap}.",
+      "Ce site ne d\u00e9pose aucun cookie et ne vous suit pas. Deux \u00e9l\u00e9ments sont charg\u00e9s depuis d'autres serveurs, qui re\u00e7oivent votre adresse IP comme tout serveur web\u00a0: la police Inter, depuis {rsms}, sur toutes les pages, et les fonds de carte des pages d'artistes et de la page Carte, depuis {openfreemap}.",
     "about.p6": "Merci de m'avoir lu, bonne visite.",
     "about.changelog.title": "Mises \u00e0 jour",
-    "about.changelog.2026-12": "Ajout d'une version fran\u00e7aise du site, avec un s\u00e9lecteur de langue\nAjout d'une carte des \u0153uvres sur chaque page d'artiste",
+    "about.changelog.2026-12": "Ajout d'une version fran\u00e7aise du site, avec un s\u00e9lecteur de langue\nAjout d'une carte des \u0153uvres sur chaque page d'artiste\nRefonte du design system\nAjout d'une carte de toutes les photos",
     "about.changelog.2026-11": "Nouveau processus de publication sans ordinateur, uniquement avec mon t\u00e9l\u00e9phone\nAjout de nouvelles typographies et \u0153uvres de street art",
     "about.changelog.2026-08": "Ajout de nouvelles \u0153uvres de street art\nAjout de nouvelles typographies",
     "about.changelog.2026-05": "Ajout de nouvelles \u0153uvres de street art\nAjout de la navigation au clavier\nRefonte de l'interface\nCr\u00e9ation d'un SKILL Claude pour traiter les nouvelles images",
@@ -195,6 +205,12 @@ export const ui = {
     "artistMap.pin.one": "{count} photo",
     "artistMap.pin.other": "{count} photos",
     "artistMap.seeInGallery": "Voir dans la galerie",
+    "map.label": "Carte de toutes les photos",
+    "map.places.one": "{count} lieu",
+    "map.places.other": "{count} lieux",
+    "map.zoomIn": "Zoomer",
+    "map.zoomOut": "D\u00e9zoomer",
+    "map.fallback": "La carte n'a pas pu \u00eatre charg\u00e9e. Toutes les photos sont aussi dans les galeries\u00a0:",
     "switcher.label": "Langue",
     // RSS stays English in phase 1 (plan F6).
     "rss.fonts.title": "Fonts Gallery",
