@@ -1,5 +1,7 @@
 # Implementation plan — French language (i18n)
 
+Status: done (PR #102)
+
 ## 1. Goal
 
 Serve the site in French in addition to English, without breaking any existing URL or feature. English stays the default with its current unprefixed URLs; French is served under `/fr/`.

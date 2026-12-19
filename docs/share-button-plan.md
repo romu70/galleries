@@ -1,5 +1,7 @@
 # Implementation plan — Share button
 
+Status: done (PR #153)
+
 Revision 4 (2026-12-17): PR 2 implemented. Romu confirmed decisions 12 and 13 (chat, 2026-12-17). Six Evidence log inventories also skip `Heading.astro`, which PR 2 rewrites: at the baseline it held 1 of the 2 `navigator.clipboard` lines, 1 of the 2 `alert(` lines, 2 of the 3 `rss-button` lines and 2 of the 5 `i18n-strings` lines (the rest are in `Menu.astro` comments and `Gallery.astro` / `Page.astro`).
 Revision 3 (2026-12-16): PR 1 implemented. Four Evidence log inventories skip the files PR 1 adds or changes (`share-client.ts`, `Detail.astro`, `Page.astro`), so they still describe what existed before it: at the baseline the `share` search counted 11 lines, 2 of them in `Detail.astro` and `Page.astro` comments, and the live-region search 2, one in `Detail.astro`.
 Revision 2 (2026-12-16): Romu answered O1 (decision 7: system share menu first, copy as fallback, on every device) and O2 (decisions 8, 9, 14: wording as proposed).

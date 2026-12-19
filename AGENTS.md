@@ -48,11 +48,13 @@ Domain-specific patterns to search for (i18n strings, date formats, etc.) belong
 
 Before starting a PR from a plan, compare the plan's baseline sha with current `main`. If `main` moved, re-run the Evidence log commands. If a result contradicts the plan, stop, update the plan, and say what changed. Never silently deviate from a plan.
 
+When the last PR of a plan is merged, add `Status: done (PR #<number>)` under the plan's title, before section 1. A done plan describes its baseline and is no longer re-baselined: the checker still verifies its counts at the baseline, but stops comparing them with `main`. To restart work on a done plan, remove the line and re-baseline.
+
 ## 6. Verification means commands run, with output
 
 - "Verified" means you ran it in this session and saw the output. Paste the command and the relevant lines.
 - Do not claim a CI gate exists without opening `.github/workflows/`. If a gate the plan relies on is not enforced by a workflow, say so and add a PR that adds it.
-- `.github/workflows/pr-checks.yml` runs on every PR to `main`: `npm run build`, `npm run test:scripts`, and `scripts/check-plan.mjs` on the plans the PR changes. The checker verifies the sections, the baseline commit, hedge words, "Decided by" sources, every `file:line` against the baseline, and re-runs the Evidence log at the baseline and at HEAD.
+- `.github/workflows/pr-checks.yml` runs on every PR to `main`: `npm run build`, `npm run test:scripts`, and `scripts/check-plan.mjs` on the plans the PR changes. The checker verifies the sections, the baseline commit, hedge words, "Decided by" sources, every `file:line` against the baseline, and re-runs the Evidence log at the baseline and, for a plan not marked done, at HEAD. A count that moved since the baseline is an error in a PR that changes only `docs/` (a plan must be current when it is proposed or revised alone), and a warning in a PR that also changes other files (the plan's own PRs and photo ingests move counts). Read the warning: rule 5 still applies before the next PR of the plan.
 - Before opening a plan PR, run `npm run check-plans -- docs/<name>-plan.md` and fix every error. A green checker proves the plan is well-formed and its counts reproduce. It does not prove the plan is right: that is rule 7.
 - `npm run build` must pass locally before a PR is opened; type errors are failures.
 - Tests assert invariants (e.g. "no internal link leaves the current locale"), not just one happy path.

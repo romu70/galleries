@@ -1,5 +1,7 @@
 # Implementation plan — Controls by role
 
+Status: done (PR #159)
+
 Revision 3 (2026-12-17): PR 1, PR 2 and PR 3 implemented (#157, #158, #159); departures recorded under each PR. The Evidence log describes the baseline, before PR 1.
 Revision 2 (2026-12-17): Romu accepted the proposals of O1 to O5 (decisions 6 to 10) and chose the Share and map icons (decisions 11, 12); PR 2 and PR 3 written. Romu accepted decision 4 as proposed.
 Revision 1 (2026-12-17): initial plan, from the chat with Romu on 2026-12-17 and the mockup canvas "Galleries controls: current vs proposed" (claude.ai artifact, private to Romu).
