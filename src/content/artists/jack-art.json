@@ -9,5 +9,10 @@
   "bioTranslations": {
     "fr": "Jack-Art (Jack Ardi) est un graffeur nantais, connu pour ses têtes de personnages cartoon massives, au style exagéré et aux couleurs primaires saturées — comme le personnage furieux à peau bleue et casquette jaune peint à Nantes."
   },
-  "links": []
+  "links": [
+    {
+      "label": "Instagram",
+      "url": "https://www.instagram.com/jack_ardi__"
+    }
+  ]
 }
