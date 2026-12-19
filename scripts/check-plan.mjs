@@ -12,8 +12,13 @@
 //   hedges     no "should work", "probably", "I believe"... in Current state / Verification
 //   decisions  every "Decided by" cell is PROPOSED, or Romu with a source, or cites a file/URL
 //   refs       every file:line reference exists at the baseline commit
-//   evidence   every command in the ```evidence block gives the stated count,
-//              at the baseline commit AND at HEAD (committed state, clean worktrees)
+//   status     an optional "Status: done (PR #N)" line before the first section
+//   evidence   every command in the ```evidence block gives the stated count at the
+//              baseline commit (committed state, clean worktree). For a plan not marked
+//              done, the count is also compared at HEAD (AGENTS.md rule 5): a drift is an
+//              error, except with --changed in a PR that also changes files outside docs/
+//              (an implementation PR: the plan's own PRs and photo ingests move counts),
+//              where it is a warning. A done plan is not compared at HEAD.
 //
 // Evidence block format (inside "## 10. Evidence log"):
 //   ```evidence
@@ -52,6 +57,7 @@ export const LEGACY_PLANS = new Set([
   "docs/wall-implementation-plan.md",
 ]);
 
+const STATUS = /^\s*status\s*:\s*(.*)$/i;
 const HEDGES = /\b(should work|should be fine|probably|i believe|i think|likely|seems to|presumably)\b/i;
 const ABSOLUTES = /\b(all|every|complete|none|always|never)\b/i;
 const FILE_LINE =
@@ -153,6 +159,26 @@ export function runEvidence(cmd, dir) {
   return r.stdout.split("\n").filter((s) => s.trim() !== "").length;
 }
 
+/**
+ * The optional status line, before the first H2: "Status: done (PR #169)".
+ * Returns { done, line, error }. No line means the plan is in progress.
+ */
+export function parseStatus(text) {
+  const { lines, sections } = parseSections(text);
+  const end = sections[0]?.line ?? lines.length + 1;
+  for (const l of lines) {
+    if (l.n >= end) break;
+    if (l.code) continue;
+    const m = l.text.match(STATUS);
+    if (!m) continue;
+    const value = m[1].trim();
+    if (!/^done\b/i.test(value)) return { done: false, line: l.n, error: `status "${value}": the only status is "Status: done (PR #<number>)"; leave the line out while the plan is in progress` };
+    if (!/#\d+/.test(value)) return { done: false, line: l.n, error: 'status "done" needs the PR that finished the plan: "Status: done (PR #<number>)"' };
+    return { done: true, line: l.n, error: null };
+  }
+  return { done: false, line: null, error: null };
+}
+
 // ---------- worktrees for the baseline and for HEAD ----------
 
 const worktrees = new Map();
@@ -177,8 +203,10 @@ export function cleanupWorktrees() {
 /**
  * Check one plan. Returns { errors, warnings }, each an array of { line, msg }.
  * opts.repo: repository root. opts.head: revision treated as HEAD (default "HEAD").
+ * opts.drift: "error" (default) or "warning", for a count that moved between the baseline
+ * and HEAD in a plan not marked done.
  */
-export function checkPlan(text, { repo, head = "HEAD" }) {
+export function checkPlan(text, { repo, head = "HEAD", drift = "error" }) {
   const errors = [], warnings = [];
   const err = (line, msg) => errors.push({ line, msg });
   const warn = (line, msg) => warnings.push({ line, msg });
@@ -199,6 +227,10 @@ export function checkPlan(text, { repo, head = "HEAD" }) {
   for (const s of sections) {
     if (SECTIONS.includes(s.key) && !s.body.some((l) => l.text.trim() !== "")) err(s.line, `section "${s.title}" is empty — write "None"`);
   }
+
+  // status
+  const status = parseStatus(text);
+  if (status.error) err(status.line, status.error);
 
   // baseline
   let baseline = null;
@@ -279,7 +311,7 @@ export function checkPlan(text, { repo, head = "HEAD" }) {
     }
   }
 
-  // evidence: re-run at baseline and at HEAD
+  // evidence: re-run at the baseline and, for a plan not marked done, at HEAD
   const ev = byKey["evidence log"];
   if (ev) {
     const entries = parseEvidence(ev);
@@ -288,16 +320,19 @@ export function checkPlan(text, { repo, head = "HEAD" }) {
     const runs = [];
     if (baseline) runs.push(["baseline", worktreeAt(repo, baseline)]);
     const headWt = worktreeAt(repo, head);
-    if (!baseline || headWt.sha !== baseline) runs.push(["HEAD", headWt]);
+    if (!baseline || (!status.done && headWt.sha !== baseline)) runs.push(["HEAD", headWt]);
     for (const e of entries.filter((x) => !x.bad)) {
       for (const [label, wt] of runs) {
         let got;
         try { got = runEvidence(e.cmd, wt.dir); }
         catch (x) { err(e.line, `${x.message} — ${e.cmd}`); break; }
         if (got !== e.expected) {
-          err(e.line, label === "baseline"
-            ? `count is ${got} at baseline ${wt.sha.slice(0, 7)}, plan says ${e.expected} — fix the plan: ${e.cmd}`
-            : `count is ${got} at HEAD ${wt.sha.slice(0, 7)}, plan says ${e.expected} — main moved since the baseline: re-run and re-baseline (AGENTS.md rule 5): ${e.cmd}`);
+          if (label === "baseline" || !baseline) {
+            err(e.line, `count is ${got} at ${label} ${wt.sha.slice(0, 7)}, plan says ${e.expected} — fix the plan: ${e.cmd}`);
+          } else {
+            const report = drift === "warning" ? warn : err;
+            report(e.line, `count is ${got} at HEAD ${wt.sha.slice(0, 7)}, plan says ${e.expected} — main moved since the baseline: re-run and re-baseline before the next PR of this plan (AGENTS.md rule 5), or mark a finished plan "Status: done (PR #<number>)": ${e.cmd}`);
+          }
           break;
         }
       }
@@ -312,11 +347,17 @@ export function checkPlan(text, { repo, head = "HEAD" }) {
 function main(argv) {
   const repo = git(process.cwd(), ["rev-parse", "--show-toplevel"]).trim();
   let files;
+  let drift = "error";
   const i = argv.indexOf("--changed");
   if (i >= 0) {
     const ref = argv[i + 1];
     if (!ref) { console.error("--changed needs a git ref, e.g. origin/main"); return 2; }
     files = git(repo, ["diff", "--name-only", "--diff-filter=AMR", `${ref}...HEAD`, "--", "docs"]).split("\n").filter((f) => /^docs\/.*-plan\.md$/.test(f));
+    const outside = git(repo, ["diff", "--name-only", `${ref}...HEAD`]).split("\n").filter((f) => f && !f.startsWith("docs/"));
+    if (outside.length) {
+      drift = "warning";
+      if (files.length) console.log(`check-plan: this PR also changes ${outside.length} file(s) outside docs/, so a count that moved since a plan's baseline is a warning, not an error.`);
+    }
   } else if (argv.length) {
     files = argv.map((f) => path.relative(repo, path.resolve(f)).split(path.sep).join("/"));
   } else {
@@ -328,7 +369,7 @@ function main(argv) {
   try {
     for (const f of files) {
       if (LEGACY_PLANS.has(f)) { console.log(`${f}: skipped (written before AGENTS.md; listed in LEGACY_PLANS)`); continue; }
-      const { errors, warnings } = checkPlan(fs.readFileSync(path.join(repo, f), "utf8"), { repo });
+      const { errors, warnings } = checkPlan(fs.readFileSync(path.join(repo, f), "utf8"), { repo, drift });
       for (const w of warnings) console.log(`${f}:${w.line}: warning: ${w.msg}`);
       for (const e of errors) console.log(`${f}:${e.line}: error: ${e.msg}`);
       console.log(`${f}: ${errors.length} error(s), ${warnings.length} warning(s)`);

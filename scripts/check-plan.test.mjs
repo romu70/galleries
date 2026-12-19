@@ -3,7 +3,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { checkPlan, tokenize, cleanupWorktrees } from "./check-plan.mjs";
+import { checkPlan, parseStatus, tokenize, cleanupWorktrees } from "./check-plan.mjs";
 
 const repo = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
@@ -30,7 +30,7 @@ function plan(over = {}) {
     ...over,
   };
   return `# Example plan
-
+${s.status ? `\n${s.status}\n` : ""}
 ## 1. Goal
 ${s.goal}
 
@@ -123,4 +123,40 @@ test("tokenize honours quotes and refuses unquoted metacharacters", () => {
   assert.deepEqual(tokenize('git grep -n "a b" -- src'), ["git", "grep", "-n", "a b", "--", "src"]);
   assert.throws(() => tokenize("rg x; rm y"), /refused/);
   assert.throws(() => tokenize('rg "$(id)"'), /refused/);
+});
+
+test("status line: only 'done' with a PR number", () => {
+  assert.deepEqual(parseStatus(plan()), { done: false, line: null, error: null });
+  assert.equal(parseStatus(plan({ status: "Status: done (PR #169)" })).done, true);
+  assert.match(parseStatus(plan({ status: "Status: done" })).error, /needs the PR/);
+  assert.match(parseStatus(plan({ status: "Status: in progress" })).error, /only status/);
+  // a "Status:" line inside a section is prose, not the plan's status
+  assert.equal(parseStatus(plan({ risks: "Status: in progress" })).error, null);
+  assert.match(msgs(run({ status: "Status: done" })), /needs the PR/);
+});
+
+// A baseline where a count differs from HEAD: the parent of the commit that added this file.
+const shallow = execFileSync("git", ["rev-parse", "--is-shallow-repository"], { cwd: repo, encoding: "utf8" }).trim() === "true";
+const added = shallow ? "" : execFileSync("git", ["log", "--format=%H", "--diff-filter=A", "-n1", "--", "scripts/check-plan.test.mjs"], { cwd: repo, encoding: "utf8" }).trim();
+const before = added ? execFileSync("git", ["rev-parse", `${added}^`], { cwd: repo, encoding: "utf8" }).trim() : "";
+const drifted = {
+  baseline: `Verified against main @ ${before} on 2026-12-07.`,
+  current: "- The checker exists: `git ls-files scripts/check-plan.mjs`.",
+  evidence: "```evidence\ngit ls-files scripts/check-plan.test.mjs → 0\n```",
+};
+
+test("a count that moved since the baseline: error by default, warning for an implementation PR, skipped when done", { skip: !before && "needs full git history" }, () => {
+  const strict = run(drifted);
+  assert.match(msgs(strict), /count is 1 at HEAD .* main moved since the baseline/);
+  const loose = checkPlan(plan(drifted), { repo, drift: "warning" });
+  assert.deepEqual(loose.errors, [], msgs(loose));
+  assert.match(loose.warnings.map((w) => w.msg).join("\n"), /count is 1 at HEAD/);
+  const done = run({ ...drifted, status: "Status: done (PR #1)" });
+  assert.deepEqual(done.errors, [], msgs(done));
+  assert.deepEqual(done.warnings, []);
+});
+
+test("a done plan still checks its counts at the baseline", { skip: !before && "needs full git history" }, () => {
+  const r = run({ ...drifted, status: "Status: done (PR #1)", evidence: "```evidence\ngit ls-files scripts/check-plan.test.mjs → 1\n```" });
+  assert.match(msgs(r), /count is 0 at baseline/);
 });

@@ -1,5 +1,7 @@
 # Implementation plan — One page per photo
 
+Status: done (PR #139)
+
 Revision 9 (2026-12-16): PR 5 implemented. The two RSS inventories (`link: context.site.href`, `image\.alt`) leave the Evidence log: they counted the bug that PR 5 removes, and no pattern PR 5 leaves unchanged says the same thing. Their baseline results stay in the excerpts and in section 1.
 Revision 8 (2026-12-16): PR 4 implemented. `Page.astro` takes one `preview` prop instead of three; the alt text moves to `src/lib/photo-text.ts`. The two `og:` / `property=` inventories skip `Page.astro`, where PR 4 writes the tags, so they still show that nothing else had any.
 Revision 7 (2026-12-16): PR 3 implemented. The two route inventories of the Evidence log skip the `[id].astro` photo routes that PR 3 adds, so they still describe the routes that existed before it.

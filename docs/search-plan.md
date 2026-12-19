@@ -1,5 +1,7 @@
 # Implementation plan — Gallery search, v1 (existing data only)
 
+Status: done (PR #128)
+
 Revision 3 (2026-12-12): implemented by #121 (PR 1), #122 (PR 2), #123 (PR 3), #125 (PR 4), #126 (PR 5) and #128 (PR 6), plus #127 (one-word field label, D20), all merged. Re-baselined on main @ ade738d (AGENTS.md rule 5): Current state now describes the built search, references point at the implemented code, and the Evidence log counts that moved are explained. Decisions D20–D23 record what the PRs settled; Romu approved D21 and D23 on 2026-12-13. The `Barcelona, Spain` example in section 1 is corrected: no fonts entry has that place.
 Revision 2 (2026-12-12): answers to the `plan-review` findings on PR #120, decisions D16–D19.
 Revision 1 (2026-12-12): initial plan.

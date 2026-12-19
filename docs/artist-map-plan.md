@@ -1,5 +1,7 @@
 # Implementation plan — Map of an artist's works (artist pages, phase 2)
 
+Status: done (PR #116)
+
 Revision 9 (2026-12-12): PRs 1–3 implemented by PR #116, merged. Revisions 7 and 8 were written during that work and are recorded here, re-baselined on main @ 249a3da (AGENTS.md rule 5): the map-library count is now 4, the artist page and CI line numbers moved, and Current state describes the implemented map. No decision changes.
 Revision 8 (2026-12-12, PRs 2 and 3): the two UNVERIFIED external facts checked against maplibre-gl 6.22.0 (section 3). Implementation notes, no decision changes: the lazy-load margin is 100 px and the check runs at 390 × 700 px; the worker ships as `.js` and the CSS is loaded by URL (section 9); markers are added before their popup is set (maplibre-gl bug, section 9); a popup opened near the edge pans the map so it fits; the "See in the gallery" string is added in PR 3, where it is used. Visual values for Romu's review: section height 480 px (400 px below 768 px), marker colour `#f5c24c`.
 Revision 7 (2026-12-12, PR 1): Ador's place count recomputed with `buildPins` (D11): 17 pins, not ~18. The "18 places" examples become "17 places". Per-artist figures and the 13 wall/photo disagreements now come from the committed `scripts/artist-map-counts.mjs`. No decision changes.
