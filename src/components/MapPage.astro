@@ -226,7 +226,9 @@ const data = {
   .legend-toggle {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
+    min-width: 44px;
     min-height: 44px;
     cursor: pointer;
   }
@@ -243,8 +245,12 @@ const data = {
     cursor: pointer;
   }
 
+  /* Until the map has started (and without JavaScript), the box keeps its
+     place but is not shown: the legend does not change size when it appears,
+     so the map does not move. */
   .legend-toggle input[hidden] {
-    display: none;
+    display: inline-block;
+    visibility: hidden;
   }
 
   .legend-toggle input:checked {

@@ -44,7 +44,7 @@ import { chromium } from "playwright";
 
 const DIST = path.join(process.cwd(), "dist");
 const TILE_HOST = "tiles.openfreemap.org";
-const WIDTHS = [390, 768, 1200, 1440];
+const WIDTHS = [390, 412, 768, 1200, 1440]; // 412: the legend wraps differently
 const HEIGHT = 800;
 const MAX_GZIP = 50_000; // phase 2 D17
 const NANTES = { latitude: 47.2184, longitude: -1.5536, accuracy: 40 };
@@ -142,6 +142,21 @@ async function checkMap(browser, baseUrl, { locale, prefix }) {
       if (Number(state.renderedFonts) !== pins.fonts) errors.push(`${label}: ${state.renderedFonts} font pins on screen (bubbles counted), ${pins.fonts} in the data`);
 
       errors.push(...(await checkLayout(page, label)));
+      // Phase 2 D8: the check boxes, shown once the map has started, keep the
+      // legend's size: hiding them again changes neither it nor the map's top.
+      const stable = await page.evaluate(() => {
+        const measure = () => [document.querySelector(".map-legend").getBoundingClientRect().height, document.getElementById("site-map").getBoundingClientRect().top];
+        const boxes = [...document.querySelectorAll(".map-legend input[data-category]")];
+        const shown = measure();
+        boxes.forEach((box) => (box.hidden = true));
+        const hidden = measure();
+        boxes.forEach((box) => (box.hidden = false));
+        return { shown, hidden, visible: boxes.every((box) => getComputedStyle(box).visibility === "visible") };
+      });
+      if (!stable.visible) errors.push(`${label}: the check boxes are not visible once the map has started`);
+      if (stable.shown.join() !== stable.hidden.join()) errors.push(`${label}: the legend changes size when the check boxes appear (height and map top ${stable.hidden.join("/")} → ${stable.shown.join("/")})`);
+      const targets = await page.locator(".map-legend .legend-toggle").evaluateAll((labels) => labels.map((l) => l.getBoundingClientRect()).map((r) => [r.width, r.height]));
+      for (const [w, h] of targets) if (w < 44 || h < 44) errors.push(`${label}: a check box target is ${w}x${h} px, under 44x44`);
 
       const legend = await page.locator(".map-legend li").evaluateAll((items) => items.map((li) => ({ text: li.textContent.replace(/\s+/g, " ").trim(), href: li.querySelector("a")?.getAttribute("href") })));
       const expectedLegend = [
@@ -613,6 +628,16 @@ async function checkToggle(browser, baseUrl, { locale, prefix }) {
       await page.keyboard.press("Space");
       await rendered(page, total.streetart, total.fonts, `${label}, street art checked again with Space`);
 
+      // Other parameters and the hash survive a toggle; an unknown value is
+      // dropped (D10).
+      await page.goto(`${url}?show=xyz&foo=1#top`, { waitUntil: "load" });
+      await waitForMap(page);
+      if (new URL(page.url()).search !== "?foo=1") errors.push(`${label}: ?show=xyz&foo=1 became ${new URL(page.url()).search}, expected ?foo=1`);
+      await box(page, "fonts").click();
+      await rendered(page, total.streetart, 0, `${label}, fonts unchecked with other parameters`);
+      const kept = new URL(page.url());
+      if (kept.search !== "?foo=1&show=streetart" || kept.hash !== "#top") errors.push(`${label}: URL ${kept.search}${kept.hash} after the toggle, expected ?foo=1&show=streetart#top`);
+
       // ?show=fonts at load; the language switcher keeps it (D10).
       await page.goto(`${url}?show=fonts`, { waitUntil: "load" });
       await waitForMap(page);
@@ -635,6 +660,9 @@ async function checkToggle(browser, baseUrl, { locale, prefix }) {
         .waitForFunction(() => Number(document.getElementById("site-map").dataset.renderedFonts) > 0, null, { timeout: 15000 })
         .catch(() => errors.push(`${label}: no font pin on screen after showing fonts while located`));
       const both = nearestPins(data, NANTES);
+      // The case only tells the two states apart while a font pin is the
+      // nearest overall and street art the nearest without fonts.
+      if (both[0].category !== "fonts" || located.nearest[0].category !== "streetart") errors.push(`${label}: from Nantes the nearest pin is ${both[0].category} and the nearest street art ${located.nearest[0].category}: pick another position for this case`);
       const expected = data.locate.nearest.replace("{distance}", formatDistance(both[0].m, locale));
       const text = await message(page);
       if (text !== expected) errors.push(`${label}: after showing fonts while located, message "${text}", expected "${expected}"`);
@@ -644,7 +672,7 @@ async function checkToggle(browser, baseUrl, { locale, prefix }) {
       // D6: location revoked after the first position.
       await context.clearPermissions();
       await context.setGeolocation(NANTES_MOVED);
-      await waitForDataset(page, "locate", "unavailable", 10000).catch(() => errors.push(`${label}: a revoked location did not stop near me (state "${after.locate}")`));
+      await waitForDataset(page, "locate", "unavailable", 10000).catch(async () => errors.push(`${label}: a revoked location did not stop near me (state "${(await dataset(page)).locate}")`));
       const revoked = await dataset(page);
       if (revoked.dot) errors.push(`${label}: the dot stays after the location was revoked`);
       if ((await message(page)) !== data.locate.unavailable) errors.push(`${label}: no "${data.locate.unavailable}" after the location was revoked`);
@@ -687,7 +715,9 @@ async function checkFallback(browser, baseUrl, { locale, prefix }) {
       const hrefs = await fallback.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
       for (const href of [`/${prefix}streetart/`, `/${prefix}fonts/`]) if (!hrefs.includes(href)) errors.push(`${locale} fallback: no link to ${href} (${hrefs.join(", ")})`);
     }
-    console.log(`${locale}: fallback shown with the tile host blocked`);
+    const boxes = await page.locator(".map-legend input[data-category]").evaluateAll((els) => els.map((el) => getComputedStyle(el).visibility));
+    if (boxes.some((v) => v !== "hidden")) errors.push(`${locale} fallback: the legend check boxes are shown (${boxes.join(", ")})`);
+    console.log(`${locale}: fallback shown with the tile host blocked, no check box`);
   } catch (error) {
     errors.push(`${locale} fallback: ${error.message.split("\n")[0]}`);
   } finally {

@@ -104,7 +104,7 @@ Check (`check-map.mjs`, permission granted, 390 and 1440 px): position in Nantes
 Must not break: every phase 1 assertion of `check-map.mjs`, `check-artist-map.mjs` (shared loader).
 
 **PR 2 — Category toggle.** Mockup approved (D8, option B). Also carries the D6 code 1 change from the review of PR 1.
-Files: `src/components/MapPage.astro` (legend buttons), `src/lib/site-map-client.ts` (layer visibility, `?show=`, near me on shown pins), `src/components/LanguageSwitcher.astro` (carry `show`), `src/i18n/ui.ts` (labels, changelog line), `scripts/check-map.mjs`.
+Files: `src/components/MapPage.astro` (legend check boxes), `src/lib/site-map-client.ts` (layer visibility, `?show=`, near me on shown pins), `src/components/LanguageSwitcher.astro` (carry `show`), `src/i18n/ui.ts` (labels, changelog line), `scripts/check-map.mjs`.
 Check: a click on the fonts check box hides the fonts layers (`data-rendered-fonts` 0, the box unchecked, URL `?show=streetart`); the street-art toggle is then disabled; `/map/?show=fonts` opens with street art hidden; the language switcher link of `/map/?show=fonts` ends with `?show=fonts`; both toggles work with the keyboard; with fonts hidden and a position in Nantes, near me frames the 3 nearest street-art pins (D15).
 Must not break: rendered totals equal data when both are shown; gallery links in the legend; PR 1 checks.
 

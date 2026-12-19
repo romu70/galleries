@@ -551,6 +551,9 @@ function addToggle(map: MapInstance, section: HTMLElement, shown: Shown, onChang
     });
   }
   apply();
+  // An unknown `?show=` value leaves both shown: drop it, so the language
+  // switcher does not carry it (D10).
+  writeUrl();
 }
 
 export async function initSiteMap(section: HTMLElement, data: SiteMapData): Promise<void> {
