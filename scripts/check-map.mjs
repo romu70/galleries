@@ -40,9 +40,11 @@ const TILE_HOST = "tiles.openfreemap.org";
 const WIDTHS = [390, 768, 1200, 1440];
 const HEIGHT = 800;
 const MAX_GZIP = 50_000; // phase 2 D17
-const NANTES = { latitude: 47.2184, longitude: -1.5536 };
-const NANTES_MOVED = { latitude: 47.2193, longitude: -1.5536 }; // 100 m north
-const BERLIN = { latitude: 52.52, longitude: 13.405 };
+const NANTES = { latitude: 47.2184, longitude: -1.5536, accuracy: 40 };
+const NANTES_MOVED = { latitude: 47.2193, longitude: -1.5536, accuracy: 40 }; // 100 m north
+const BERLIN = { latitude: 52.52, longitude: 13.405, accuracy: 40 };
+const BUBBLE_SHIFT = 18; // site-map-client.ts: pins drawn aside below zoom 16
+const PIN_RADIUS = 10; // a pin's drawn half-size, outline included
 const LOCALES = [
   { locale: "en", prefix: "" },
   { locale: "fr", prefix: "fr/" },
@@ -273,8 +275,9 @@ function formatDistance(m, locale) {
 
 function nearestPins(data, position) {
   const here = [position.longitude, position.latitude];
-  return [...data.streetart.features, ...data.fonts.features]
-    .map((feature) => ({ pin: feature.geometry.coordinates, m: metres(here, feature.geometry.coordinates) }))
+  const all = [...data.streetart.features.map((f) => ["streetart", f]), ...data.fonts.features.map((f) => ["fonts", f])];
+  return all
+    .map(([category, feature]) => ({ category, pin: feature.geometry.coordinates, m: metres(here, feature.geometry.coordinates) }))
     .sort((a, b) => a.m - b.m)
     .slice(0, 3);
 }
@@ -303,7 +306,91 @@ async function locateAndCheck(page, data, position, locale, label) {
   });
   const dot = state.dot.split(",").map(Number);
   if (Math.abs(dot[0] - position.longitude) > 1e-5 || Math.abs(dot[1] - position.latitude) > 1e-5) errors.push(`${label}: dot at ${state.dot}`);
+  errors.push(...(await checkDrawn(page, state, position, nearest, label)));
   return { errors, nearest, state };
+}
+
+// The halo's drawn radius: on a screenshot around the dot, how far the blue
+// tint (blue well above red) reaches from the centre, median of 4 directions.
+async function haloOnScreen(page, x, y, expected) {
+  const box = await page.locator("#site-map .site-map-canvas").boundingBox();
+  const reach = Math.ceil(expected * 1.5) + 20;
+  const clip = { x: box.x + x - reach, y: box.y + y - reach, width: 2 * reach, height: 2 * reach };
+  const png = (await page.screenshot({ clip })).toString("base64");
+  return page.evaluate(async ({ png, reach }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const scale = image.width / (2 * reach);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    const tinted = (px, py) => {
+      const i = (Math.round(py * scale) * image.width + Math.round(px * scale)) * 4;
+      return pixels[i + 2] - pixels[i] > 15;
+    };
+    const radii = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([ux, uy]) => {
+      let r = 13; // past the dot and its white outline
+      while (r < reach - 1 && tinted(reach + ux * (r + 1), reach + uy * (r + 1))) r++;
+      return r;
+    });
+    radii.sort((a, b) => a - b);
+    return (radii[1] + radii[2]) / 2;
+  }, { png, reach });
+}
+
+// Web Mercator y of a latitude, for screen positions from the view's bounds.
+const mercatorY = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+
+// What is drawn: the dot where the position is, a halo of the accuracy's
+// radius, and the 3 nearest pins clear of the message, the buttons and the
+// attribution (D5, D6, D7).
+async function checkDrawn(page, state, position, nearest, label) {
+  const errors = [];
+  const [w, s, e, n] = state.bounds.split(",").map(Number);
+  const zoom = Number(state.zoom);
+  const boxes = await page.evaluate(() => {
+    const canvas = document.querySelector("#site-map .site-map-canvas").getBoundingClientRect();
+    const rel = (el) => {
+      const r = el?.getBoundingClientRect();
+      return r && r.width > 0 ? { left: r.left - canvas.left, top: r.top - canvas.top, right: r.right - canvas.left, bottom: r.bottom - canvas.top } : null;
+    };
+    const message = document.querySelector("#site-map .site-map-message");
+    return {
+      width: canvas.width,
+      height: canvas.height,
+      covers: [
+        ["the message", message.hidden ? null : rel(message)],
+        ["the buttons", rel(document.querySelector("#site-map .maplibregl-ctrl-top-right"))],
+        ["the attribution", rel(document.querySelector("#site-map .maplibregl-ctrl-bottom-right"))],
+      ].filter(([, box]) => box),
+    };
+  });
+  const screen = ([lng, lat]) => ({
+    x: ((lng - w) / (e - w)) * boxes.width,
+    y: ((mercatorY(n) - mercatorY(lat)) / (mercatorY(n) - mercatorY(s))) * boxes.height,
+  });
+  const expectedDot = screen([position.longitude, position.latitude]);
+  if (state.dotDrawn !== "true") errors.push(`${label}: no dot drawn at the position (query found nothing)`);
+  const [dx, dy] = (state.dotScreen || "NaN,NaN").split(",").map(Number);
+  if (!(Math.abs(dx - expectedDot.x) <= 2 && Math.abs(dy - expectedDot.y) <= 2)) errors.push(`${label}: dot drawn at ${state.dotScreen}, expected ${Math.round(expectedDot.x)},${Math.round(expectedDot.y)}`);
+  // Accuracy in metres over metres per pixel at this zoom (512 px world).
+  const halo = position.accuracy / ((2 * Math.PI * 6378137 * Math.cos((position.latitude * Math.PI) / 180)) / 512 / 2 ** zoom);
+  const drawn = await haloOnScreen(page, dx, dy, halo);
+  // Below the dot's own size the halo is hidden under it: nothing to measure.
+  if (halo > 16 && !(Math.abs(drawn - halo) <= Math.max(3, halo * 0.08))) errors.push(`${label}: halo radius ${drawn} px, expected ${halo.toFixed(1)} px for ${position.accuracy} m at zoom ${zoom}`);
+  nearest.forEach(({ pin, category }, i) => {
+    const p = screen(pin);
+    if (zoom < 16) p.x += category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT;
+    if (p.x < PIN_RADIUS || p.y < PIN_RADIUS || p.x > boxes.width - PIN_RADIUS || p.y > boxes.height - PIN_RADIUS) errors.push(`${label}: nearest pin ${i + 1} is drawn at ${Math.round(p.x)},${Math.round(p.y)}, at the map's edge`);
+    for (const [name, box] of boxes.covers) {
+      if (p.x > box.left - PIN_RADIUS && p.x < box.right + PIN_RADIUS && p.y > box.top - PIN_RADIUS && p.y < box.bottom + PIN_RADIUS) errors.push(`${label}: nearest pin ${i + 1} at ${Math.round(p.x)},${Math.round(p.y)} is under ${name}`);
+    }
+  });
+  return errors;
 }
 
 async function checkNearMe(browser, baseUrl, { locale, prefix }) {
@@ -317,7 +404,7 @@ async function checkNearMe(browser, baseUrl, { locale, prefix }) {
     const requests = [];
     const context = await browser.newContext({ viewport: { width, height }, permissions: ["geolocation"], geolocation: NANTES, locale });
     const page = await context.newPage();
-    page.on("request", (request) => requests.push(request.url()));
+    page.on("request", (request) => requests.push(`${request.url()} ${request.postData() ?? ""}`));
     const pageErrors = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
     try {
@@ -345,6 +432,7 @@ async function checkNearMe(browser, baseUrl, { locale, prefix }) {
       nantes.nearest.forEach(({ pin }, i) => {
         if (!inBounds(movedBounds, pin)) errors.push(`${label}: after the move, nearest pin ${i + 1} left the view`);
       });
+      if (moved.dotDrawn !== "true") errors.push(`${label}: after the move, no dot drawn`);
       const movedText = await message(page);
       if (movedText !== data.locate.nearest.replace("{distance}", formatDistance(nantes.nearest[0].m, locale))) errors.push(`${label}: after the move, message "${movedText}"`);
 
@@ -364,9 +452,11 @@ async function checkNearMe(browser, baseUrl, { locale, prefix }) {
       await page.locator("#site-map .site-map-locate").click();
       await waitForDataset(page, "locate", "off");
 
-      // D4: no request URL holds the coordinates.
+      // D4: no request URL or body holds the coordinates, written in full or
+      // cut to 2 decimals.
+      const cut = (value) => (Math.trunc(value * 100) / 100).toFixed(2);
       for (const position of [NANTES, NANTES_MOVED, BERLIN]) {
-        const needles = [position.latitude.toFixed(3), position.longitude.toFixed(3)];
+        const needles = [position.latitude, position.longitude].flatMap((value) => [String(value), cut(value)]);
         const leak = requests.find((request) => needles.some((needle) => request.includes(needle)));
         if (leak) errors.push(`${label}: a request URL holds the coordinates: ${leak}`);
       }
@@ -406,6 +496,15 @@ async function checkNearMeUnavailable(browser, baseUrl, { locale, prefix }) {
         const data = await page.evaluate(() => JSON.parse(document.getElementById("site-map-data").textContent));
         const before = await dataset(page);
         const button = page.locator("#site-map .site-map-locate");
+        if (name === "no position") {
+          // A press while waiting stops: no message, not pressed.
+          await button.click();
+          await waitForDataset(page, "locate", "waiting", 5000).catch(() => errors.push(`${label}: no "waiting" state after a press`));
+          await button.click();
+          await waitForDataset(page, "locate", "off", 5000).catch(() => errors.push(`${label}: a press while waiting did not stop`));
+          if ((await message(page)) !== null) errors.push(`${label}: a message shows after a press while waiting`);
+          if ((await button.getAttribute("aria-pressed")) !== "false") errors.push(`${label}: aria-pressed is not false after a press while waiting`);
+        }
         const start = Date.now();
         await button.click();
         // The client waits up to 20 s for a first position (its timeout).
@@ -419,6 +518,14 @@ async function checkNearMeUnavailable(browser, baseUrl, { locale, prefix }) {
         if (await button.isDisabled()) errors.push(`${label}: the button is disabled`);
         if ((await button.getAttribute("aria-pressed")) !== "false") errors.push(`${label}: aria-pressed is not false`);
         if (after.dot) errors.push(`${label}: a dot is shown at ${after.dot}`);
+        if (name === "refused") {
+          // The button stays usable: a new press asks again, and fails again.
+          const attempt = Number(after.locateAttempt);
+          await button.click();
+          await waitForDataset(page, "locateAttempt", String(attempt + 1), 5000).catch(() => errors.push(`${label}: a second press after the refusal did not ask again`));
+          await waitForDataset(page, "locate", "unavailable", 5000).catch(() => errors.push(`${label}: a second press after the refusal did not end "unavailable"`));
+          if ((await message(page)) !== data.locate.unavailable) errors.push(`${label}: no message after the second press`);
+        }
         if (width === 390) {
           await page.locator('#site-map .site-map-message a[href="#about-position"]').click();
           await page.waitForTimeout(500);
