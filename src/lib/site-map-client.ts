@@ -1,4 +1,5 @@
-// Browser side of the map of every photo (docs/map-plan.md, PR 3 and 4).
+// Browser side of the map of every photo (docs/map-plan.md, PR 3 and 4;
+// near me: docs/map-phase2-plan.md, PR 1).
 // Street art as circles, fonts as diamonds (D4, D5), each category in its own
 // clustered source so a bubble keeps its shape and colour (D6). Pins are drawn
 // by the map, not as DOM markers (D8); a click on a pin opens its popup (D7).
@@ -26,6 +27,7 @@ export interface SiteMapData {
   streetart: PinFeatureCollection;
   fonts: PinFeatureCollection;
   maplibreLocale: Record<string, string>;
+  locate: { label: string; nearest: string; unavailable: string; noPin: string };
 }
 
 // D4, D5: the legend in MapPage.astro uses the same values.
@@ -54,6 +56,7 @@ const categoryOf = (layerId: string): Category => (layerId.startsWith("fonts") ?
 const shiftOf = (category: Category) => (category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT);
 
 type MapInstance = InstanceType<MapLibre["Map"]>;
+type LngLat = [number, number];
 
 // Coordinates of a point feature from a query or an event (both sources hold points only).
 function pointOf(feature: { geometry: unknown }): [number, number] {
@@ -292,10 +295,172 @@ function report(map: MapInstance, section: HTMLElement): void {
     section.dataset[`rendered${category === "streetart" ? "Streetart" : "Fonts"}`] = String(total);
   }
   section.dataset.zoom = map.getZoom().toFixed(2);
+  const center = map.getCenter();
+  section.dataset.center = `${center.lng.toFixed(6)},${center.lat.toFixed(6)}`;
+  section.dataset.bounds = map
+    .getBounds()
+    .toArray()
+    .flat()
+    .map((value) => value.toFixed(6))
+    .join(",");
   section.dataset.bubble = bubble ?? "";
   section.dataset.pinStreetart = reachable.streetart ?? "";
   section.dataset.pinFonts = reachable.fonts ?? "";
   section.dataset.state = "ready";
+}
+
+// Near me (phase 2 D5–D7, D15) ------------------------------------------------
+
+const DOT_COLOUR = "#1a73e8";
+const NEAREST_FRAMED = 3;
+const EARTH_RADIUS = 6371008.8; // metres, mean radius
+const LOCATE_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>';
+
+export function distanceInMetres([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): number {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLng = (lng2 - lng1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+// D7: metres under 1 km, km with one decimal above, in the page's number format.
+function formatDistance(metres: number, locale: string): string {
+  if (metres < 1000) return new Intl.NumberFormat(locale, { style: "unit", unit: "meter", maximumFractionDigits: 0 }).format(metres);
+  return new Intl.NumberFormat(locale, { style: "unit", unit: "kilometer", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(metres / 1000);
+}
+
+// D15: the pins currently shown (both categories until the toggle of PR 2).
+function shownPins(data: SiteMapData): LngLat[] {
+  return [...data.streetart.features, ...data.fonts.features].map((feature) => pointOf(feature));
+}
+
+// The accuracy circle in pixels at every zoom: metres / (metres per pixel).
+function haloRadius(accuracy: number, lat: number) {
+  const metresPerPixelAtZoom0 = (2 * Math.PI * 6378137 * Math.cos((lat * Math.PI) / 180)) / 512;
+  return ["interpolate", ["exponential", 2], ["zoom"], 0, accuracy / metresPerPixelAtZoom0, 22, (accuracy / metresPerPixelAtZoom0) * 2 ** 22];
+}
+
+// D5: an own button and dot, not MapLibre's GeolocateControl (it re-centres on
+// every position and disables its button after a refusal). The dot follows
+// the position; the map is framed once, after the first position (D6).
+function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): void {
+  const locale = document.documentElement.lang || "en";
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const message = section.querySelector<HTMLElement>(".site-map-message");
+  const messageText = section.querySelector<HTMLElement>(".site-map-message-text");
+  const empty = { type: "FeatureCollection" as const, features: [] };
+
+  map.addSource("position", { type: "geojson", data: empty });
+  map.addLayer({ id: "position-halo", type: "circle", source: "position", paint: { "circle-color": DOT_COLOUR, "circle-opacity": 0.18, "circle-radius": 0 } });
+  map.addLayer({
+    id: "position-dot",
+    type: "circle",
+    source: "position",
+    paint: { "circle-color": DOT_COLOUR, "circle-radius": 8, "circle-stroke-width": 3, "circle-stroke-color": "#ffffff" },
+  });
+  const source = map.getSource<import("maplibre-gl").GeoJSONSource>("position")!;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "site-map-locate";
+  button.title = data.locate.label;
+  button.setAttribute("aria-label", data.locate.label);
+  button.setAttribute("aria-pressed", "false");
+  button.innerHTML = LOCATE_ICON;
+  const group = document.createElement("div");
+  group.className = "maplibregl-ctrl maplibregl-ctrl-group";
+  group.append(button);
+  map.addControl({ onAdd: () => group, onRemove: () => group.remove() }, "top-right");
+
+  const attribution = () => section.querySelector(".maplibregl-ctrl-bottom-right")?.getBoundingClientRect().height ?? 0;
+  const show = (text: string) => {
+    if (!message || !messageText) return;
+    section.style.setProperty("--site-map-message-bottom", `${Math.round(attribution()) + 8}px`);
+    messageText.textContent = text;
+    message.hidden = false;
+  };
+  const hide = () => {
+    if (message) message.hidden = true;
+    if (messageText) messageText.textContent = "";
+  };
+
+  let watch: number | undefined;
+  let framed = false;
+  const setState = (state: "off" | "waiting" | "on" | "unavailable") => {
+    section.dataset.locate = state;
+    button.setAttribute("aria-pressed", String(state === "waiting" || state === "on"));
+  };
+  const stop = () => {
+    if (watch !== undefined) navigator.geolocation.clearWatch(watch);
+    watch = undefined;
+    framed = false;
+    source.setData(empty);
+    section.dataset.dot = "";
+  };
+  setState("off");
+
+  const onPosition = (position: GeolocationPosition) => {
+    const here: LngLat = [position.coords.longitude, position.coords.latitude];
+    source.setData({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: here } });
+    map.setPaintProperty("position-halo", "circle-radius", haloRadius(position.coords.accuracy, here[1]) as never);
+    section.dataset.dot = `${here[0].toFixed(6)},${here[1].toFixed(6)}`;
+    if (framed) return; // D6: later positions move the dot only
+    framed = true;
+
+    const nearest = shownPins(data)
+      .map((pin) => ({ pin, metres: distanceInMetres(here, pin) }))
+      .sort((a, b) => a.metres - b.metres)
+      .slice(0, NEAREST_FRAMED);
+    if (nearest.length === 0) {
+      show(data.locate.noPin);
+      setState("on");
+      return;
+    }
+    show(data.locate.nearest.replace("{distance}", formatDistance(nearest[0].metres, locale)));
+    const points = [here, ...nearest.map((n) => n.pin)];
+    const lngs = points.map((p) => p[0]);
+    const lats = points.map((p) => p[1]);
+    // Clear of the zoom and locate buttons (right), the message and the
+    // attribution (bottom); pins are drawn up to 18 px aside below zoom 16.
+    const bottom = attribution() + (message?.offsetHeight ?? 0) + 40;
+    map.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      { padding: { top: 48, right: 64, bottom, left: 48 }, maxZoom: MAX_ZOOM_ON_OPEN, duration: reduceMotion ? 0 : 800 },
+    );
+    map.once("idle", () => {
+      if (watch !== undefined) setState("on");
+    });
+  };
+
+  // D6: before a first position, an error shows the message and stops; the
+  // map does not move. After it, errors (no position, timeout) are ignored.
+  const onError = () => {
+    if (framed) return;
+    stop();
+    show(data.locate.unavailable);
+    setState("unavailable");
+  };
+
+  button.addEventListener("click", () => {
+    if (watch !== undefined) {
+      stop();
+      hide();
+      setState("off");
+      return;
+    }
+    hide();
+    if (!("geolocation" in navigator)) {
+      onError();
+      return;
+    }
+    setState("waiting");
+    watch = navigator.geolocation.watchPosition(onPosition, onError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  });
 }
 
 export async function initSiteMap(section: HTMLElement, data: SiteMapData): Promise<void> {
@@ -356,6 +521,7 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
       return;
     }
     handleClicks(map, maplibregl, data);
+    addNearMe(map, section, data);
     map.on("idle", () => report(map, section));
   });
 }

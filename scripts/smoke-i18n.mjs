@@ -82,9 +82,10 @@ const EN_PAGES = [
   ["/streetart", ["<title>Street Art</title>", 'id="items-grid"', 'alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "See on the map", ">unknown</span>", 'aria-label="About Ador"']],
   // Fonts: the tag is a style, not an artist (docs/photo-pages-plan.md, decision 15).
   ["/fonts", ["<title>Fonts</title>", 'id="items-grid"', ">Style<", " lettering, "], ['alt="Work by ', ">Artist<", ">Artists<"]],
-  ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", "Added a French version of the site, with a language switcher", 'href="https://astro.build"', "This site sets no cookies", 'href="https://openfreemap.org"', 'href="https://rsms.me/inter/"', "Added a map of all photos"]],
+  ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", "Added a French version of the site, with a language switcher", 'href="https://astro.build"', "This site sets no cookies", 'href="https://openfreemap.org"', 'href="https://rsms.me/inter/"', "Added a map of all photos", "uses your position only in your browser", "Find my location” on the map"]],
   // Map of every photo (docs/map-plan.md, PR 3).
-  ["/map", ["<title>Map</title>", 'id="site-map"', 'aria-label="Map of every photo"', "The map could not be loaded."]],
+  // Phase 2 D22 (docs/map-phase2-plan.md): the section below the map.
+  ["/map", ["<title>Map</title>", 'id="site-map"', 'aria-label="Map of every photo"', "The map could not be loaded.", "About your position", "If you refused location", "the site never sends or stores it"]],
   ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist", ">Artist<", "Based in Nantes", "Website", "Last photo"]],
 ];
 // RSS feeds are XML, not HTML pages: no lang attribute, English content only (plan F6).
@@ -103,10 +104,10 @@ const FR_PAGES = [
   ["/fr/fonts", ["<title>Typo</title>", 'id="items-grid"', ">Style<", 'alt="Lettrage '], ["<title>Fonts</title>", 'alt="Œuvre de ', ">Artiste<", ">Artistes<", " lettering, "]],
   [
     "/fr/about",
-    ["<title>À propos</title>", "Bienvenue sur mon site de galeries.", "Mises à jour", "Ajout de la navigation au clavier", "Ajout d'une version française du site, avec un sélecteur de langue", 'href="https://astro.build"', "Ce site ne dépose aucun cookie", 'href="https://openfreemap.org"'],
-    ["Welcome to my galleries web site.", "Changelog<", "Added new street arts", "Added a French version", "This site sets no cookies", "map tiles on artist pages"],
+    ["<title>À propos</title>", "Bienvenue sur mon site de galeries.", "Mises à jour", "Ajout de la navigation au clavier", "Ajout d'une version française du site, avec un sélecteur de langue", 'href="https://astro.build"', "Ce site ne dépose aucun cookie", 'href="https://openfreemap.org"', "utilise votre position uniquement dans votre navigateur", "Me localiser"],
+    ["Welcome to my galleries web site.", "Changelog<", "Added new street arts", "Added a French version", "This site sets no cookies", "map tiles on artist pages", "uses your position only", "Find my location"],
   ],
-  ["/fr/map", ["<title>Carte</title>", 'id="site-map"', 'aria-label="Carte de toutes les photos"', "La carte n'a pas pu être chargée."], ["Map of every photo", "The map could not be loaded.", " places<"]],
+  ["/fr/map", ["<title>Carte</title>", 'id="site-map"', 'aria-label="Carte de toutes les photos"', "La carte n'a pas pu être chargée.", "À propos de votre position", "Si vous avez refusé la localisation", "le site ne l'envoie ni ne l'enregistre"], ["Map of every photo", "The map could not be loaded.", " places<", "About your position", "If you refused location"]],
   [
     "/fr/artists/ador",
     ["<title>Ador</title>", ">Artiste<", "Basé.e à Nantes", "Site web", "Dernière photo", "Ador est un street artiste français"],
