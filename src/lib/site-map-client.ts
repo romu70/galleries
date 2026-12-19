@@ -326,8 +326,10 @@ export function distanceInMetres([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): nu
 }
 
 // D7: metres under 1 km, km with one decimal above, in the page's number format.
+// Rounded first, so 999.6 m reads "1.0 km", not "1,000 m".
 function formatDistance(metres: number, locale: string): string {
-  if (metres < 1000) return new Intl.NumberFormat(locale, { style: "unit", unit: "meter", maximumFractionDigits: 0 }).format(metres);
+  const rounded = Math.round(metres);
+  if (rounded < 1000) return new Intl.NumberFormat(locale, { style: "unit", unit: "meter", maximumFractionDigits: 0 }).format(rounded);
   return new Intl.NumberFormat(locale, { style: "unit", unit: "kilometer", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(metres / 1000);
 }
 
@@ -374,10 +376,14 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): v
   group.append(button);
   map.addControl({ onAdd: () => group, onRemove: () => group.remove() }, "top-right");
 
-  const attribution = () => section.querySelector(".maplibregl-ctrl-bottom-right")?.getBoundingClientRect().height ?? 0;
+  const attributionBox = section.querySelector(".maplibregl-ctrl-bottom-right");
+  const attribution = () => attributionBox?.getBoundingClientRect().height ?? 0;
+  // Above the attribution, which wraps again when the map is resized.
+  const place = () => section.style.setProperty("--site-map-message-bottom", `${Math.round(attribution()) + 8}px`);
+  if (attributionBox) new ResizeObserver(place).observe(attributionBox);
   const show = (text: string) => {
     if (!message || !messageText) return;
-    section.style.setProperty("--site-map-message-bottom", `${Math.round(attribution()) + 8}px`);
+    place();
     messageText.textContent = text;
     message.hidden = false;
   };
@@ -388,6 +394,8 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): v
 
   let watch: number | undefined;
   let framed = false;
+  let here: LngLat | undefined;
+  let attempts = 0;
   const setState = (state: "off" | "waiting" | "on" | "unavailable") => {
     section.dataset.locate = state;
     button.setAttribute("aria-pressed", String(state === "waiting" || state === "on"));
@@ -396,21 +404,35 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): v
     if (watch !== undefined) navigator.geolocation.clearWatch(watch);
     watch = undefined;
     framed = false;
+    here = undefined;
     source.setData(empty);
     section.dataset.dot = "";
   };
   setState("off");
 
+  // For check-map.mjs, on each idle: where the dot is drawn, and whether a
+  // query finds the dot layer there. The halo is measured on a screenshot.
+  map.on("idle", () => {
+    if (!here) {
+      section.dataset.dotDrawn = section.dataset.dotScreen = "";
+      return;
+    }
+    const { x, y } = map.project(here);
+    section.dataset.dotDrawn = String(map.queryRenderedFeatures([x, y], { layers: ["position-dot"] }).length > 0);
+    section.dataset.dotScreen = `${Math.round(x)},${Math.round(y)}`;
+  });
+
   const onPosition = (position: GeolocationPosition) => {
-    const here: LngLat = [position.coords.longitude, position.coords.latitude];
+    here = [position.coords.longitude, position.coords.latitude];
     source.setData({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: here } });
     map.setPaintProperty("position-halo", "circle-radius", haloRadius(position.coords.accuracy, here[1]) as never);
     section.dataset.dot = `${here[0].toFixed(6)},${here[1].toFixed(6)}`;
     if (framed) return; // D6: later positions move the dot only
     framed = true;
 
+    const from = here;
     const nearest = shownPins(data)
-      .map((pin) => ({ pin, metres: distanceInMetres(here, pin) }))
+      .map((pin) => ({ pin, metres: distanceInMetres(from, pin) }))
       .sort((a, b) => a.metres - b.metres)
       .slice(0, NEAREST_FRAMED);
     if (nearest.length === 0) {
@@ -419,7 +441,7 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): v
       return;
     }
     show(data.locate.nearest.replace("{distance}", formatDistance(nearest[0].metres, locale)));
-    const points = [here, ...nearest.map((n) => n.pin)];
+    const points = [from, ...nearest.map((n) => n.pin)];
     const lngs = points.map((p) => p[0]);
     const lats = points.map((p) => p[1]);
     // Clear of the zoom and locate buttons (right), the message and the
@@ -432,8 +454,11 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): v
       ],
       { padding: { top: 48, right: 64, bottom, left: 48 }, maxZoom: MAX_ZOOM_ON_OPEN, duration: reduceMotion ? 0 : 800 },
     );
+    // Only for the watch that framed: a stop and a new press before this
+    // idle would otherwise read "on" while the new watch is still waiting.
+    const framedBy = watch;
     map.once("idle", () => {
-      if (watch !== undefined) setState("on");
+      if (watch !== undefined && watch === framedBy) setState("on");
     });
   };
 
@@ -454,6 +479,7 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): v
       return;
     }
     hide();
+    section.dataset.locateAttempt = String(++attempts);
     if (!("geolocation" in navigator)) {
       onError();
       return;
@@ -496,8 +522,8 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
       // D15: framed on the pins of both categories.
       bounds: data.bounds,
       fitBoundsOptions: { padding: 48, maxZoom: MAX_ZOOM_ON_OPEN },
-      // D14: the page does not scroll, so plain gestures move the map. North
-      // stays up.
+      // D14: plain gestures move the map (the page scrolls only below it,
+      // to the section of phase 2 D22). North stays up.
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
