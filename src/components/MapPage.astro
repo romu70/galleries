@@ -72,6 +72,13 @@ const data = {
     "AttributionControl.ToggleAttribution": t("artistMap.toggleAttribution"),
     "AttributionControl.MapFeedback": t("artistMap.mapFeedback"),
   },
+  // Near me (docs/map-phase2-plan.md, PR 1, D21): strings the client fills in.
+  locate: {
+    label: t("map.locate"),
+    nearest: t("map.locate.nearest"),
+    unavailable: t("map.locate.unavailable"),
+    noPin: t("map.locate.noPin"),
+  },
 };
 ---
 
@@ -93,6 +100,13 @@ const data = {
     </ul>
     <section id="site-map" class="site-map" aria-label={t("map.label")}>
       <div class="site-map-canvas"></div>
+      {/* Phase 2 D7: one line over the bottom of the map, filled by the client. */}
+      <div class="site-map-status" role="status">
+        <p class="site-map-message" hidden>
+          <span class="site-map-message-text"></span>
+          <a href="#about-position">{t("map.locate.aboutLink")}</a>
+        </p>
+      </div>
       {/* D16: shown instead of the map when it cannot start. */}
       <div class="site-map-fallback" hidden>
         <p>{t("map.fallback")}</p>
@@ -110,6 +124,12 @@ const data = {
           </p>
         </div>
       </noscript>
+    </section>
+    {/* Phase 2 D22: below the map, rendered at build time. */}
+    <section id="about-position" class="about-position" aria-labelledby="about-position-title">
+      <h2 id="about-position-title">{t("map.locate.aboutTitle")}</h2>
+      <p>{t("map.locate.howTo")}</p>
+      <p>{t("map.locate.privacy")}</p>
     </section>
   </div>
   <script type="application/json" id="site-map-data" set:html={JSON.stringify(data)}></script>
@@ -229,6 +249,76 @@ const data = {
   .site-map-canvas {
     width: 100%;
     height: 100%;
+  }
+
+  /* Phase 2 D7: over the bottom of the map, above the attribution (its
+     bottom is set by site-map-client.ts from the attribution's height). */
+  .site-map-message {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: var(--site-map-message-bottom, 48px);
+    z-index: 2;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #1f1f1f;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+    color: #fff;
+    font-size: 0.9rem;
+  }
+
+  .site-map-message[hidden] {
+    display: none;
+  }
+
+  .site-map-message a {
+    display: inline-block;
+    margin-left: 0.5rem;
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .site-map-message a:focus-visible,
+  .site-map :global(.site-map-locate:focus-visible) {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  /* Phase 2 D5: the button under the zoom buttons; blue while it follows the
+     position. The dot's colour in site-map-client.ts. */
+  .site-map :global(.site-map-locate) {
+    color: #333;
+  }
+
+  .site-map :global(.site-map-locate[aria-pressed="true"]) {
+    color: #1a73e8;
+  }
+
+  .site-map :global(.site-map-locate svg) {
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: auto;
+  }
+
+  /* Phase 2 D22: the page scrolls below the map to this section only. */
+  .about-position {
+    max-width: 40rem;
+    padding: 1.5rem 0 2rem;
+    color: #fff;
+    font-size: 0.95rem;
+  }
+
+  .about-position h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.1rem;
+  }
+
+  .about-position p {
+    margin: 0 0 0.5rem;
+    color: #e0e0e0;
   }
 
   .site-map-fallback {

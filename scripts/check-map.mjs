@@ -13,7 +13,17 @@
 //   exists in dist/, one popup per pin; a click on a pin of each category
 //   opens its popup (count, place, photos newest first, links), the focus
 //   goes into it, and Escape closes it (D7);
-// - with the style unreachable, the message and both gallery links show (D16).
+// - with the style unreachable, the message and both gallery links show (D16);
+// - phase 2 PR 1 (docs/map-phase2-plan.md), near me, at 390 x 800 and
+//   1440 x 900: a position in Nantes frames the 3 nearest pins and names the
+//   nearest distance; a move of 100 m moves the dot only (D5, D6); a second
+//   press removes the dot; a position in Berlin gives km; a refusal, and no
+//   position, show "Location not available" and leave the map where it was
+//   (D6, D7); the message's link scrolls to the section below the map (D22);
+//   no request URL holds the coordinates (D4);
+// - the map's bottom is 1rem above the viewport's bottom, and only the
+//   "About your position" section lies below it (phase 1 D14, phase 2 D22);
+// - dist/map/index.html and dist/fr/map/index.html are under 50 KB gzip (D17).
 // Needs network access to tiles.openfreemap.org.
 //
 // Usage: npm run build && node scripts/check-map.mjs
@@ -22,12 +32,17 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import zlib from "node:zlib";
 import { chromium } from "playwright";
 
 const DIST = path.join(process.cwd(), "dist");
 const TILE_HOST = "tiles.openfreemap.org";
 const WIDTHS = [390, 768, 1200, 1440];
 const HEIGHT = 800;
+const MAX_GZIP = 50_000; // phase 2 D17
+const NANTES = { latitude: 47.2184, longitude: -1.5536 };
+const NANTES_MOVED = { latitude: 47.2193, longitude: -1.5536 }; // 100 m north
+const BERLIN = { latitude: 52.52, longitude: 13.405 };
 const LOCALES = [
   { locale: "en", prefix: "" },
   { locale: "fr", prefix: "fr/" },
@@ -117,9 +132,7 @@ async function checkMap(browser, baseUrl, { locale, prefix }) {
       if (Number(state.renderedStreetart) !== pins.streetart) errors.push(`${label}: ${state.renderedStreetart} street-art pins on screen (bubbles counted), ${pins.streetart} in the data`);
       if (Number(state.renderedFonts) !== pins.fonts) errors.push(`${label}: ${state.renderedFonts} font pins on screen (bubbles counted), ${pins.fonts} in the data`);
 
-      const size = await page.evaluate(() => ({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight, iw: innerWidth, ih: innerHeight }));
-      if (size.w > size.iw) errors.push(`${label}: page scrolls horizontally (${size.w} px wide)`);
-      if (size.h > size.ih + 1) errors.push(`${label}: page scrolls vertically (${size.h} px tall for ${size.ih} px)`);
+      errors.push(...(await checkLayout(page, label)));
 
       const legend = await page.locator(".map-legend li").evaluateAll((items) => items.map((li) => ({ text: li.textContent.replace(/\s+/g, " ").trim(), href: li.querySelector("a")?.getAttribute("href") })));
       const expectedLegend = [
@@ -209,6 +222,231 @@ async function checkMap(browser, baseUrl, { locale, prefix }) {
   return errors;
 }
 
+// Phase 1 D14 and phase 2 D22, before any scroll: no horizontal scroll; the
+// map ends 1rem above the viewport's bottom; below it, only the section.
+async function checkLayout(page, label) {
+  const errors = [];
+  const layout = await page.evaluate(() => {
+    const map = document.getElementById("site-map").getBoundingClientRect();
+    const about = document.getElementById("about-position");
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const below = [...document.body.querySelectorAll("*")]
+      .filter((el) => !about.contains(el) && !el.closest("#site-map") && el.getClientRects().length > 0)
+      .filter((el) => {
+        const rect = el.getBoundingClientRect();
+        return rect.height > 0 && rect.width > 0 && rect.top >= map.bottom - 0.5;
+      })
+      .map((el) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : "") + (el.className && typeof el.className === "string" ? `.${el.className.split(" ")[0]}` : ""));
+    return {
+      w: document.documentElement.scrollWidth,
+      iw: innerWidth,
+      ih: innerHeight,
+      gap: innerHeight - map.bottom,
+      rem,
+      aboutTop: about?.getBoundingClientRect().top ?? null,
+      below,
+    };
+  });
+  if (layout.w > layout.iw) errors.push(`${label}: page scrolls horizontally (${layout.w} px wide)`);
+  if (Math.abs(layout.gap - layout.rem) > 1) errors.push(`${label}: the map ends ${layout.gap.toFixed(1)} px above the viewport's bottom, expected 1rem (${layout.rem} px)`);
+  if (layout.aboutTop === null) errors.push(`${label}: no #about-position section`);
+  else if (layout.aboutTop < layout.ih - layout.gap - 0.5) errors.push(`${label}: #about-position starts above the map's bottom`);
+  if (layout.below.length > 0) errors.push(`${label}: below the map, besides the section: ${layout.below.join(", ")}`);
+  return errors;
+}
+
+const dataset = (page) => page.evaluate(() => ({ ...document.getElementById("site-map").dataset }));
+const waitForDataset = (page, key, value, timeout = 20000) =>
+  page.waitForFunction(([k, v]) => document.getElementById("site-map").dataset[k] === v, [key, value], { timeout });
+
+function metres(a, b) {
+  const rad = Math.PI / 180;
+  const h = Math.sin(((b[1] - a[1]) * rad) / 2) ** 2 + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(((b[0] - a[0]) * rad) / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// D7: the same formats as site-map-client.ts.
+function formatDistance(m, locale) {
+  if (m < 1000) return new Intl.NumberFormat(locale, { style: "unit", unit: "meter", maximumFractionDigits: 0 }).format(m);
+  return new Intl.NumberFormat(locale, { style: "unit", unit: "kilometer", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(m / 1000);
+}
+
+function nearestPins(data, position) {
+  const here = [position.longitude, position.latitude];
+  return [...data.streetart.features, ...data.fonts.features]
+    .map((feature) => ({ pin: feature.geometry.coordinates, m: metres(here, feature.geometry.coordinates) }))
+    .sort((a, b) => a.m - b.m)
+    .slice(0, 3);
+}
+
+const inBounds = (bounds, [lng, lat]) => lng >= bounds[0] && lng <= bounds[2] && lat >= bounds[1] && lat <= bounds[3];
+const message = (page) =>
+  page.evaluate(() => {
+    const el = document.querySelector("#site-map .site-map-message");
+    return el.hidden ? null : el.querySelector(".site-map-message-text").textContent;
+  });
+
+// Press the button with a position set, and check the framing and the message.
+async function locateAndCheck(page, data, position, locale, label) {
+  const errors = [];
+  await page.locator("#site-map .site-map-locate").click();
+  await waitForDataset(page, "locate", "on");
+  const state = await dataset(page);
+  const bounds = state.bounds.split(",").map(Number);
+  const nearest = nearestPins(data, position);
+  const expected = data.locate.nearest.replace("{distance}", formatDistance(nearest[0].m, locale));
+  const text = await message(page);
+  if (text !== expected) errors.push(`${label}: message "${text}", expected "${expected}"`);
+  if (!inBounds(bounds, [position.longitude, position.latitude])) errors.push(`${label}: the position is outside the view (${state.bounds})`);
+  nearest.forEach(({ pin }, i) => {
+    if (!inBounds(bounds, pin)) errors.push(`${label}: nearest pin ${i + 1} (${pin.join(",")}) is outside the view (${state.bounds})`);
+  });
+  const dot = state.dot.split(",").map(Number);
+  if (Math.abs(dot[0] - position.longitude) > 1e-5 || Math.abs(dot[1] - position.latitude) > 1e-5) errors.push(`${label}: dot at ${state.dot}`);
+  return { errors, nearest, state };
+}
+
+async function checkNearMe(browser, baseUrl, { locale, prefix }) {
+  const errors = [];
+  const url = new URL(`${prefix}map/`, baseUrl).href;
+  for (const [width, height] of [
+    [390, 800],
+    [1440, 900],
+  ]) {
+    const label = `${locale} ${width}x${height} near me`;
+    const requests = [];
+    const context = await browser.newContext({ viewport: { width, height }, permissions: ["geolocation"], geolocation: NANTES, locale });
+    const page = await context.newPage();
+    page.on("request", (request) => requests.push(request.url()));
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    try {
+      await page.goto(url, { waitUntil: "load" });
+      if ((await waitForMap(page)).state !== "ready") {
+        errors.push(`${label}: map not ready`);
+        continue;
+      }
+      errors.push(...(await checkLayout(page, label)));
+      const data = await page.evaluate(() => JSON.parse(document.getElementById("site-map-data").textContent));
+
+      // Nantes: under 1 km, the 3 nearest pins in view.
+      const nantes = await locateAndCheck(page, data, NANTES, locale, `${label}, Nantes`);
+      errors.push(...nantes.errors);
+      if (nantes.nearest[0].m >= 1000) errors.push(`${label}: the nearest pin to Nantes is ${Math.round(nantes.nearest[0].m)} m away in the data`);
+
+      // 100 m away: the dot moves, the map does not, no error message (D5, D6).
+      await context.setGeolocation(NANTES_MOVED);
+      const expectedDot = `${NANTES_MOVED.longitude.toFixed(6)},${NANTES_MOVED.latitude.toFixed(6)}`;
+      await waitForDataset(page, "dot", expectedDot).catch(() => errors.push(`${label}: the dot did not move to ${expectedDot}`));
+      await page.waitForTimeout(1000);
+      const moved = await dataset(page);
+      if (moved.zoom !== nantes.state.zoom || moved.center !== nantes.state.center) errors.push(`${label}: the map moved with the position (zoom ${nantes.state.zoom} → ${moved.zoom}, centre ${nantes.state.center} → ${moved.center})`);
+      const movedBounds = moved.bounds.split(",").map(Number);
+      nantes.nearest.forEach(({ pin }, i) => {
+        if (!inBounds(movedBounds, pin)) errors.push(`${label}: after the move, nearest pin ${i + 1} left the view`);
+      });
+      const movedText = await message(page);
+      if (movedText !== data.locate.nearest.replace("{distance}", formatDistance(nantes.nearest[0].m, locale))) errors.push(`${label}: after the move, message "${movedText}"`);
+
+      // A second press removes the dot and the message.
+      await page.locator("#site-map .site-map-locate").click();
+      await waitForDataset(page, "locate", "off");
+      const off = await dataset(page);
+      if (off.dot) errors.push(`${label}: the dot is still at ${off.dot} after the second press`);
+      if ((await message(page)) !== null) errors.push(`${label}: the message stays after the second press`);
+      if ((await page.locator("#site-map .site-map-locate").getAttribute("aria-pressed")) !== "false") errors.push(`${label}: aria-pressed is not false after the second press`);
+
+      // Berlin: far from every pin, distance in km.
+      await context.setGeolocation(BERLIN);
+      const berlin = await locateAndCheck(page, data, BERLIN, locale, `${label}, Berlin`);
+      errors.push(...berlin.errors);
+      if (berlin.nearest[0].m < 1000) errors.push(`${label}: a pin is under 1 km from Berlin in the data: the km case is not tested`);
+      await page.locator("#site-map .site-map-locate").click();
+      await waitForDataset(page, "locate", "off");
+
+      // D4: no request URL holds the coordinates.
+      for (const position of [NANTES, NANTES_MOVED, BERLIN]) {
+        const needles = [position.latitude.toFixed(3), position.longitude.toFixed(3)];
+        const leak = requests.find((request) => needles.some((needle) => request.includes(needle)));
+        if (leak) errors.push(`${label}: a request URL holds the coordinates: ${leak}`);
+      }
+      for (const text of pageErrors) errors.push(`${label}: page error: ${text}`);
+      console.log(`${label}: Nantes ${Math.round(nantes.nearest[0].m)} m, Berlin ${Math.round(berlin.nearest[0].m / 1000)} km, map still after a 100 m move, ${requests.length} requests without coordinates`);
+    } catch (error) {
+      errors.push(`${label}: ${error.message.split("\n")[0]}`);
+    } finally {
+      await context.close();
+    }
+  }
+  return errors;
+}
+
+// D6, D7, D22: refusal, then no position; the link scrolls to the section.
+async function checkNearMeUnavailable(browser, baseUrl, { locale, prefix }) {
+  const errors = [];
+  const url = new URL(`${prefix}map/`, baseUrl).href;
+  for (const [width, height] of [
+    [390, 800],
+    [1440, 900],
+  ]) {
+    for (const [name, options] of [
+      ["refused", {}],
+      ["no position", { permissions: ["geolocation"] }],
+    ]) {
+      const label = `${locale} ${width}x${height} ${name}`;
+      const context = await browser.newContext({ viewport: { width, height }, locale, ...options });
+      if (name === "no position") await context.setGeolocation(null);
+      const page = await context.newPage();
+      try {
+        await page.goto(url, { waitUntil: "load" });
+        if ((await waitForMap(page)).state !== "ready") {
+          errors.push(`${label}: map not ready`);
+          continue;
+        }
+        const data = await page.evaluate(() => JSON.parse(document.getElementById("site-map-data").textContent));
+        const before = await dataset(page);
+        const button = page.locator("#site-map .site-map-locate");
+        const start = Date.now();
+        await button.click();
+        // The client waits up to 20 s for a first position (its timeout).
+        await waitForDataset(page, "locate", "unavailable", 30000).catch(() => errors.push(`${label}: state "${before.locate}" → no "unavailable"`));
+        const seconds = ((Date.now() - start) / 1000).toFixed(1);
+        await page.waitForTimeout(500);
+        const after = await dataset(page);
+        const text = await message(page);
+        if (text !== data.locate.unavailable) errors.push(`${label}: message "${text}", expected "${data.locate.unavailable}"`);
+        if (after.zoom !== before.zoom || after.center !== before.center) errors.push(`${label}: the map moved (zoom ${before.zoom} → ${after.zoom}, centre ${before.center} → ${after.center})`);
+        if (await button.isDisabled()) errors.push(`${label}: the button is disabled`);
+        if ((await button.getAttribute("aria-pressed")) !== "false") errors.push(`${label}: aria-pressed is not false`);
+        if (after.dot) errors.push(`${label}: a dot is shown at ${after.dot}`);
+        if (width === 390) {
+          await page.locator('#site-map .site-map-message a[href="#about-position"]').click();
+          await page.waitForTimeout(500);
+          const top = await page.evaluate(() => ({ top: document.getElementById("about-position").getBoundingClientRect().top, ih: innerHeight, y: scrollY }));
+          if (!(top.y > 0 && top.top >= -1 && top.top < top.ih)) errors.push(`${label}: the link did not scroll to the section (scrollY ${top.y}, section top ${top.top})`);
+        }
+        console.log(`${label}: "${text}" after ${seconds} s, map unchanged, button enabled`);
+      } catch (error) {
+        errors.push(`${label}: ${error.message.split("\n")[0]}`);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+  return errors;
+}
+
+// D17: page size.
+function checkSize() {
+  const errors = [];
+  for (const file of ["map/index.html", "fr/map/index.html"]) {
+    const size = zlib.gzipSync(fs.readFileSync(path.join(DIST, file)), { level: 9 }).length;
+    if (size > MAX_GZIP) errors.push(`dist/${file} is ${size} bytes gzip, over ${MAX_GZIP}`);
+    console.log(`dist/${file}: ${size} bytes gzip (limit ${MAX_GZIP})`);
+  }
+  return errors;
+}
+
 // D16: the style cannot be fetched.
 async function checkFallback(browser, baseUrl, { locale, prefix }) {
   const errors = [];
@@ -236,9 +474,11 @@ async function checkFallback(browser, baseUrl, { locale, prefix }) {
 
 const { server, baseUrl } = await serveDist();
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-const errors = [];
+const errors = [...checkSize()];
 try {
   for (const locale of LOCALES) {
+    errors.push(...(await checkNearMe(browser, baseUrl, locale)));
+    errors.push(...(await checkNearMeUnavailable(browser, baseUrl, locale)));
     errors.push(...(await checkMenu(browser, baseUrl, locale)));
     errors.push(...(await checkMap(browser, baseUrl, locale)));
     errors.push(...(await checkFallback(browser, baseUrl, locale)));
