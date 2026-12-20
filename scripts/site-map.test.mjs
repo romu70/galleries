@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildPins, parseGeo } from "../src/lib/artist-map.mjs";
-import { buildSiteMapPins, siteBounds, toFeatureCollection } from "../src/lib/site-map.mjs";
+import { buildSiteMapPins, filterPins, siteBounds, toFeatureCollection } from "../src/lib/site-map.mjs";
 import { readSiteContent } from "./site-map-counts.mjs";
 
 const EARTH_RADIUS_M = 6371008.8;
@@ -104,6 +104,29 @@ test("siteBounds covers both categories; no pin → null", () => {
 
 // Real content: invariants, not figures, so an ingest that adds photos does not
 // break CI. The figures come from `node scripts/site-map-counts.mjs`.
+test("filterPins: no match → no pin (phase 2 D13, D20)", () => {
+  const pins = [{ photos: ["a", "b"] }, { photos: ["c"] }];
+  assert.deepEqual(filterPins(pins, () => false), []);
+  assert.deepEqual(filterPins([], () => true), []);
+});
+
+test("filterPins: a partial pin keeps only its matching photos, in order, and its index (phase 2 D13)", () => {
+  const pins = [{ photos: ["a1", "b1", "a2"] }, { photos: ["b2"] }, { photos: ["a3"] }];
+  assert.deepEqual(filterPins(pins, (p) => p.startsWith("a")), [
+    { index: 0, photos: ["a1", "a2"] },
+    { index: 2, photos: ["a3"] },
+  ]);
+});
+
+test("filterPins: a whole pin keeps every photo; the input is not changed (phase 2 D13)", () => {
+  const pins = [{ photos: ["a1", "a2"] }, { photos: ["b1"] }];
+  const before = structuredClone(pins);
+  const kept = filterPins(pins, (p) => p.startsWith("a"));
+  assert.deepEqual(kept, [{ index: 0, photos: ["a1", "a2"] }]);
+  assert.deepEqual(pins, before);
+  assert.notEqual(kept[0].photos, pins[0].photos);
+});
+
 test("real content: each located photo is on exactly one pin of its category", () => {
   const content = readSiteContent();
   const pins = buildSiteMapPins(content);

@@ -1,5 +1,6 @@
 # Implementation plan — Map of every photo, phase 2 (near me, category toggle, filters)
 
+Revision 9 (2026-12-20): PR 2 (toggle) merged as PR #177; re-baselined at 9f4b32d before PR 3 (AGENTS.md rule 5). Four Evidence log counts moved, all from PR 2 (notes under the log); `file:line` references updated. No decision changed.
 Revision 8 (2026-12-20): Romu answered Q1 (bubbles at their exact position with one category: new D23, in PR 2) and two questions of the review of PR 2: a toggle while located measures from the first position (D15), and the disabled last check box keeps the checked look (D9). No open question left.
 Revision 7 (2026-12-19): re-baselined at c2d40f3 (after #176; counts unchanged, four `file:line` references moved). Romu chose the check box of the toggle mockup (option B, "checkbox is classical control"): D8 becomes a native check box before the shape, the count stays text. From the review of PR 1 (#176), Romu accepted that a revoked location after the first position removes the dot and shows the message (D6), and that the message takes two lines on phones (D7). New Q1: whether bubbles return to their exact position when one category is hidden (not done until answered).
 Revision 6 (2026-12-19): PR 1 (near me) merged as PR #174; re-baselined at 92fed17 (AGENTS.md rule 5). Current state now describes near me; six Evidence log counts moved, all from PR 1 (notes under the log); `file:line` references updated. One external fact corrected: Chromium with `setGeolocation(null)` calls no callback, the client's 20 s timeout gives the message. No decision changed.
@@ -28,24 +29,24 @@ Acceptance criteria (each tagged with the PR that delivers it):
 
 ## 2. Baseline
 
-Verified against main @ c2d40f3 on 2026-12-19.
+Verified against main @ 9f4b32d on 2026-12-20.
 
 ## 3. Current state
 
-- Map page: `src/components/MapPage.astro` builds the page data at build time (`src/components/MapPage.astro:60`) and embeds it as JSON (`src/components/MapPage.astro:135`). MapLibre UI strings are passed as the map's `locale` option (`src/components/MapPage.astro:67`); the near-me strings travel in the page data (`locate`, PR 1).
-- Legend (phase 1 D20): one item per category, shape, name as a link to its gallery, place count (`src/components/MapPage.astro:89`–`src/components/MapPage.astro:100`). The gallery links appear 6 times in the file: legend, fallback and noscript copy (Evidence log).
-- Map client: `src/lib/site-map-client.ts`. One clustered GeoJSON source per category (`src/lib/site-map-client.ts:96`, `src/lib/site-map-client.ts:97`), created once and never updated: the two `setData` calls are on the position source of near me (Evidence log). Two controls: the zoom buttons (`src/lib/site-map-client.ts:539`) and the near-me button, added by `addNearMe` (`src/lib/site-map-client.ts:350`). Clicks act on the topmost feature among four layers (`src/lib/site-map-client.ts:54`, `src/lib/site-map-client.ts:215`); popups are built by `popupContent` (`src/lib/site-map-client.ts:175`); test attributes by `report` (`src/lib/site-map-client.ts:273`).
-- The map page reads no URL parameter (`location.search` / `searchParams` count 0 in the map files, Evidence log), and no code uses `show=` (Evidence log).
-- Near me (PR 1, #174): `addNearMe` (`src/lib/site-map-client.ts:350`) watches the position with `navigator.geolocation.watchPosition` (`src/lib/site-map-client.ts:488`), frames once on the 3 nearest pins of both categories (`shownPins`, D15), writes the message, and sets `data-locate` and `data-dot` on the map section for the checks. The "About your position" section follows the map in `src/components/MapPage.astro`.
-- Gallery filter chip: `src/components/FilterIndicator.astro`, a white chip (`--main-color`, dark text, 4 px corners) whose ✕ is the `#close` symbol of `src/components/Symbols.astro:6`; filled by the gallery's script, which shows it only for the artist filter (`src/components/Gallery.astro:251`). The search text has its own field with a clear button (`src/components/SearchBar.astro`). The map page has no `#close` symbol. Gallery strings: "No photos match." / « Aucune photo ne correspond. » and "Clear filters" / « Effacer les filtres » (`src/i18n/ui.ts:47`, `src/i18n/ui.ts:48`, `src/i18n/ui.ts:165`, `src/i18n/ui.ts:166`).
+- Map page: `src/components/MapPage.astro` builds the page data at build time (`src/components/MapPage.astro:60`) and embeds it as JSON (`src/components/MapPage.astro:142`). MapLibre UI strings are passed as the map's `locale` option (`src/components/MapPage.astro:67`); the near-me strings travel in the page data (`locate`, PR 1).
+- Legend (phase 1 D20): one item per category, shape, name as a link to its gallery, place count (`src/components/MapPage.astro:90`–`src/components/MapPage.astro:107`). The gallery links appear 6 times in the file: legend, fallback and noscript copy (Evidence log).
+- Map client: `src/lib/site-map-client.ts`. One clustered GeoJSON source per category (`src/lib/site-map-client.ts:114`, `src/lib/site-map-client.ts:115`), created once and never updated: the two `setData` calls are on the position source of near me (Evidence log). Two controls: the zoom buttons (`src/lib/site-map-client.ts:622`) and the near-me button, added by `addNearMe` (`src/lib/site-map-client.ts:376`). Clicks act on the topmost feature among four layers (`src/lib/site-map-client.ts:57`, `src/lib/site-map-client.ts:234`); popups are built by `popupContent` (`src/lib/site-map-client.ts:193`); test attributes by `report` (`src/lib/site-map-client.ts:297`).
+- Category toggle (PR 2, #177): a check box per category in the legend (`src/components/MapPage.astro:90`), handled by `addToggle` (`src/lib/site-map-client.ts:532`): layer visibility, `?show=` read at load and written with `replaceState` (the only URL parameter the map reads, Evidence log), and the 18 px shift dropped with one category (D23). Near me measures among the shown categories (D15).
+- Near me (PR 1, #174): `addNearMe` (`src/lib/site-map-client.ts:376`) watches the position with `navigator.geolocation.watchPosition` (`src/lib/site-map-client.ts:522`), frames once on the 3 nearest pins of both categories (`shownPins`, D15), writes the message, and sets `data-locate` and `data-dot` on the map section for the checks. The "About your position" section follows the map in `src/components/MapPage.astro`.
+- Gallery filter chip: `src/components/FilterIndicator.astro`, a white chip (`--main-color`, dark text, 4 px corners) whose ✕ is the `#close` symbol of `src/components/Symbols.astro:6`; filled by the gallery's script, which shows it only for the artist filter (`src/components/Gallery.astro:251`). The search text has its own field with a clear button (`src/components/SearchBar.astro`). The map page has no `#close` symbol. Gallery strings: "No photos match." / « Aucune photo ne correspond. » and "Clear filters" / « Effacer les filtres » (`src/i18n/ui.ts:47`, `src/i18n/ui.ts:48`, `src/i18n/ui.ts:167`, `src/i18n/ui.ts:168`).
 - Popup titles are pluralised at build time with `artistMap.pin.one` / `artistMap.pin.other` (`src/i18n/ui.ts:95`, `src/i18n/ui.ts:96`, used at `src/components/MapPage.astro:46`).
-- The map's height is computed from the legend and header sizes (`src/components/MapPage.astro:154`): anything added in the legend row keeps the page from scrolling; anything added elsewhere above the map makes it scroll.
+- The map's height is computed from the legend and header sizes (`src/components/MapPage.astro:161`): anything added in the legend row keeps the page from scrolling; anything added elsewhere above the map makes it scroll.
 - Gallery filters (street art only, search plan D11, `src/components/Gallery.astro:13`): text search matches when every normalised word of the query is a substring of the photo's haystack (`tokenize`, `matches`, `buildHaystack` at `src/lib/gallery-search.mjs:34`, `src/lib/gallery-search.mjs:45`, `src/lib/gallery-search.mjs:71`). The haystack is built once, in `src/components/Gallery.astro:52`. The artist filter reads `?artist=`: an artist page slug first, else the tags whose normalised name equals the parameter (`src/components/Gallery.astro:180`). The URL is rewritten with `replaceState` (`src/components/Gallery.astro:165`).
-- Language switcher: carries `artist` and `q` only (`src/components/LanguageSwitcher.astro:42`).
-- Privacy paragraph: `about.privacy` in both locales (`src/i18n/ui.ts:26`, `src/i18n/ui.ts:144`), rendered by `src/components/AboutPage.astro:34`. It names the Inter font and the map tiles as the only third-party requests, and holds the near-me sentence of D21 since PR 1.
+- Language switcher: carries `artist`, `q` and `show` (`src/components/LanguageSwitcher.astro:43`).
+- Privacy paragraph: `about.privacy` in both locales (`src/i18n/ui.ts:26`, `src/i18n/ui.ts:146`), rendered by `src/components/AboutPage.astro:34`. It names the Inter font and the map tiles as the only third-party requests, and holds the near-me sentence of D21 since PR 1.
 - Changelog: one line per change in `about.changelog.2026-12` (`src/i18n/ui.ts:30`).
-- Browser check: `scripts/check-map.mjs` tests 390, 768, 1200 and 1440 px (`scripts/check-map.mjs:40`), with the tile host blocked for the fallback (`scripts/check-map.mjs:563`). Since PR 1 it also tests near me (Nantes, a 100 m move, Berlin, refusal, no position) at 390 × 800 and 1440 × 900, the map's bottom 1rem above the viewport with only the section below, and the 50 KB gzip limit.
-- Page size: `dist/map/index.html` is 21,335 bytes gzip and `dist/fr/map/index.html` 21,540 (printed by `check-map.mjs` on the PR 1 build, 3590350, same site code as the baseline); 20,751 before PR 1. Filter data measured by the reviewer with one-off scripts (not in the Evidence log): haystack and tag of the 436 street-art photos 3,292 bytes gzip as `{h, t}` objects (3,236 as `[h, t]` arrays); with photo ids 4,618 bytes gzip; the tag → artist slug map (`getArtistLinksByTag`, `src/components/Gallery.astro:22`) 2,470 bytes gzip. About 7 KB gzip in all.
+- Browser check: `scripts/check-map.mjs` tests 390, 412, 768, 1200 and 1440 px (`scripts/check-map.mjs:47`; 412 added in PR 2 for the legend row), with the tile host blocked for the fallback (`scripts/check-map.mjs:735`). Since PR 1 it also tests near me (Nantes, a 100 m move, Berlin, refusal, no position) at 390 × 800 and 1440 × 900, the map's bottom 1rem above the viewport with only the section below, and the 50 KB gzip limit. Since PR 2 it tests the toggle (click and Space, the URL, the disabled last box, unknown `?show=` values, pin positions per D23, near me with one category, a revoked permission).
+- Page size: `dist/map/index.html` is 21,202 bytes gzip and `dist/fr/map/index.html` 21,389 (gzip level 9 as in `check-map.mjs`, build of 9f4b32d); 21,335 after PR 1, 20,751 before it. Filter data measured by the reviewer with one-off scripts (not in the Evidence log): haystack and tag of the 436 street-art photos 3,292 bytes gzip as `{h, t}` objects (3,236 as `[h, t]` arrays); with photo ids 4,618 bytes gzip; the tag → artist slug map (`getArtistLinksByTag`, `src/components/Gallery.astro:22`) 2,470 bytes gzip. About 7 KB gzip in all.
 
 External facts (checked 2026-12-19, not repo evidence):
 
@@ -103,7 +104,7 @@ Files: `src/lib/site-map-client.ts` (button in the control group, `watchPosition
 Check (`check-map.mjs`, permission granted, 390 and 1440 px): position in Nantes → after the click, the 3 nearest pins (computed from the page data) are inside the view and the message names a distance under 1 km; then `setGeolocation` 100 m away → the dot moves, zoom and centre unchanged, the 3 pins still in view, no message change to an error; position in Berlin → distance in km, the 3 nearest pins in view; a second press removes the dot. Permission not granted, and `setGeolocation(null)` before a first position → "Location not available", zoom and centre unchanged, button enabled; a click on "About your position ↓" scrolls the section into view. No request URL contains the emulated coordinates. At 390 × 800 and 1440 × 900 the map's bottom is 1rem above the viewport's bottom before any scroll, and the only content below it is the section (D22); the phase 1 "no vertical scroll" assertion becomes this one. Page-size assertion (D17).
 Must not break: every phase 1 assertion of `check-map.mjs`, `check-artist-map.mjs` (shared loader).
 
-**PR 2 — Category toggle.** Mockup approved (D8, option B). Also carries the D6 code 1 change from the review of PR 1, and D23.
+**PR 2 — Category toggle.** Done: PR #177. Mockup approved (D8, option B). Also carries the D6 code 1 change from the review of PR 1, and D23.
 Files: `src/components/MapPage.astro` (legend check boxes), `src/lib/site-map-client.ts` (layer visibility, `?show=`, near me on shown pins), `src/components/LanguageSwitcher.astro` (carry `show`), `src/i18n/ui.ts` (labels, changelog line), `scripts/check-map.mjs`.
 Check: a click on the fonts check box hides the fonts layers (`data-rendered-fonts` 0, the box unchecked, URL `?show=streetart`); the street-art toggle is then disabled; `/map/?show=fonts` opens with street art hidden; the language switcher link of `/map/?show=fonts` ends with `?show=fonts`; both toggles work with the keyboard; with fonts hidden and a position in Nantes, near me frames the 3 nearest street-art pins (D15).
 Must not break: rendered totals equal data when both are shown; gallery links in the legend; PR 1 checks.
@@ -137,7 +138,7 @@ Not enforced by CI: the walk test on a phone with a real position (Romu), going 
 - **Position sent by mistake**: a future change logs or shares coordinates. Mechanism: the PR 1 check fails if any request URL contains the emulated coordinates.
 - **Filter results differ from the gallery**: the map reuses `tokenize`, `matches` and `buildHaystack` (D11), but the artist resolution is reimplemented on the map. Shows as different photos for the same URL. Mechanism: PR 4's check compares the map's matched photos with the gallery's visible items for the same state; move the artist resolution into a shared module if they differ.
 - **Page size**: PR 3 adds about 7 KB gzip; every ingest adds rows. Mechanism: the size assertion (D17), from PR 1.
-- **New UI pushes the map down**: the message and chips must not shorten the map. Mechanism: message over the map, chips in the legend row whose height is measured (`src/components/MapPage.astro:154`), the section below the map; `check-map.mjs` asserts the map's bottom position on the first screen.
+- **New UI pushes the map down**: the message and chips must not shorten the map. Mechanism: message over the map, chips in the legend row whose height is measured (`src/components/MapPage.astro:161`), the section below the map; `check-map.mjs` asserts the map's bottom position on the first screen.
 - **Visitor stuck below the map on a phone** (D22): after the link, a finger on the map moves the map, not the page. Mechanism: the section and the legend are swipeable; the section is short. Checked by Romu on a phone (Section 8).
 - **Tile provider down during CI** (phase 1 risk): the new checks need the live tiles too. Mechanism: none in CI; re-run once the style URL answers.
 - **Toggle and legend crowding on phones** (D8): two check boxes, and filter chips, in a row that already wraps at 390 px. Mechanism: mockup approved before PR 2; no-scroll checks at 390 px.
@@ -145,19 +146,19 @@ Not enforced by CI: the walk test on a phone with a real position (Romu), going 
 ## 10. Evidence log
 
 ```evidence
-rg -n -i geolocat src scripts → 10
+rg -n -i geolocat src scripts → 13
 rg -n GeolocateControl src → 1
 rg -n 'watchPosition|getCurrentPosition|navigator\.permissions' src scripts → 1
 rg -n 'id="close"' src/components → 1
-rg -n 'location\.search|searchParams' src/lib/site-map-client.ts src/components/MapPage.astro → 0
-rg -n 'show=' src scripts → 0
+rg -n 'location\.search|searchParams' src/lib/site-map-client.ts src/components/MapPage.astro → 3
+rg -n 'show=' src scripts → 22
 rg -n 'setData\(' src/lib/site-map-client.ts → 2
 rg -n 'addControl\(' src/lib/site-map-client.ts → 2
 rg -n 'buildHaystack\(' src → 3
 rg -n 'tokenize\(|matches\(' src/components → 3
 rg -n 'href=\{(streetartUrl|fontsUrl)\}' src/components/MapPage.astro → 6
 rg -n 'about\.privacy' src → 3
-rg -n '"map\.' src/i18n/ui.ts → 28
+rg -n '"map\.' src/i18n/ui.ts → 32
 rg -l 'artist=' src → 7
 rg --files --glob '*.json' src/content/streetarts → 436
 rg --files --glob '*.md' src/content/fonts → 118
@@ -166,7 +167,9 @@ rg --files --glob '*.md' src/content/fonts → 118
 Excerpts and notes:
 
 - `rg -n 'buildHaystack\(' src`: the definition (`src/lib/gallery-search.mjs:71`), its type (`src/lib/gallery-search.d.mts:4`) and the one caller (`src/components/Gallery.astro:52`).
-- `rg -n 'about\.privacy' src`: the two strings (`src/i18n/ui.ts:26`, `src/i18n/ui.ts:144`) and the About page (`src/components/AboutPage.astro:35`).
-- `rg -n '"map\.' src/i18n/ui.ts`: the 6 map keys of phase 1 and the 8 `map.locate*` keys of PR 1, in each locale; none for the toggle or filters.
-- Near me (PR 1): `rg -n -i geolocat src scripts` → 10: 5 in `scripts/check-map.mjs` (permission and emulated positions), 5 in `src/lib/site-map-client.ts` (the D5 comment naming `GeolocateControl`, `clearWatch`, the `GeolocationPosition` type, the feature test, `watchPosition`). `rg -n GeolocateControl src` → 1: that comment, no use. `watchPosition` → 1 (`src/lib/site-map-client.ts:488`). `setData(` → 2, both on the position source. `addControl(` → 2: the near-me button and the zoom buttons.
+- `rg -n 'about\.privacy' src`: the two strings (`src/i18n/ui.ts:26`, `src/i18n/ui.ts:146`) and the About page (`src/components/AboutPage.astro:35`).
+- `rg -n '"map\.' src/i18n/ui.ts`: the 6 map keys of phase 1, the 8 `map.locate*` keys of PR 1 and the 2 `map.show.*` keys of PR 2, in each locale; none for filters.
+- Near me (PR 1, PR 2): `rg -n -i geolocat src scripts` → 13: 7 in `scripts/check-map.mjs` (permissions and emulated positions), 6 in `src/lib/site-map-client.ts` (the D5 comment naming `GeolocateControl`, `clearWatch`, the `GeolocationPosition` and `GeolocationPositionError` types, the feature test, `watchPosition`). PR 2 added the error type (code 1 case) and 2 emulation lines in the checks. `rg -n GeolocateControl src` → 1: that comment, no use. `watchPosition` → 1 (`src/lib/site-map-client.ts:522`). `setData(` → 2, both on the position source. `addControl(` → 2: the near-me button and the zoom buttons.
+- `rg -n 'location\.search|searchParams' src/lib/site-map-client.ts src/components/MapPage.astro` → 3, all from PR 2 in `src/lib/site-map-client.ts`: the two `writeUrl` lines (`src/lib/site-map-client.ts:550`, `src/lib/site-map-client.ts:551`) and reading `show` at init (`src/lib/site-map-client.ts:633`). No `q` or `artist` yet.
+- `rg -n 'show=' src scripts` → 22: 18 in `scripts/check-map.mjs` (the PR 2 checks), 3 comments in `src/lib/site-map-client.ts` (the toggle, unknown values, D10 at init), 1 comment in `src/components/LanguageSwitcher.astro` on the carried parameters.
 - `rg -l 'artist=' src`: the artist pages, the gallery, the street-art page, the artist map, the language switcher and `src/lib/artists.ts`; none in the map page files.

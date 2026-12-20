@@ -1,10 +1,13 @@
 // Browser side of the map of every photo (docs/map-plan.md, PR 3 and 4;
-// near me and the category toggle: docs/map-phase2-plan.md, PR 1 and 2).
+// near me, the category toggle and the filters: docs/map-phase2-plan.md,
+// PR 1 to 3).
 // Street art as circles, fonts as diamonds (D4, D5), each category in its own
 // clustered source so a bubble keeps its shape and colour (D6). Pins are drawn
 // by the map, not as DOM markers (D8); a click on a pin opens its popup (D7).
 
-import type { PinFeatureCollection } from "./site-map.mjs";
+import { filterPins, type PinFeatureCollection } from "./site-map.mjs";
+import { matches, tokenize } from "./gallery-search.mjs";
+import { normalizeName } from "./artist-name.mjs";
 import { loadMapLibre, panToFit, type MapLibre, type MapStyle } from "./map-loader";
 
 export interface PopupPhoto {
@@ -12,6 +15,9 @@ export interface PopupPhoto {
   date: string;
   dateText: string;
   thumb: string;
+  // Street art only (phase 2 D11): the photo's tag and normalised haystack.
+  tag?: string;
+  search?: string;
 }
 
 export interface PopupPin {
@@ -28,6 +34,16 @@ export interface SiteMapData {
   fonts: PinFeatureCollection;
   maplibreLocale: Record<string, string>;
   locate: { label: string; nearest: string; unavailable: string; noPin: string };
+  // Phase 2 PR 3: tag value → visible artist (Gallery.astro's map) and strings.
+  artistLinks: Record<string, { slug: string; name: string }>;
+  filter: { artist: string; search: string; unknown: string; pinOne: string; pinOther: string };
+}
+
+// What the map shows: every pin, or the pins matching the filters (phase 2
+// D13). A popup is undefined for a pin the filters leave out.
+interface View {
+  streetart: PinFeatureCollection;
+  popups: { streetart: (PopupPin | undefined)[]; fonts: PopupPin[] };
 }
 
 // Phase 2 D8–D10: which categories are shown; at least one stays shown.
@@ -105,14 +121,14 @@ function diamond(size: number, fill: string) {
   return { image: context.getImageData(0, 0, canvas.width, canvas.height), pixelRatio: ratio };
 }
 
-function addLayers(map: MapInstance, data: SiteMapData): void {
+function addLayers(map: MapInstance, streetart: PinFeatureCollection, fonts: PinFeatureCollection): void {
   const pin = diamond(20, FONTS_COLOUR);
   const bubble = diamond(42, FONTS_COLOUR);
   map.addImage("fonts-pin", pin.image, { pixelRatio: pin.pixelRatio });
   map.addImage("fonts-bubble", bubble.image, { pixelRatio: bubble.pixelRatio });
 
-  map.addSource("streetart", { type: "geojson", data: data.streetart, ...CLUSTER });
-  map.addSource("fonts", { type: "geojson", data: data.fonts, ...CLUSTER });
+  map.addSource("streetart", { type: "geojson", data: streetart, ...CLUSTER });
+  map.addSource("fonts", { type: "geojson", data: fonts, ...CLUSTER });
 
   const isBubble = ["has", "point_count"] as const;
   const isPin = ["!", ["has", "point_count"]] as const;
@@ -231,7 +247,7 @@ function popupContent(pin: PopupPin): HTMLElement {
 // One handler for every clickable layer, so a click on overlapping features
 // acts on the topmost only: a bubble zooms in (D6), a pin opens its popup (D7).
 // Returns a function that closes the open popup if it shows a category.
-function handleClicks(map: MapInstance, maplibregl: MapLibre, data: SiteMapData): (category: Category) => void {
+function handleClicks(map: MapInstance, maplibregl: MapLibre, view: View): (category: Category) => void {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let open: Popup | undefined;
   let openCategory: Category | undefined;
@@ -251,7 +267,7 @@ function handleClicks(map: MapInstance, maplibregl: MapLibre, data: SiteMapData)
       return;
     }
 
-    const pin = data.popups[category][props.pin as number];
+    const pin = view.popups[category][props.pin as number];
     if (!pin) return;
     open?.remove();
     const content = popupContent(pin);
@@ -357,9 +373,9 @@ function formatDistance(metres: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: "unit", unit: "kilometer", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(metres / 1000);
 }
 
-// D15: the pins of the categories shown.
-function shownPins(data: SiteMapData, shown: Shown): LngLat[] {
-  return [...(shown.streetart ? data.streetart.features : []), ...(shown.fonts ? data.fonts.features : [])].map((feature) => pointOf(feature));
+// D15: the pins of the categories shown, filters applied.
+function shownPins(data: SiteMapData, view: View, shown: Shown): LngLat[] {
+  return [...(shown.streetart ? view.streetart.features : []), ...(shown.fonts ? data.fonts.features : [])].map((feature) => pointOf(feature));
 }
 
 // The accuracy circle in pixels at every zoom: metres / (metres per pixel).
@@ -371,9 +387,9 @@ function haloRadius(accuracy: number, lat: number) {
 // D5: an own button and dot, not MapLibre's GeolocateControl (it re-centres on
 // every position and disables its button after a refusal). The dot follows
 // the position; the map is framed once, after the first position (D6).
-// Returns a function that updates the message when the categories shown
-// change (D15): the map does not move.
-function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData, shown: Shown): () => void {
+// Returns a function that updates the message when the pins shown change
+// (toggle or filters, D15): the map does not move.
+function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData, pinsShown: () => LngLat[]): () => void {
   const locale = document.documentElement.lang || "en";
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const message = section.querySelector<HTMLElement>(".site-map-message");
@@ -449,7 +465,7 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData, sh
   });
 
   const nearestTo = (from: LngLat) =>
-    shownPins(data, shown)
+    pinsShown()
       .map((pin) => ({ pin, metres: distanceInMetres(from, pin) }))
       .sort((a, b) => a.metres - b.metres)
       .slice(0, NEAREST_FRAMED);
@@ -527,23 +543,31 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData, sh
   };
 }
 
+// D12: what is drawn. While a filter is on, street art only, whatever the
+// toggle says; the toggle state comes back once the filters are cleared.
+const effective = (shown: Shown, filtered: boolean): Shown => (filtered ? { streetart: true, fonts: false } : shown);
+
 // Phase 2 D8–D10: a check box per category in the legend; `?show=` in the URL
-// when one category is hidden.
-function addToggle(map: MapInstance, section: HTMLElement, shown: Shown, onChange: (category: Category) => void): void {
+// when one category is hidden. Returns a function that draws the categories
+// again (after a filter change, D12).
+function addToggle(map: MapInstance, section: HTMLElement, shown: Shown, filtered: () => boolean, onChange: (category: Category) => void): () => void {
   const boxes = [...document.querySelectorAll<HTMLInputElement>(".map-legend input[data-category]")];
   const apply = () => {
+    const locked = filtered();
+    const drawn = effective(shown, locked);
     for (const category of Object.keys(CATEGORIES) as Category[]) {
-      for (const layer of CATEGORIES[category].layers) map.setLayoutProperty(layer, "visibility", shown[category] ? "visible" : "none");
+      for (const layer of CATEGORIES[category].layers) map.setLayoutProperty(layer, "visibility", drawn[category] ? "visible" : "none");
     }
     for (const box of boxes) {
       const category = box.dataset.category as Category;
-      box.checked = shown[category];
-      // D9: the last category shown cannot be hidden.
-      box.disabled = shown[category] && !shown[category === "streetart" ? "fonts" : "streetart"];
-      box.closest("li")?.classList.toggle("category-hidden", !shown[category]);
+      box.checked = drawn[category];
+      // D9: the last category shown cannot be hidden. D12: nor changed while
+      // a filter is on.
+      box.disabled = locked || (drawn[category] && !drawn[category === "streetart" ? "fonts" : "streetart"]);
+      box.closest("li")?.classList.toggle("category-hidden", !drawn[category]);
     }
-    section.dataset.show = shown.streetart && shown.fonts ? "both" : shown.streetart ? "streetart" : "fonts";
-    setShift(map, shown.streetart && shown.fonts);
+    section.dataset.show = drawn.streetart && drawn.fonts ? "both" : drawn.streetart ? "streetart" : "fonts";
+    setShift(map, drawn.streetart && drawn.fonts);
   };
   const writeUrl = () => {
     const url = new URL(location.href);
@@ -568,8 +592,150 @@ function addToggle(map: MapInstance, section: HTMLElement, shown: Shown, onChang
   }
   apply();
   // An unknown `?show=` value leaves both shown: drop it, so the language
-  // switcher does not carry it (D10).
+  // switcher does not carry it (D10). A valid one stays, even while a filter
+  // ignores it (D20).
   writeUrl();
+  return apply;
+}
+
+// Filters (phase 2 D11–D14, D19, D20) -----------------------------------------
+
+// D19: a filtered map opens framed on its matches, at most at this zoom.
+const MAX_ZOOM_FILTERED = 15;
+
+interface Filters {
+  q: string;
+  // The artist filter: what `?artist=` holds, the tag values it stands for,
+  // and the chip's name. Null when there is none.
+  artist: { param: string; tags: string[]; label: string } | null;
+}
+
+const tagsOf = (tag: string | undefined) => (tag ?? "").split("+").map((value) => value.trim());
+const isFiltered = (filters: Filters) => filters.artist !== null || tokenize(filters.q).length > 0;
+
+// D11: Gallery.astro's applyArtistParam. An artist page slug first (every tag
+// value that maps to it, named as the artist); else the tag values whose
+// normalised name equals the parameter, named as on the newest photo's chip.
+// Anything else is ignored (D20).
+function resolveArtist(param: string | null, data: SiteMapData): Filters["artist"] {
+  if (!param) return null;
+  const bySlug = Object.entries(data.artistLinks).filter(([, artist]) => artist.slug === param);
+  if (bySlug.length > 0) return { param, tags: bySlug.map(([tag]) => tag), label: bySlug[0][1].name };
+  const key = normalizeName(param);
+  if (!key) return null;
+  const photos = data.popups.streetart.flatMap((pin) => pin.photos).sort((a, b) => b.date.localeCompare(a.date));
+  const tags = new Set<string>();
+  let label: string | null = null;
+  for (const photo of photos) {
+    for (const tag of tagsOf(photo.tag)) {
+      if (normalizeName(tag) !== key) continue;
+      tags.add(tag);
+      label ??= tag.toLowerCase() === "unknown" ? data.filter.unknown : tag;
+    }
+  }
+  return label === null ? null : { param, tags: [...tags], label };
+}
+
+// D11, D13: a photo matches when it carries one of the artist's tag values
+// and every word of the search (the gallery's rules); a pin is kept with its
+// matching photos, and its popup title counts them.
+function buildView(data: SiteMapData, filters: Filters): View {
+  if (!isFiltered(filters)) return { streetart: data.streetart, popups: data.popups };
+  const tokens = tokenize(filters.q);
+  const artist = filters.artist;
+  const kept = filterPins(
+    data.popups.streetart,
+    (photo) => (!artist || tagsOf(photo.tag).some((tag) => artist.tags.includes(tag))) && matches(photo.search ?? "", tokens),
+  );
+  const popups: (PopupPin | undefined)[] = [];
+  for (const { index, photos } of kept) {
+    const label = (photos.length === 1 ? data.filter.pinOne : data.filter.pinOther).replace("{count}", String(photos.length));
+    popups[index] = { ...data.popups.streetart[index], label, photos };
+  }
+  return {
+    streetart: {
+      type: "FeatureCollection",
+      features: kept.map(({ index, photos }) => ({ ...data.streetart.features[index], properties: { pin: index, photos: photos.length } })),
+    },
+    popups: { streetart: popups, fonts: data.popups.fonts },
+  };
+}
+
+function boundsOf(collection: PinFeatureCollection): [[number, number], [number, number]] | null {
+  if (collection.features.length === 0) return null;
+  const points = collection.features.map((feature) => feature.geometry.coordinates);
+  const lngs = points.map((p) => p[0]);
+  const lats = points.map((p) => p[1]);
+  return [
+    [Math.min(...lngs), Math.min(...lats)],
+    [Math.max(...lngs), Math.max(...lats)],
+  ];
+}
+
+// The filters in the URL, as the gallery writes them (search plan D9): `q`
+// while the search has a word, `artist` while an artist filter is on. An
+// unknown artist or a blank search is dropped, so the language switcher does
+// not carry it.
+function writeFilterUrl(filters: Filters): void {
+  const url = new URL(location.href);
+  const before = url.search;
+  const q = filters.q.trim();
+  if (tokenize(q).length > 0) url.searchParams.set("q", q);
+  else url.searchParams.delete("q");
+  if (filters.artist) url.searchParams.set("artist", filters.artist.param);
+  else url.searchParams.delete("artist");
+  if (url.search !== before) history.replaceState(history.state, "", url);
+}
+
+// D14: one chip per filter in the legend row, each ✕ clearing its own filter;
+// D20: no match → "No photos match." and "Clear filters" over the map. Also
+// the test attributes of check-map.mjs: what the street-art source holds.
+function showFilters(section: HTMLElement, data: SiteMapData, filters: Filters, view: View): void {
+  const row = document.querySelector<HTMLElement>(".legend-filters");
+  const chip = (name: "artist" | "q") => row?.querySelector<HTMLButtonElement>(`.filter-chip[data-filter="${name}"]`);
+  const fill = (button: HTMLButtonElement | null | undefined, text: string | null) => {
+    if (!button) return;
+    button.hidden = text === null;
+    const label = button.querySelector(".filter-chip-label");
+    if (label) label.textContent = text ?? "";
+  };
+  const q = filters.q.trim();
+  fill(chip("artist"), filters.artist ? data.filter.artist.replace("{name}", filters.artist.label) : null);
+  fill(chip("q"), tokenize(q).length > 0 ? data.filter.search.replace("{text}", q) : null);
+  if (row) row.hidden = !isFiltered(filters);
+
+  const empty = section.querySelector<HTMLElement>(".site-map-empty");
+  if (empty) empty.hidden = !isFiltered(filters) || view.streetart.features.length > 0;
+
+  section.dataset.filter = isFiltered(filters) ? "on" : "off";
+  section.dataset.streetartPins = String(view.streetart.features.length);
+  section.dataset.streetartPhotos = String(view.streetart.features.reduce((sum, feature) => sum + feature.properties.photos, 0));
+}
+
+// The chips' ✕ and "Clear filters". `changed` redraws the map; the focus
+// goes to what is left: the other chip, else the street-art check box.
+function handleFilterControls(section: HTMLElement, filters: Filters, changed: () => void): void {
+  const focusAfter = () => {
+    const target =
+      document.querySelector<HTMLElement>(".legend-filters .filter-chip:not([hidden])") ??
+      document.querySelector<HTMLElement>('.map-legend input[data-category="streetart"]:not([hidden])') ??
+      document.querySelector<HTMLElement>(".map-legend a");
+    target?.focus();
+  };
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".legend-filters .filter-chip")) {
+    button.addEventListener("click", () => {
+      if (button.dataset.filter === "artist") filters.artist = null;
+      else filters.q = "";
+      changed();
+      focusAfter();
+    });
+  }
+  section.querySelector(".site-map-clear")?.addEventListener("click", () => {
+    filters.artist = null;
+    filters.q = "";
+    changed();
+    focusAfter();
+  });
 }
 
 export async function initSiteMap(section: HTMLElement, data: SiteMapData): Promise<void> {
@@ -581,12 +747,33 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
     console.warn("[site-map] map not shown:", reason);
     if (container) container.hidden = true;
     if (fallback) fallback.hidden = false;
+    // The filters only make sense on the map.
+    for (const element of document.querySelectorAll<HTMLElement>(".legend-filters, .site-map-empty")) element.hidden = true;
     section.dataset.state = "failed";
   };
   if (!container || !data.bounds) {
     fail("no pin");
     return;
   }
+
+  // Phase 2 D11: `?q=` and `?artist=`, read and shown before the map starts,
+  // so the chips are in the legend row before the map's height is final.
+  const params = new URLSearchParams(location.search);
+  const filters: Filters = { q: params.get("q") ?? "", artist: resolveArtist(params.get("artist"), data) };
+  const view: View = buildView(data, filters);
+  // Set once the map has its layers: draws a filter change.
+  let redraw = () => {};
+  const changed = () => {
+    Object.assign(view, buildView(data, filters));
+    writeFilterUrl(filters);
+    showFilters(section, data, filters, view);
+    redraw();
+  };
+  writeFilterUrl(filters);
+  showFilters(section, data, filters, view);
+  handleFilterControls(section, filters, changed);
+  // D19: framed on the matches; with none (D20), on every pin.
+  const matchBounds = isFiltered(filters) ? boundsOf(view.streetart) : null;
 
   let maplibregl: MapLibre;
   let style: MapStyle;
@@ -602,9 +789,10 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
     map = new maplibregl.Map({
       container,
       style: style as never,
-      // D15: framed on the pins of both categories.
-      bounds: data.bounds,
-      fitBoundsOptions: { padding: 48, maxZoom: MAX_ZOOM_ON_OPEN },
+      // D15: framed on the pins of both categories; phase 2 D19: on the
+      // filter's matches.
+      bounds: matchBounds ?? data.bounds,
+      fitBoundsOptions: { padding: 48, maxZoom: matchBounds ? MAX_ZOOM_FILTERED : MAX_ZOOM_ON_OPEN },
       // D14: plain gestures move the map (the page scrolls only below it,
       // to the section of phase 2 D22). North stays up.
       dragRotate: false,
@@ -624,7 +812,7 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
 
   map.on("load", () => {
     try {
-      addLayers(map, data);
+      addLayers(map, view.streetart, data.fonts);
     } catch (error) {
       fail(error);
       return;
@@ -632,12 +820,21 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
     // D10: `?show=streetart` or `?show=fonts` opens with one category.
     const requested = new URLSearchParams(location.search).get("show");
     const shown: Shown = { streetart: requested !== "fonts", fonts: requested !== "streetart" };
-    const closePopupOf = handleClicks(map, maplibregl, data);
-    const refreshNearMe = addNearMe(map, section, data, shown);
-    addToggle(map, section, shown, (category) => {
+    const closePopupOf = handleClicks(map, maplibregl, view);
+    const filtered = () => isFiltered(filters);
+    const refreshNearMe = addNearMe(map, section, data, () => shownPins(data, view, effective(shown, filtered())));
+    const drawCategories = addToggle(map, section, shown, filtered, (category) => {
       if (!shown[category]) closePopupOf(category);
       refreshNearMe();
     });
+    // D12, D13: a cleared filter brings the toggle state back; the map does
+    // not move.
+    redraw = () => {
+      map.getSource<import("maplibre-gl").GeoJSONSource>("streetart")?.setData(view.streetart);
+      closePopupOf("streetart");
+      drawCategories();
+      refreshNearMe();
+    };
     map.on("idle", () => report(map, section));
   });
 }
