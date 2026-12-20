@@ -448,9 +448,20 @@ async function mapLinkChecks(browser, baseUrl, locale) {
     await page.goto(`${baseUrl}${prefix}/streetart/?artist=ador`);
     await page.waitForTimeout(200);
     await search(page, "zzzz");
-    check(L("no photo shown: no link"), !(await link.isVisible()) && !(await page.locator(".search-map-dot").isVisible()));
+    // D26: shown disabled, not hidden.
+    const disabled = await page.evaluate(() => {
+      const a = document.getElementById("gallery-map-link");
+      const field = document.getElementById("gallery-search");
+      field.focus();
+      return { href: a.hasAttribute("href"), aria: a.getAttribute("aria-disabled"), role: a.getAttribute("role"), visible: a.checkVisibility(), color: getComputedStyle(a).color, focusable: (a.focus(), document.activeElement === a) };
+    });
+    check(L("no photo shown: the link stays, disabled"), disabled.visible && !disabled.href && disabled.aria === "true" && disabled.role === "link" && !disabled.focusable && disabled.color === "rgb(158, 158, 158)", JSON.stringify(disabled));
+    const before = page.url();
+    await link.click({ force: true });
+    await page.waitForTimeout(200);
+    check(L("no photo shown: a click goes nowhere"), page.url() === before, page.url());
     await search(page, "");
-    check(L("cleared search: the link is back, artist=ador"), (await link.isVisible()) && (await href()) === want({ artist: "ador" }), await href());
+    check(L("cleared search: the link is enabled again, artist=ador"), (await href()) === want({ artist: "ador" }) && (await link.getAttribute("aria-disabled")) === null && (await link.getAttribute("role")) === null, await href());
     await page.locator("#filter-clear").click();
     check(L("bar ✕: every photo again"), (await href()) === want({}), await href());
   } finally {

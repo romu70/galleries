@@ -206,3 +206,16 @@ svg, svg symbol {
   outline: 2px solid var(--main-color);
   outline-offset: 2px;
 }
+
+/* Disabled (map phase 2 D26: a control that cannot be used is shown
+   disabled, not hidden): no href, `aria-disabled="true"`. Grey text, still
+   readable (#9e9e9e on #303030, about 4.9:1), a grey underline, no hover. */
+.text-link[aria-disabled="true"] {
+  color: #9e9e9e;
+  cursor: default;
+}
+
+.text-link[aria-disabled="true"] .text-link-label,
+.text-link[aria-disabled="true"]:hover .text-link-label {
+  text-decoration-color: rgba(158, 158, 158, 0.45);
+}

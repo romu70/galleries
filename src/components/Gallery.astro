@@ -261,18 +261,26 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
 
   // Map phase 2 PR 4 (D14, D25): "See on the map" carries the filters as the
   // map reads them, plus `show=streetart`, so the map shows the photos of
-  // the grid and no fonts. Hidden when no photo is shown.
+  // the grid and no fonts. D26: with no photo shown it stays in place,
+  // disabled (no href, so it takes no focus and goes nowhere; announced as
+  // an unavailable link), and comes back with the first match.
   function updateMapLink() {
     const link = document.getElementById('gallery-map-link') as HTMLAnchorElement | null;
-    const wrapper = document.getElementById('gallery-map');
-    if (!link || !wrapper) return;
+    if (!link) return;
+    if (visibleCount === 0) {
+      link.removeAttribute('href');
+      link.setAttribute('role', 'link');
+      link.setAttribute('aria-disabled', 'true');
+      return;
+    }
     const params = new URLSearchParams();
     const q = state.q.trim();
     if (q) params.set('q', q);
     if (state.artistParam) params.set('artist', state.artistParam);
     params.set('show', 'streetart');
     link.href = `${link.dataset.base}?${params}`;
-    wrapper.hidden = visibleCount === 0;
+    link.removeAttribute('role');
+    link.removeAttribute('aria-disabled');
   }
 
   // The field narrows the grid as you type, debounced by 100 ms; the visible
