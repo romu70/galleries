@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Gallery search checks (docs/search-plan.md, PR 5, PR 6): the criteria
 // marked [PR 4], [PR 5] and [PR 6] in section 1, on the street-art gallery in both locales,
-// and no toolbar on the fonts gallery. Runs in Chromium against dist/ served
+// and no toolbar on the fonts gallery. Also the gallery's "See on the map"
+// link (docs/map-phase2-plan.md, PR 4). Runs in Chromium against dist/ served
 // on loopback.
 //
 // Expected counts come from the content files through the rules of plan D5
@@ -76,8 +77,10 @@ const entries = fs
       const file = artistFiles.find((f) => [f.name, ...(f.aliases ?? [])].map(fold).includes(fold(a)));
       if (file) words.push(file.name, ...(file.aliases ?? []));
     }
-    return { artists: artists.map(fold), city, year: new Date(e.pubDate).getUTCFullYear(), text: words.map(fold) };
+    return { artists: artists.map(fold), city, year: new Date(e.pubDate).getUTCFullYear(), text: words.map(fold), id: f.replace(/\.json$/, ""), positioned: /mlat=-?[\d.]+&mlon=-?[\d.]+/.test(e.geo ?? "") };
   });
+// Photos the map cannot place (no coordinates in `geo`): in the gallery, not on the map.
+const UNPOSITIONED = new Set(entries.filter((e) => !e.positioned).map((e) => e.id));
 
 const TOTAL = entries.length;
 // A tag with no artist file, for the "chip of an artist without a page" checks.
@@ -126,8 +129,8 @@ function check(name, cond, detail = "") {
 }
 
 const STRINGS = {
-  en: { placeholder: "Artist, city, country or year", one: "photo", other: "photos", zero: "photos", empty: "No photos match.", clearAll: "Clear filters", cleared: "Filters cleared to show this photo." },
-  fr: { placeholder: "Artiste, ville, pays ou année", one: "photo", other: "photos", zero: "photo", empty: "Aucune photo ne correspond.", clearAll: "Effacer les filtres", cleared: "Filtres effacés pour afficher cette photo." },
+  en: { map: "See on the map", placeholder: "Artist, city, country or year", one: "photo", other: "photos", zero: "photos", empty: "No photos match.", clearAll: "Clear filters", cleared: "Filters cleared to show this photo." },
+  fr: { map: "Voir sur la carte", placeholder: "Artiste, ville, pays ou année", one: "photo", other: "photos", zero: "photo", empty: "Aucune photo ne correspond.", clearAll: "Effacer les filtres", cleared: "Filtres effacés pour afficher cette photo." },
 };
 const countLabel = (locale, n) => `${n} ${n === 0 ? STRINGS[locale].zero : n === 1 ? STRINGS[locale].one : STRINGS[locale].other}`;
 
@@ -382,6 +385,105 @@ async function urlChecks(browser, baseUrl, locale) {
   }
 }
 
+// Map phase 2 PR 4 (docs/map-phase2-plan.md, D14, D25): "See on the map"
+// carries the grid's filters, and the map matches the same photos. Requests
+// off loopback are blocked: the map then fails to load its style, but it
+// reads the filters and writes its test attributes before that, so this
+// check does not depend on the map server.
+async function mapLinkChecks(browser, baseUrl, locale) {
+  const prefix = locale === "fr" ? "/fr" : "";
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.route((url) => url.hostname !== "127.0.0.1", (route) => route.abort());
+  const L = (name) => `${locale} map link: ${name}`;
+  const link = page.locator("#gallery-map-link");
+  const href = () => link.getAttribute("href");
+  const want = (params) => `${prefix}/map/?${new URLSearchParams({ ...params, show: "streetart" })}`;
+  const few = (ids) => `${ids.slice(0, 10).join(" ")}${ids.length > 10 ? ` (+${ids.length - 10})` : ""}`;
+  const galleryIds = () =>
+    page.locator(".item").evaluateAll((els) =>
+      els.filter((e) => e.style.display !== "none").map((e) => new URL(e.querySelector(".share-button").dataset.shareUrl).pathname.split("/").filter(Boolean).pop()),
+    );
+  // Follows the link like a visitor and compares the map's matches with the grid.
+  async function sameOnMap(name, expectUnpositioned = false) {
+    const ids = await galleryIds();
+    const expectedIds = ids.filter((id) => !UNPOSITIONED.has(id)).sort();
+    if (expectUnpositioned) check(L(`${name}: the grid holds a photo with no position`), ids.some((id) => UNPOSITIONED.has(id)), ids.join(" "));
+    const target = await href();
+    const back = page.url();
+    await Promise.all([page.waitForURL((u) => u.pathname === `${prefix}/map/`), link.click()]);
+    await page.waitForFunction(() => document.getElementById("site-map")?.dataset.filter !== undefined);
+    const mapIds = await page.evaluate(() => (document.getElementById("site-map").dataset.streetartIds ?? "").split(" ").filter(Boolean).sort());
+    check(L(`${name}: the map keeps the link's URL`), `${new URL(page.url()).pathname}${new URL(page.url()).search}` === target, page.url());
+    check(L(`${name}: the map matches the grid's ${expectedIds.length} positioned photos`), expectedIds.length > 0 && JSON.stringify(mapIds) === JSON.stringify(expectedIds),
+      `map ${mapIds.length}, grid ${expectedIds.length}; only on map: ${few(mapIds.filter((id) => !expectedIds.includes(id)))}; only in grid: ${few(expectedIds.filter((id) => !mapIds.includes(id)))}`);
+    await page.goto(back);
+    await page.waitForTimeout(200);
+  }
+  try {
+    await page.goto(`${baseUrl}${prefix}/streetart/`);
+    check(L(`"${STRINGS[locale].map}", every photo, no fonts`), (await link.textContent()).trim() === STRINGS[locale].map && (await href()) === want({}), await href());
+
+    await search(page, "nantes");
+    check(L("typing nantes: q=nantes"), (await href()) === want({ q: "nantes" }), await href());
+    await page.locator('.item:not([style*="none"]) .thumbnail .tag[data-tag="Ador"]').first().click();
+    check(L("Ador chip: q and artist=ador"), (await href()) === want({ q: "nantes", artist: "ador" }), await href());
+    await sameOnMap("?q=nantes&artist=ador");
+
+    await page.goto(`${baseUrl}${prefix}/streetart/?q=${encodeURIComponent("  Nantes 2023 unknown ")}`);
+    await page.waitForTimeout(200);
+    check(L("the search is sent trimmed"), (await href()) === want({ q: "Nantes 2023 unknown" }), await href());
+    await sameOnMap("?q=Nantes 2023 unknown", true);
+
+    await page.goto(`${baseUrl}${prefix}/streetart/?q=${encodeURIComponent("réze")}`);
+    await page.waitForTimeout(200);
+    await sameOnMap("?q=réze (accents folded on both)");
+
+    if (NO_PAGE_TAG) {
+      await page.goto(`${baseUrl}${prefix}/streetart/`);
+      await page.locator(`.thumbnail .tag[data-tag="${NO_PAGE_TAG}"]`).first().click();
+      check(L(`${NO_PAGE_TAG} chip: artist=${NO_PAGE_TAG}`), (await href()) === want({ artist: NO_PAGE_TAG }), await href());
+      await sameOnMap(`?artist=${NO_PAGE_TAG} (no artist page)`);
+    }
+
+    await page.goto(`${baseUrl}${prefix}/streetart/?artist=ador`);
+    await page.waitForTimeout(200);
+    await search(page, "zzzz");
+    check(L("no photo shown: no link"), !(await link.isVisible()) && !(await page.locator(".search-map-dot").isVisible()));
+    await search(page, "");
+    check(L("cleared search: the link is back, artist=ador"), (await link.isVisible()) && (await href()) === want({ artist: "ador" }), await href());
+    await page.locator("#filter-clear").click();
+    check(L("bar ✕: every photo again"), (await href()) === want({}), await href());
+  } finally {
+    await page.close();
+  }
+}
+
+// D25: the count and its link sit on one line under the field at every
+// width, inside the field's column, the link 44 px high.
+async function mapLinkLayout(browser, baseUrl) {
+  for (const width of [320, 390, 768, 1200, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    try {
+      for (const u of ["/streetart/?artist=ador&q=nantes", "/fr/streetart/?artist=ador&q=nantes"]) {
+        await page.goto(baseUrl + u);
+        await page.waitForTimeout(200);
+        const box = await page.evaluate(() => {
+          const r = (sel) => document.querySelector(sel).getBoundingClientRect();
+          const field = r("#gallery-search"), count = r("#gallery-count"), link = r("#gallery-map-link"), bar = r("#filter-indicator");
+          return { fieldBottom: field.bottom, fieldLeft: field.left, fieldRight: field.right, countTop: count.top, countLeft: count.left, linkTop: link.top, linkBottom: link.bottom, linkRight: link.right, linkH: link.height, barTop: bar.top, sameLine: Math.abs((count.top + count.bottom) / 2 - (link.top + link.bottom) / 2) < 4, scroll: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth };
+        });
+        const L = `${width} px ${u}: count and link`;
+        check(`${L} under the field, on one line`, box.countTop >= box.fieldBottom && box.linkTop >= box.fieldBottom && box.sameLine, JSON.stringify(box));
+        check(`${L} inside the field's column`, box.countLeft >= box.fieldLeft && box.linkRight <= box.fieldRight + 0.5, JSON.stringify(box));
+        check(`${L} above the filter bar, link 44 px high`, box.linkBottom <= box.barTop + 0.5 && Math.round(box.linkH) >= 44, JSON.stringify(box));
+        check(`${L}: no horizontal scroll`, box.scroll <= box.vw, JSON.stringify(box));
+      }
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 // Phone: the field takes the width, the count goes below, nothing overflows.
 async function phoneChecks(browser, baseUrl) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -474,6 +576,8 @@ try {
   console.log(`info ${TOTAL} street-art entries, ${artistFiles.length} visible artist files`);
   for (const locale of ["en", "fr"]) await galleryChecks(browser, baseUrl, locale);
   for (const locale of ["en", "fr"]) await urlChecks(browser, baseUrl, locale);
+  for (const locale of ["en", "fr"]) await mapLinkChecks(browser, baseUrl, locale);
+  await mapLinkLayout(browser, baseUrl);
   await phoneChecks(browser, baseUrl);
   await widthChecks(browser, baseUrl);
   await fontsChecks(browser, baseUrl);

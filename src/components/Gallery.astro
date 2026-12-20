@@ -256,6 +256,23 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
 
     updateFilterArtistLink(tags ?? []);
     syncUrl();
+    updateMapLink();
+  }
+
+  // Map phase 2 PR 4 (D14, D25): "See on the map" carries the filters as the
+  // map reads them, plus `show=streetart`, so the map shows the photos of
+  // the grid and no fonts. Hidden when no photo is shown.
+  function updateMapLink() {
+    const link = document.getElementById('gallery-map-link') as HTMLAnchorElement | null;
+    const wrapper = document.getElementById('gallery-map');
+    if (!link || !wrapper) return;
+    const params = new URLSearchParams();
+    const q = state.q.trim();
+    if (q) params.set('q', q);
+    if (state.artistParam) params.set('artist', state.artistParam);
+    params.set('show', 'streetart');
+    link.href = `${link.dataset.base}?${params}`;
+    wrapper.hidden = visibleCount === 0;
   }
 
   // The field narrows the grid as you type, debounced by 100 ms; the visible
