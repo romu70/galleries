@@ -406,7 +406,8 @@ async function checkDrawn(page, state, position, nearest, label) {
   if (halo > 16 && !(Math.abs(drawn - halo) <= Math.max(3, halo * 0.08))) errors.push(`${label}: halo radius ${drawn} px, expected ${halo.toFixed(1)} px for ${position.accuracy} m at zoom ${zoom}`);
   nearest.forEach(({ pin, category }, i) => {
     const p = screen(pin);
-    if (zoom < 16) p.x += category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT;
+    // Aside below zoom 16 only while both categories are shown (phase 2 D23).
+    if (zoom < 16 && state.show === "both") p.x += category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT;
     if (p.x < PIN_RADIUS || p.y < PIN_RADIUS || p.x > boxes.width - PIN_RADIUS || p.y > boxes.height - PIN_RADIUS) errors.push(`${label}: nearest pin ${i + 1} is drawn at ${Math.round(p.x)},${Math.round(p.y)}, at the map's edge`);
     for (const [name, box] of boxes.covers) {
       if (p.x > box.left - PIN_RADIUS && p.x < box.right + PIN_RADIUS && p.y > box.top - PIN_RADIUS && p.y < box.bottom + PIN_RADIUS) errors.push(`${label}: nearest pin ${i + 1} at ${Math.round(p.x)},${Math.round(p.y)} is under ${name}`);
@@ -642,6 +643,32 @@ async function checkToggle(browser, baseUrl, { locale, prefix }) {
       await page.goto(`${url}?show=fonts`, { waitUntil: "load" });
       await waitForMap(page);
       await rendered(page, 0, total.fonts, `${label}, ?show=fonts`);
+      // D23: with one category shown, a pin is drawn at its exact position,
+      // and a click there opens its popup; with both, 18 px aside.
+      if (width === 1440) {
+        for (const [query, category, shift] of [["", "fonts", BUBBLE_SHIFT], ["?show=fonts", "fonts", 0], ["?show=streetart", "streetart", 0]]) {
+          await page.goto(`${url}${query}`, { waitUntil: "load" });
+          await waitForMap(page);
+          const st = await dataset(page);
+          const sample = st[category === "streetart" ? "pinStreetart" : "pinFonts"];
+          if (!sample) {
+            errors.push(`${label} ${query || "both"}: no ${category} pin reachable by a click`);
+            continue;
+          }
+          const [index, x, y] = sample.split(",").map(Number);
+          const [w, s2, e, n] = st.bounds.split(",").map(Number);
+          const box = await page.locator("#site-map .site-map-canvas").boundingBox();
+          const [lng, lat] = data[category].features[index].geometry.coordinates;
+          const exact = { x: ((lng - w) / (e - w)) * box.width, y: ((mercatorY(n) - mercatorY(lat)) / (mercatorY(n) - mercatorY(s2))) * box.height };
+          const expectedShift = Number(st.zoom) < 16 ? shift : 0;
+          if (Math.abs(x - exact.x - expectedShift) > 2 || Math.abs(y - exact.y) > 2) errors.push(`${label} ${query || "both"}: ${category} pin drawn at ${x},${y}, expected ${Math.round(exact.x + expectedShift)},${Math.round(exact.y)}`);
+          await page.mouse.click(box.x + x, box.y + y);
+          await page.locator("#site-map .site-map-popup").waitFor({ timeout: 5000 }).catch(() => errors.push(`${label} ${query || "both"}: a click on the ${category} pin at ${x},${y} opened no popup`));
+          await page.keyboard.press("Escape");
+        }
+        await page.goto(`${url}?show=fonts`, { waitUntil: "load" });
+        await waitForMap(page);
+      }
       const sa = await boxState(page, "streetart");
       const fo = await boxState(page, "fonts");
       if (sa.checked || !fo.disabled) errors.push(`${label}: ?show=fonts boxes ${JSON.stringify({ streetart: sa, fonts: fo })}`);

@@ -56,7 +56,22 @@ type Category = keyof typeof CATEGORIES;
 // Layers a click can hit, top first (the order they are drawn in, reversed).
 const CLICKABLE = ["fonts-bubble", "fonts-pin", "streetart-bubble", "streetart-pin"];
 const categoryOf = (layerId: string): Category => (layerId.startsWith("fonts") ? "fonts" : "streetart");
-const shiftOf = (category: Category) => (category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT);
+// Phase 2 D23: with one category shown nothing needs to stand aside, so the
+// shift is 0 (set by setShift, from the toggle).
+let shifted = true;
+const shiftOf = (category: Category) => (!shifted ? 0 : category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT);
+
+function setShift(map: MapInstance, on: boolean): void {
+  shifted = on;
+  const sa = on ? -BUBBLE_SHIFT : 0;
+  const fo = on ? BUBBLE_SHIFT : 0;
+  map.setPaintProperty("streetart-pin", "circle-translate", shiftBelowPins(sa) as never);
+  map.setPaintProperty("streetart-bubble", "circle-translate", [sa, 0]);
+  map.setPaintProperty("streetart-count", "text-translate", [sa, 0]);
+  map.setPaintProperty("fonts-pin", "icon-translate", shiftBelowPins(fo) as never);
+  map.setPaintProperty("fonts-bubble", "icon-translate", [fo, 0]);
+  map.setPaintProperty("fonts-bubble", "text-translate", [fo, 0]);
+}
 
 type MapInstance = InstanceType<MapLibre["Map"]>;
 type LngLat = [number, number];
@@ -528,6 +543,7 @@ function addToggle(map: MapInstance, section: HTMLElement, shown: Shown, onChang
       box.closest("li")?.classList.toggle("category-hidden", !shown[category]);
     }
     section.dataset.show = shown.streetart && shown.fonts ? "both" : shown.streetart ? "streetart" : "fonts";
+    setShift(map, shown.streetart && shown.fonts);
   };
   const writeUrl = () => {
     const url = new URL(location.href);
