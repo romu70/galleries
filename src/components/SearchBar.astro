@@ -40,8 +40,8 @@ const mapUrl = getRelativeLocaleUrl(locale, "/map/");
     <span id="gallery-count" class="search-count">{t(countKey, { count: total })}</span>
     <span id="gallery-map" class="search-map">
       <span class="search-map-dot" aria-hidden="true">·</span>
-      <a id="gallery-map-link" href={`${mapUrl}?show=streetart`} data-base={mapUrl}>
-        <span class="search-map-label">{t("gallery.map")}</span>
+      <a id="gallery-map-link" class="text-link" href={`${mapUrl}?show=streetart`} data-base={mapUrl}>
+        <span class="text-link-label">{t("gallery.map")}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
       </a>
     </span>
@@ -181,37 +181,10 @@ const mapUrl = getRelativeLocaleUrl(locale, "/map/");
     display: none;
   }
 
-  /* Navigation, as "About <name> →" (controls plan, decision 3): a text link,
-     no box; underline at 45 % white, full white on hover. */
+  /* The link is the shared text link of "About <name> →" (.text-link,
+     src/styles/gallery.css), kept on one line. */
   #gallery-map-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    color: var(--main-color);
-    font-size: 14px;
-    font-weight: 500;
-    text-decoration: none;
     white-space: nowrap;
-  }
-
-  .search-map-label {
-    text-decoration: underline;
-    text-decoration-color: rgba(255, 255, 255, 0.45);
-    text-underline-offset: 0.25em;
-  }
-
-  #gallery-map-link svg {
-    flex-shrink: 0;
-  }
-
-  #gallery-map-link:hover .search-map-label {
-    text-decoration-color: var(--main-color);
-  }
-
-  #gallery-map-link:focus-visible {
-    outline: 2px solid var(--main-color);
-    outline-offset: 2px;
   }
 
   /* The filter bar (slot) lines up with the field on a phone too: its own

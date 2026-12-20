@@ -421,7 +421,7 @@ async function mapLinkChecks(browser, baseUrl, locale) {
   }
   try {
     await page.goto(`${baseUrl}${prefix}/streetart/`);
-    check(L(`"${STRINGS[locale].map}", every photo, no fonts`), (await link.textContent()).trim() === STRINGS[locale].map && (await href()) === want({}), await href());
+    check(L(`"${STRINGS[locale].map}", every photo, show=streetart`), (await link.textContent()).trim() === STRINGS[locale].map && (await href()) === want({}), await href());
 
     await search(page, "nantes");
     check(L("typing nantes: q=nantes"), (await href()) === want({ q: "nantes" }), await href());
