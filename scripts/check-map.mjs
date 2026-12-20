@@ -41,7 +41,10 @@
 //   ?q=zzz shows "No photos match." and "Clear filters", which clears both;
 //   ?artist=nobody shows the whole map and is dropped from the URL (D20); near
 //   me measures among the matches, then among all once cleared (D15); with
-//   two chips the map still fills the first screen at 390 x 800.
+//   two chips the map still fills the first screen at 390 x 800, and wrapped
+//   chips keep their own tap areas; the legend's street-art count is the
+//   places shown and a filter change is announced; every map photo's search
+//   text and tags equal the gallery's.
 // Needs network access to tiles.openfreemap.org.
 //
 // Usage: npm run build && node scripts/check-map.mjs
@@ -757,6 +760,15 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
       q: document.querySelector('.filter-chip[data-filter="q"]').hidden ? null : document.querySelector('.filter-chip[data-filter="q"] .filter-chip-label').textContent,
     }));
   const search = (page) => decodeURIComponent(new URL(page.url()).search.replace(/\+/g, " "));
+  const places = (data, n) => (n === 1 ? data.filter.placesOne : data.filter.placesOther).replace("{count}", String(n));
+  // The legend's street-art count, consistent with the filters.
+  const legendCount = (page) => page.locator('.legend-count[data-category="streetart"]').textContent();
+  // What the status region says after a filter change.
+  const announced = async (page, expected, label) => {
+    await page
+      .waitForFunction((text) => document.querySelector("#site-map .site-map-announce")?.textContent === text, expected, { timeout: 5000 })
+      .catch(async () => errors.push(`${label}: announced "${await page.locator("#site-map .site-map-announce").textContent()}", expected "${expected}"`));
+  };
   const open = async (page, query) => {
     await page.goto(`${url}${query}`, { waitUntil: "load" });
     const state = await waitForMap(page);
@@ -787,13 +799,21 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
     if (!sa.checked || !sa.disabled || fo.checked || !fo.disabled) errors.push(`${label}: boxes ${JSON.stringify({ streetart: sa, fonts: fo })}, expected street art checked, fonts unchecked, both disabled`);
     const shown = await chips(page);
     if (!shown.row || shown.artist !== chip.artist || shown.q !== chip.q) errors.push(`${label}: chips ${JSON.stringify(shown)}, expected ${JSON.stringify(chip)}`);
+    const count = await legendCount(page);
+    if (count !== `· ${places(data, expected.pins.length)}`) errors.push(`${label}: legend count "${count}", expected the ${expected.pins.length} places shown`);
     return st;
   };
-  const unfiltered = async (page, label, total) => {
+  // After a clear: every pin, the site total in the legend, and the status
+  // region says so.
+  const unfiltered = async (page, label, data) => {
+    const total = data.streetart.features.length;
     await waitForDataset(page, "filter", "off", 10000).catch(() => {});
     const st = await dataset(page);
     if (st.filter !== "off" || Number(st.streetartPins) !== total) errors.push(`${label}: data-filter ${st.filter}, the source holds ${st.streetartPins} pins, expected off and ${total}`);
     if ((await chips(page)).row) errors.push(`${label}: the chips row is still shown`);
+    const count = await legendCount(page);
+    if (count !== `· ${places(data, total)}`) errors.push(`${label}: legend count "${count}", expected the site total ${total}`);
+    await announced(page, `${data.filter.streetart} · ${places(data, total)}`, label);
     return st;
   };
 
@@ -830,7 +850,7 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
       // come back, the focus goes to the street-art box.
       await page.locator('.filter-chip[data-filter="artist"]').focus();
       await page.keyboard.press("Enter");
-      await unfiltered(page, `${label} artist chip cleared`, total);
+      await unfiltered(page, `${label} artist chip cleared`, data);
       if (search(page) !== "") errors.push(`${label}: URL ${search(page)} after clearing the artist, expected none`);
       const afterClear = await dataset(page);
       if (afterClear.show !== "both") errors.push(`${label}: data-show ${afterClear.show} after clearing, expected both`);
@@ -845,7 +865,7 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
         await open(page, `?q=${encodeURIComponent(city)}`);
         await filtered(page, `${label} ?q=${city}`, byCity, { artist: null, q: data.filter.search.replace("{text}", city) }, data);
         await page.locator('.filter-chip[data-filter="q"]').click();
-        await unfiltered(page, `${label} search chip cleared`, total);
+        await unfiltered(page, `${label} search chip cleared`, data);
         if (search(page) !== "") errors.push(`${label}: URL ${search(page)} after clearing the search, expected none`);
 
         // ?artist=<tag of an artist without a page>, normalised (D11).
@@ -900,7 +920,7 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
         const panel = (await empty.innerText()).replace(/\s+/g, " ").trim();
         if (panel !== NO_MATCH[locale]) errors.push(`${label}: no-match panel "${panel}", expected "${NO_MATCH[locale]}"`);
         await empty.locator("button").click();
-        await unfiltered(page, `${label} Clear filters`, total);
+        await unfiltered(page, `${label} Clear filters`, data);
         if (await empty.isVisible()) errors.push(`${label}: the no-match panel stays after "Clear filters"`);
         if (search(page) !== "") errors.push(`${label}: URL ${search(page)} after "Clear filters", expected none`);
 
@@ -916,6 +936,27 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
         await page.locator('.filter-chip[data-filter="artist"]').click();
         await waitForDataset(page, "show", "fonts", 10000).catch(async () => errors.push(`${label}: data-show ${(await dataset(page)).show} after clearing, expected fonts (?show=fonts)`));
         if (search(page) !== "?show=fonts") errors.push(`${label}: URL ${search(page)} after clearing, expected ?show=fonts`);
+
+        // With ?show=streetart the street-art box stays disabled after the
+        // clear (D9): the focus goes to the fonts box, not to the page.
+        await open(page, `?artist=${slug}&show=streetart`);
+        await page.locator('.filter-chip[data-filter="artist"]').focus();
+        await page.keyboard.press("Enter");
+        await waitForDataset(page, "filter", "off", 10000).catch(() => {});
+        const focused = await page.evaluate(() => {
+          const el = document.activeElement;
+          return { category: el?.dataset?.category ?? null, disabled: el?.disabled ?? null, tag: el?.tagName };
+        });
+        if (focused.category !== "fonts" || focused.disabled) errors.push(`${label}: with ?show=streetart, focus after the clear on ${JSON.stringify(focused)}, expected the fonts box`);
+
+        // Clearing one filter can leave no match: panel, "0 places", and the
+        // status region says "No photos match.".
+        await open(page, `?artist=${slug}&q=zzz`);
+        await page.locator('.filter-chip[data-filter="artist"]').click();
+        await waitForDataset(page, "streetartPins", "0", 10000).catch(() => {});
+        if (!(await page.locator("#site-map .site-map-empty").isVisible())) errors.push(`${label}: no-match panel not shown after clearing the artist of ?artist=${slug}&q=zzz`);
+        if ((await legendCount(page)) !== `· ${places(data, 0)}`) errors.push(`${label}: legend count "${await legendCount(page)}" with no match, expected 0`);
+        await announced(page, data.filter.empty, `${label} artist cleared to no match`);
       }
 
       // D15: near me among the matches, then among every pin once cleared;
@@ -926,7 +967,7 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
       const located = await locateAndCheck(page, onlyMatches, NANTES, locale, `${label}, near me filtered`, ["streetart"]);
       errors.push(...located.errors);
       await page.locator('.filter-chip[data-filter="artist"]').click();
-      await unfiltered(page, `${label} cleared while located`, total);
+      await unfiltered(page, `${label} cleared while located`, data);
       const all = nearestPins(data, NANTES);
       if (all[0].m === located.nearest[0].m) errors.push(`${label}: from Nantes the nearest pin is a match of ${slug}: pick another position for this case`);
       const text = await message(page);
@@ -936,9 +977,13 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
       if (after.zoom !== located.state.zoom || after.center !== located.state.center) errors.push(`${label}: the map moved when the filter was cleared`);
 
       // Two chips: the legend row grows, the map still fills the first screen.
-      await open(page, `?artist=${slug}&q=${encodeURIComponent("2024")}`);
+      // A long search wraps them onto two lines at 390 px: each chip's tap
+      // area must stay its own (the areas reach 8 px out).
+      await open(page, `?artist=${slug}&q=${encodeURIComponent("nantes france 2024 rue de la")}`);
       const two = await chips(page);
       if (!two.artist || !two.q) errors.push(`${label}: two chips expected, got ${JSON.stringify(two)}`);
+      const tops = await page.locator(".legend-filters .filter-chip").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+      if (width === 390 && tops[0] === tops[1]) errors.push(`${label}: the two chips did not wrap at 390 px: the tap-area case does not test wrapped rows`);
       errors.push(...(await checkLayout(page, `${label} two chips`)));
       const targets = await page.locator(".legend-filters .filter-chip").evaluateAll((els) =>
         els.map((el) => {
@@ -957,6 +1002,43 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
     } finally {
       await context.close();
     }
+  }
+  return errors;
+}
+
+// Phase 2 D11: the map's filter data is the gallery's. For every street-art
+// photo on the map, its search text equals the gallery item's data-search,
+// and its tag values equal the item's chips, in both locales. A photo with
+// no position is in the gallery only.
+const unescapeHtml = (text) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+function checkSearchData() {
+  const errors = [];
+  for (const { locale, prefix } of LOCALES) {
+    const map = fs.readFileSync(path.join(DIST, prefix, "map", "index.html"), "utf8");
+    const data = JSON.parse(map.match(/<script type="application\/json" id="site-map-data">(.*?)<\/script>/s)[1]);
+    const gallery = new Map();
+    const html = fs.readFileSync(path.join(DIST, prefix, "streetart", "index.html"), "utf8");
+    for (const item of html.split(/<div class="item"/).slice(1)) {
+      const id = item.match(/data-share-url="[^"]*\/streetart\/([^/"]+)\/"/)?.[1];
+      const searchText = item.match(/data-search="([^"]*)"/)?.[1];
+      const tags = [...new Set([...item.matchAll(/class="tag[^"]*" data-tag="([^"]*)"/g)].map((m) => unescapeHtml(m[1])))];
+      if (id && searchText !== undefined) gallery.set(id, { search: unescapeHtml(searchText), tags });
+    }
+    if (gallery.size === 0) errors.push(`${locale}: no item with an id and data-search in dist/${prefix}streetart/index.html`);
+    let compared = 0;
+    for (const photo of data.popups.streetart.flatMap((pin) => pin.photos)) {
+      const id = photo.url.split("/").filter(Boolean).at(-1);
+      const item = gallery.get(id);
+      if (!item) {
+        errors.push(`${locale}: map photo ${id} is not in the gallery`);
+        continue;
+      }
+      compared++;
+      if (item.search !== photo.search) errors.push(`${locale}: ${id} search text "${photo.search}" on the map, "${item.search}" in the gallery`);
+      const mapTags = [...new Set(tagsOf(photo.tag))];
+      if (mapTags.sort().join("|") !== [...item.tags].sort().join("|")) errors.push(`${locale}: ${id} tags ${mapTags.join(", ")} on the map, ${item.tags.join(", ")} in the gallery`);
+    }
+    console.log(`${locale}: search text and tags of ${compared} map photos equal the gallery's (${gallery.size} gallery items)`);
   }
   return errors;
 }
@@ -1003,7 +1085,7 @@ async function checkFallback(browser, baseUrl, { locale, prefix }) {
 
 const { server, baseUrl } = await serveDist();
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-const errors = [...checkSize()];
+const errors = [...checkSize(), ...checkSearchData()];
 try {
   for (const locale of LOCALES) {
     errors.push(...(await checkNearMe(browser, baseUrl, locale)));

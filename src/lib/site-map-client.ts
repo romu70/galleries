@@ -36,7 +36,19 @@ export interface SiteMapData {
   locate: { label: string; nearest: string; unavailable: string; noPin: string };
   // Phase 2 PR 3: tag value → visible artist (Gallery.astro's map) and strings.
   artistLinks: Record<string, { slug: string; name: string }>;
-  filter: { artist: string; search: string; unknown: string; pinOne: string; pinOther: string };
+  filter: {
+    artist: string;
+    search: string;
+    unknown: string;
+    pinOne: string;
+    pinOther: string;
+    // The legend's count and what a change announces (consistent with the
+    // filters, review of PR 3).
+    placesOne: string;
+    placesOther: string;
+    streetart: string;
+    empty: string;
+  };
 }
 
 // What the map shows: every pin, or the pins matching the filters (phase 2
@@ -687,9 +699,31 @@ function writeFilterUrl(filters: Filters): void {
   if (url.search !== before) history.replaceState(history.state, "", url);
 }
 
+const placesText = (data: SiteMapData, n: number) => (n === 1 ? data.filter.placesOne : data.filter.placesOther).replace("{count}", String(n));
+
+// The legend's street-art count: the places shown, filters applied.
+function setStreetartCount(data: SiteMapData, n: number): void {
+  const count = document.querySelector('.legend-count[data-category="streetart"]');
+  if (count) count.textContent = `· ${placesText(data, n)}`;
+}
+
+// After a filter change, the result in the status region (as the gallery
+// announces its count): the places shown, or "No photos match.". Emptied
+// first, so the same text is read again.
+function announce(section: HTMLElement, data: SiteMapData, view: View): void {
+  const region = section.querySelector<HTMLElement>(".site-map-announce");
+  if (!region) return;
+  const n = view.streetart.features.length;
+  region.textContent = "";
+  setTimeout(() => {
+    region.textContent = n === 0 ? data.filter.empty : `${data.filter.streetart} · ${placesText(data, n)}`;
+  }, 50);
+}
+
 // D14: one chip per filter in the legend row, each ✕ clearing its own filter;
-// D20: no match → "No photos match." and "Clear filters" over the map. Also
-// the test attributes of check-map.mjs: what the street-art source holds.
+// D20: no match → "No photos match." and "Clear filters" over the map; the
+// legend counts the street-art places shown. Also the test attributes of
+// check-map.mjs: what the street-art source holds.
 function showFilters(section: HTMLElement, data: SiteMapData, filters: Filters, view: View): void {
   const row = document.querySelector<HTMLElement>(".legend-filters");
   const chip = (name: "artist" | "q") => row?.querySelector<HTMLButtonElement>(`.filter-chip[data-filter="${name}"]`);
@@ -706,6 +740,7 @@ function showFilters(section: HTMLElement, data: SiteMapData, filters: Filters, 
 
   const empty = section.querySelector<HTMLElement>(".site-map-empty");
   if (empty) empty.hidden = !isFiltered(filters) || view.streetart.features.length > 0;
+  setStreetartCount(data, view.streetart.features.length);
 
   section.dataset.filter = isFiltered(filters) ? "on" : "off";
   section.dataset.streetartPins = String(view.streetart.features.length);
@@ -713,12 +748,14 @@ function showFilters(section: HTMLElement, data: SiteMapData, filters: Filters, 
 }
 
 // The chips' ✕ and "Clear filters". `changed` redraws the map; the focus
-// goes to what is left: the other chip, else the street-art check box.
+// goes to what is left: the other chip, else a check box that can take it
+// (with `?show=streetart` the street-art box is disabled, D9), else the
+// street-art link.
 function handleFilterControls(section: HTMLElement, filters: Filters, changed: () => void): void {
   const focusAfter = () => {
     const target =
       document.querySelector<HTMLElement>(".legend-filters .filter-chip:not([hidden])") ??
-      document.querySelector<HTMLElement>('.map-legend input[data-category="streetart"]:not([hidden])') ??
+      document.querySelector<HTMLElement>(".map-legend input[data-category]:not([hidden]):not(:disabled)") ??
       document.querySelector<HTMLElement>(".map-legend a");
     target?.focus();
   };
@@ -749,6 +786,7 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
     if (fallback) fallback.hidden = false;
     // The filters only make sense on the map.
     for (const element of document.querySelectorAll<HTMLElement>(".legend-filters, .site-map-empty")) element.hidden = true;
+    setStreetartCount(data, data.streetart.features.length);
     section.dataset.state = "failed";
   };
   if (!container || !data.bounds) {
@@ -768,6 +806,7 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
     writeFilterUrl(filters);
     showFilters(section, data, filters, view);
     redraw();
+    announce(section, data, view);
   };
   writeFilterUrl(filters);
   showFilters(section, data, filters, view);
