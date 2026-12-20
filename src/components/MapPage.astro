@@ -102,6 +102,11 @@ const data = {
     unknown: t("tag.unknown"),
     pinOne: t("artistMap.pin.one"),
     pinOther: t("artistMap.pin.other"),
+    placesOne: t("map.places.one"),
+    placesOther: t("map.places.other"),
+    streetart: t("nav.streetart"),
+    fonts: t("nav.fonts"),
+    empty: t("gallery.search.empty"),
   },
 };
 ---
@@ -119,7 +124,8 @@ const data = {
           <span class="legend-shape legend-circle" aria-hidden="true"></span>
         </label>
         <a href={streetartUrl}>{t("nav.streetart")}</a>
-        <span class="legend-count">· {places(pins.streetart.length)}</span>
+        {/* Phase 2 PR 3: the places shown, recounted by the client while a filter is on. */}
+        <span class="legend-count" data-category="streetart">· {places(pins.streetart.length)}</span>
       </li>
       <li>
         <label class="legend-toggle">
@@ -127,7 +133,7 @@ const data = {
           <span class="legend-shape legend-diamond" aria-hidden="true"></span>
         </label>
         <a href={fontsUrl}>{t("nav.fonts")}</a>
-        <span class="legend-count">· {places(pins.fonts.length)}</span>
+        <span class="legend-count" data-category="fonts">· {places(pins.fonts.length)}</span>
       </li>
       {/* Phase 2 D14: the active filters, the gallery's chip; filled by the client. */}
       <li class="legend-filters" hidden>
@@ -149,6 +155,9 @@ const data = {
           <a href="#about-position">{t("map.locate.aboutLink")}</a>
         </p>
       </div>
+      {/* Phase 2 D24: the result of a filter change, for screen readers; its
+          own region, so the near-me message is not read again with it. */}
+      <div class="sr-only site-map-announce" aria-live="polite" aria-atomic="true"></div>
       {/* Phase 2 D20: no photo matches the filters. */}
       <div class="site-map-empty" hidden>
         <p>{t("gallery.search.empty")}</p>
@@ -263,9 +272,11 @@ const data = {
 
   /* Phase 2 D14: the filter chips (.filter-chip, src/styles/gallery.css) in
      the legend row; the row's height is measured, so the map does not move. */
+  /* Rows 16 px apart: a chip's 44 px tap area reaches 8 px above and below
+     it, so wrapped chips' areas do not overlap. */
   .map-legend li.legend-filters {
     flex-wrap: wrap;
-    gap: 0.25rem 0.5rem;
+    gap: 16px 0.5rem;
     min-height: 44px;
     min-width: 0;
     max-width: 100%;

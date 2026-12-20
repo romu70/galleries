@@ -1,4 +1,5 @@
-// Unit tests for src/lib/site-map.mjs (docs/map-plan.md, PR 1: D2, D3, D13),
+// Unit tests for src/lib/site-map.mjs (docs/map-plan.md, PR 1: D2, D3, D13;
+// filterPins: docs/map-phase2-plan.md, PR 3),
 // plus invariants on the real content read by scripts/site-map-counts.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -102,8 +103,7 @@ test("siteBounds covers both categories; no pin → null", () => {
   assert.equal(siteBounds(), null);
 });
 
-// Real content: invariants, not figures, so an ingest that adds photos does not
-// break CI. The figures come from `node scripts/site-map-counts.mjs`.
+// filterPins (docs/map-phase2-plan.md, PR 3).
 test("filterPins: no match → no pin (phase 2 D13, D20)", () => {
   const pins = [{ photos: ["a", "b"] }, { photos: ["c"] }];
   assert.deepEqual(filterPins(pins, () => false), []);
@@ -127,6 +127,8 @@ test("filterPins: a whole pin keeps every photo; the input is not changed (phase
   assert.notEqual(kept[0].photos, pins[0].photos);
 });
 
+// Real content: invariants, not figures, so an ingest that adds photos does not
+// break CI. The figures come from `node scripts/site-map-counts.mjs`.
 test("real content: each located photo is on exactly one pin of its category", () => {
   const content = readSiteContent();
   const pins = buildSiteMapPins(content);
