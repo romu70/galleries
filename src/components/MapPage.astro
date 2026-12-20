@@ -2,11 +2,15 @@
 // Map of every photo (docs/map-plan.md, PR 3 and 4), shared by
 // src/pages/map.astro and src/pages/fr/map.astro. Pins and their popup
 // content are computed at build time (D2, D3, D7, D12) and embedded as JSON;
-// site-map-client.ts draws them with MapLibre.
+// site-map-client.ts draws them with MapLibre. Phase 2 (docs/map-phase2-plan.md):
+// near me, the category toggle, and the gallery's filters (PR 3, D11–D14).
 import { getImage } from "astro:assets";
 import { getCollection } from "astro:content";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import Page from "../layouts/Page.astro";
+import Symbols from "./Symbols.astro";
+import { getArtistLinksByTag, getVisibleArtists } from "../lib/artists";
+import { buildHaystack } from "../lib/gallery-search.mjs";
 import { buildSiteMapPins, siteBounds, toFeatureCollection } from "../lib/site-map.mjs";
 import { currentLocale, useTranslations } from "../lib/i18n";
 import { formatLongDate } from "../lib/walls";
@@ -14,13 +18,21 @@ import { formatLongDate } from "../lib/walls";
 const locale = currentLocale(Astro.currentLocale);
 const t = useTranslations(locale);
 
-const streetarts = (await getCollection("streetarts")).map((entry) => ({
+// Phase 2 D11: the gallery's filter data. Each street-art photo's haystack
+// is built as in Gallery.astro (aliases of visible artists only), and the
+// tag → artist page map is the gallery's, over every street-art photo.
+const streetartEntries = await getCollection("streetarts");
+const searchArtists = (await getVisibleArtists()).map((artist) => artist.data);
+const artistLinks = await getArtistLinksByTag(streetartEntries);
+const streetarts = streetartEntries.map((entry) => ({
   id: entry.id,
   pubDate: entry.data.pubDate,
   geo: entry.data.geo,
   wall: entry.data.wall?.id ?? null,
   place: entry.data.place,
   image: entry.data.image.file,
+  tag: entry.data.tag,
+  search: buildHaystack(entry.data, searchArtists),
 }));
 const fonts = (await getCollection("fonts")).map((entry) => ({
   id: entry.id,
@@ -52,6 +64,8 @@ const popups = (list: { photos: Photo[] }[], collection: "streetart" | "fonts") 
           dateText: formatLongDate(photo.pubDate, locale),
           // Same transform as the artist map's popups (ArtistMap.astro).
           thumb: (await getImage({ src: photo.image, width: 160, format: "webp" })).src,
+          // Phase 2 D11: what the filters read, street art only.
+          ...("search" in photo ? { tag: photo.tag, search: photo.search } : {}),
         })),
       ),
     })),
@@ -79,10 +93,21 @@ const data = {
     unavailable: t("map.locate.unavailable"),
     noPin: t("map.locate.noPin"),
   },
+  // Filters (phase 2 PR 3): tag → artist page, chip templates (D21), the
+  // popup title's plural forms (recounted, D13), the unknown artist's chip.
+  artistLinks,
+  filter: {
+    artist: t("map.filter.artist"),
+    search: t("map.filter.search"),
+    unknown: t("tag.unknown"),
+    pinOne: t("artistMap.pin.one"),
+    pinOther: t("artistMap.pin.other"),
+  },
 };
 ---
 
 <Page title={t("page.title.map")} heading={false}>
+  <Symbols />
   <div class="map-page">
     <h1 class="sr-only">{t("page.title.map")}</h1>
     {/* D8, D20: legend and summary in one, each category name a link to its gallery.
@@ -104,6 +129,16 @@ const data = {
         <a href={fontsUrl}>{t("nav.fonts")}</a>
         <span class="legend-count">· {places(pins.fonts.length)}</span>
       </li>
+      {/* Phase 2 D14: the active filters, the gallery's chip; filled by the client. */}
+      <li class="legend-filters" hidden>
+        {["artist", "q"].map((filter) => (
+          <button type="button" class="filter-chip" data-filter={filter} hidden>
+            <span class="sr-only">{t("gallery.filter.clear")}</span>
+            <span class="filter-chip-label"></span>
+            <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><use href="#close" /></svg>
+          </button>
+        ))}
+      </li>
     </ul>
     <section id="site-map" class="site-map" aria-label={t("map.label")}>
       <div class="site-map-canvas"></div>
@@ -113,6 +148,11 @@ const data = {
           <span class="site-map-message-text"></span>
           <a href="#about-position">{t("map.locate.aboutLink")}</a>
         </p>
+      </div>
+      {/* Phase 2 D20: no photo matches the filters. */}
+      <div class="site-map-empty" hidden>
+        <p>{t("gallery.search.empty")}</p>
+        <button type="button" class="site-map-clear">{t("gallery.search.clearAll")}</button>
       </div>
       {/* D16: shown instead of the map when it cannot start. */}
       <div class="site-map-fallback" hidden>
@@ -219,6 +259,21 @@ const data = {
 
   .legend-count {
     color: #e0e0e0;
+  }
+
+  /* Phase 2 D14: the filter chips (.filter-chip, src/styles/gallery.css) in
+     the legend row; the row's height is measured, so the map does not move. */
+  .map-legend li.legend-filters {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .map-legend li[hidden],
+  .legend-filters .filter-chip[hidden] {
+    display: none;
   }
 
   /* Phase 2 D8: a white box with a dark check, the shape beside it; the
@@ -378,6 +433,53 @@ const data = {
   .about-position p {
     margin: 0 0 0.5rem;
     color: #e0e0e0;
+  }
+
+  /* Phase 2 D20: over the map, the gallery's strings and outlined button. */
+  .site-map-empty {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    width: max-content;
+    max-width: calc(100% - 2rem);
+    padding: 1.25rem 1.5rem;
+    border-radius: 10px;
+    background: #1f1f1f;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+    color: #fff;
+    text-align: center;
+    transform: translate(-50%, -50%);
+  }
+
+  .site-map-empty[hidden] {
+    display: none;
+  }
+
+  .site-map-clear {
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid #fff;
+    border-radius: 22px;
+    background: transparent;
+    color: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .site-map-clear:hover {
+    background: #3a3a3a;
+  }
+
+  .site-map-clear:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
 
   .site-map-fallback {

@@ -1,5 +1,5 @@
-// Data for the map of every photo (docs/map-plan.md, PR 1: D2, D3, D13). Pure
-// functions, imported by the map page at build time (types in site-map.d.mts)
+// Data for the map of every photo (docs/map-plan.md, PR 1: D2, D3, D13; the
+// filters: docs/map-phase2-plan.md, PR 3, D13). Pure functions, imported by the map page at build time (types in site-map.d.mts)
 // and by scripts/site-map.test.mjs. Grouping is the artist map's buildPins.
 
 import { bounds, buildPins } from "./artist-map.mjs";
@@ -43,4 +43,22 @@ export function toFeatureCollection(pins) {
  */
 export function siteBounds(...pinLists) {
   return bounds(pinLists.flat());
+}
+
+/**
+ * Phase 2 D13: the pins that keep at least one photo matching the filters,
+ * with only those photos, in the same order. Pins are not regrouped: `index`
+ * is the pin's index in `pins` (its feature's `pin` property).
+ * @template P
+ * @param {{ photos: P[] }[]} pins
+ * @param {(photo: P) => boolean} matchesPhoto
+ * @returns {{ index: number, photos: P[] }[]}
+ */
+export function filterPins(pins, matchesPhoto) {
+  const kept = [];
+  pins.forEach((pin, index) => {
+    const photos = pin.photos.filter(matchesPhoto);
+    if (photos.length > 0) kept.push({ index, photos });
+  });
+  return kept;
 }

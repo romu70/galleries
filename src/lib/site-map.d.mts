@@ -22,3 +22,4 @@ export function buildSiteMapPins<S extends MapWork, F extends MapWork>(
 ): SiteMapPins<S, F>;
 export function toFeatureCollection(pins: (GeoPoint & { photos: unknown[] })[]): PinFeatureCollection;
 export function siteBounds(...pinLists: GeoPoint[][]): [[number, number], [number, number]] | null;
+export function filterPins<P>(pins: { photos: P[] }[], matchesPhoto: (photo: P) => boolean): { index: number; photos: P[] }[];

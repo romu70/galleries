@@ -30,7 +30,18 @@
 //   hidden and the language switcher keeps ?show=; near me measures and
 //   frames among the shown category, and a toggle while located updates the
 //   distance without moving the map (D15); a location revoked after the first
-//   position removes the dot and shows the message (D6).
+//   position removes the dot and shows the message (D6);
+// - phase 2 PR 3, filters: /map/?artist=<slug> shows the pins holding one of
+//   that artist's photos and no font, framed on them (at most zoom 15), with
+//   the chip "Artist: <name>" and both check boxes disabled (D11–D14, D19);
+//   ?q=<city> likewise with "Search: <city>"; ?artist=<tag of an artist
+//   without a page> by its tag; a partial pin's popup lists only its matching
+//   photos under a recounted title (D13); each chip's ✕ removes its parameter,
+//   restores the counts and the toggle state (?show= kept while filtered);
+//   ?q=zzz shows "No photos match." and "Clear filters", which clears both;
+//   ?artist=nobody shows the whole map and is dropped from the URL (D20); near
+//   me measures among the matches, then among all once cleared (D15); with
+//   two chips the map still fills the first screen at 390 x 800.
 // Needs network access to tiles.openfreemap.org.
 //
 // Usage: npm run build && node scripts/check-map.mjs
@@ -41,6 +52,8 @@ import http from "node:http";
 import path from "node:path";
 import zlib from "node:zlib";
 import { chromium } from "playwright";
+import { matches, tokenize } from "../src/lib/gallery-search.mjs";
+import { normalizeName } from "../src/lib/artist-name.mjs";
 
 const DIST = path.join(process.cwd(), "dist");
 const TILE_HOST = "tiles.openfreemap.org";
@@ -715,6 +728,239 @@ async function checkToggle(browser, baseUrl, { locale, prefix }) {
   return errors;
 }
 
+// The gallery's strings (D20), as in src/i18n/ui.ts.
+const NO_MATCH = { en: "No photos match. Clear filters", fr: "Aucune photo ne correspond. Effacer les filtres" };
+
+// Phase 2 PR 3: the filters. Expected pins and photos come from the page
+// data with the gallery's matching functions (D11).
+const tagsOf = (tag) => tag.split("+").map((value) => value.trim());
+function expectedMatches(data, { tags = null, q = "" }) {
+  const tokens = tokenize(q);
+  const ok = (photo) => (!tags || tagsOf(photo.tag).some((tag) => tags.includes(tag))) && matches(photo.search, tokens);
+  const pins = [];
+  data.popups.streetart.forEach((pin, index) => {
+    const photos = pin.photos.filter(ok);
+    if (photos.length > 0) pins.push({ index, photos });
+  });
+  return { pins, photos: pins.reduce((sum, pin) => sum + pin.photos.length, 0) };
+}
+
+async function checkFilters(browser, baseUrl, { locale, prefix }) {
+  const errors = [];
+  const url = new URL(`${prefix}map/`, baseUrl).href;
+  const box = (page, category) => page.locator(`.map-legend input[data-category="${category}"]`);
+  const boxState = (page, category) => box(page, category).evaluate((el) => ({ checked: el.checked, disabled: el.disabled }));
+  const chips = (page) =>
+    page.evaluate(() => ({
+      row: !document.querySelector(".legend-filters").hidden,
+      artist: document.querySelector('.filter-chip[data-filter="artist"]').hidden ? null : document.querySelector('.filter-chip[data-filter="artist"] .filter-chip-label').textContent,
+      q: document.querySelector('.filter-chip[data-filter="q"]').hidden ? null : document.querySelector('.filter-chip[data-filter="q"] .filter-chip-label').textContent,
+    }));
+  const search = (page) => decodeURIComponent(new URL(page.url()).search.replace(/\+/g, " "));
+  const open = async (page, query) => {
+    await page.goto(`${url}${query}`, { waitUntil: "load" });
+    const state = await waitForMap(page);
+    if (state.state !== "ready") throw new Error(`map state "${state.state}" for ${query}`);
+    await page.waitForFunction(() => document.getElementById("site-map").dataset.renderedStreetart !== undefined, null, { timeout: 15000 });
+    return dataset(page);
+  };
+  // A filtered map: the source holds the matches, all on screen (framed,
+  // D19), no font, both boxes disabled (D12), the chips as expected (D14).
+  const filtered = async (page, label, expected, chip, data) => {
+    const st = await dataset(page);
+    // D19: framed on the matches: below zoom 15, they span most of the
+    // view's width or height (padding 48 px), not a corner of the site frame.
+    if (Number(st.zoom) < 14.99 && expected.pins.length > 1) {
+      const points = expected.pins.map((pin) => data.streetart.features[pin.index].geometry.coordinates);
+      const [w, s2, e, n] = st.bounds.split(",").map(Number);
+      const spanX = (Math.max(...points.map((p) => p[0])) - Math.min(...points.map((p) => p[0]))) / (e - w);
+      const spanY = (mercatorY(Math.max(...points.map((p) => p[1]))) - mercatorY(Math.min(...points.map((p) => p[1])))) / (mercatorY(n) - mercatorY(s2));
+      if (Math.max(spanX, spanY) < 0.6) errors.push(`${label}: the matches span ${Math.round(spanX * 100)} % x ${Math.round(spanY * 100)} % of the view at zoom ${st.zoom}: not framed on them (D19)`);
+    }
+    if (st.filter !== "on") errors.push(`${label}: data-filter "${st.filter}", expected on`);
+    if (Number(st.streetartPins) !== expected.pins.length || Number(st.streetartPhotos) !== expected.photos) errors.push(`${label}: the source holds ${st.streetartPins} pins / ${st.streetartPhotos} photos, expected ${expected.pins.length} / ${expected.photos}`);
+    if (Number(st.renderedStreetart) !== expected.pins.length) errors.push(`${label}: ${st.renderedStreetart} street-art pins on screen, expected all ${expected.pins.length} matches (D19)`);
+    if (st.renderedFonts !== "0" || st.show !== "streetart") errors.push(`${label}: fonts shown while filtered (${st.renderedFonts} on screen, data-show ${st.show})`);
+    if (Number(st.zoom) > 15.001) errors.push(`${label}: zoom ${st.zoom}, over 15 (D19)`);
+    const sa = await boxState(page, "streetart");
+    const fo = await boxState(page, "fonts");
+    if (!sa.checked || !sa.disabled || fo.checked || !fo.disabled) errors.push(`${label}: boxes ${JSON.stringify({ streetart: sa, fonts: fo })}, expected street art checked, fonts unchecked, both disabled`);
+    const shown = await chips(page);
+    if (!shown.row || shown.artist !== chip.artist || shown.q !== chip.q) errors.push(`${label}: chips ${JSON.stringify(shown)}, expected ${JSON.stringify(chip)}`);
+    return st;
+  };
+  const unfiltered = async (page, label, total) => {
+    await waitForDataset(page, "filter", "off", 10000).catch(() => {});
+    const st = await dataset(page);
+    if (st.filter !== "off" || Number(st.streetartPins) !== total) errors.push(`${label}: data-filter ${st.filter}, the source holds ${st.streetartPins} pins, expected off and ${total}`);
+    if ((await chips(page)).row) errors.push(`${label}: the chips row is still shown`);
+    return st;
+  };
+
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 800],
+  ]) {
+    const label = `${locale} ${width}x${height} filters`;
+    const context = await browser.newContext({ viewport: { width, height }, permissions: ["geolocation"], geolocation: NANTES, locale });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    try {
+      await page.goto(url, { waitUntil: "load" });
+      await waitForMap(page);
+      const data = await page.evaluate(() => JSON.parse(document.getElementById("site-map-data").textContent));
+      const total = data.streetart.features.length;
+
+      // The artist with a page whose photos are on the most pins.
+      const slugs = [...new Set(Object.values(data.artistLinks).map((a) => a.slug))];
+      const tagsOfSlug = (slug) => Object.entries(data.artistLinks).filter(([, a]) => a.slug === slug).map(([tag]) => tag);
+      const [slug, ador] = slugs.map((s) => [s, expectedMatches(data, { tags: tagsOfSlug(s) })]).sort((a, b) => b[1].pins.length - a[1].pins.length)[0];
+      const name = Object.values(data.artistLinks).find((a) => a.slug === slug).name;
+      const artistChip = data.filter.artist.replace("{name}", name);
+      if (ador.pins.length < 2) errors.push(`${label}: the artist with the most pins (${slug}) has ${ador.pins.length}`);
+
+      await open(page, `?artist=${slug}`);
+      await filtered(page, `${label} ?artist=${slug}`, ador, { artist: artistChip, q: null }, data);
+      if (search(page) !== `?artist=${slug}`) errors.push(`${label}: URL ${search(page)}, expected ?artist=${slug}`);
+      const switcher = await page.locator(".language-switcher a").getAttribute("href");
+      if (!switcher?.endsWith(`?artist=${slug}`)) errors.push(`${label}: language switcher href "${switcher}" does not keep ?artist=${slug}`);
+
+      // The chip's ✕ (keyboard): the parameter goes, every pin and the fonts
+      // come back, the focus goes to the street-art box.
+      await page.locator('.filter-chip[data-filter="artist"]').focus();
+      await page.keyboard.press("Enter");
+      await unfiltered(page, `${label} artist chip cleared`, total);
+      if (search(page) !== "") errors.push(`${label}: URL ${search(page)} after clearing the artist, expected none`);
+      const afterClear = await dataset(page);
+      if (afterClear.show !== "both") errors.push(`${label}: data-show ${afterClear.show} after clearing, expected both`);
+      if ((await page.evaluate(() => document.activeElement?.dataset?.category)) !== "streetart") errors.push(`${label}: focus not on the street-art box after clearing the only chip`);
+
+      if (width === 1440) {
+        // ?q=<the city with the most pins, not all of them>.
+        const cities = {};
+        for (const pin of data.popups.streetart) cities[pin.place.split(",")[0]] = (cities[pin.place.split(",")[0]] ?? 0) + 1;
+        const city = Object.entries(cities).sort((a, b) => b[1] - a[1])[0][0];
+        const byCity = expectedMatches(data, { q: city });
+        await open(page, `?q=${encodeURIComponent(city)}`);
+        await filtered(page, `${label} ?q=${city}`, byCity, { artist: null, q: data.filter.search.replace("{text}", city) }, data);
+        await page.locator('.filter-chip[data-filter="q"]').click();
+        await unfiltered(page, `${label} search chip cleared`, total);
+        if (search(page) !== "") errors.push(`${label}: URL ${search(page)} after clearing the search, expected none`);
+
+        // ?artist=<tag of an artist without a page>, normalised (D11).
+        const tag = data.popups.streetart
+          .flatMap((pin) => pin.photos.flatMap((photo) => tagsOf(photo.tag)))
+          .find((t) => !data.artistLinks[t] && normalizeName(t) !== "unknown" && /^[a-z0-9 ]+$/i.test(normalizeName(t)) && !slugs.includes(normalizeName(t)));
+        if (!tag) errors.push(`${label}: no tag without an artist page`);
+        else {
+          const key = normalizeName(tag);
+          const tags = [...new Set(data.popups.streetart.flatMap((pin) => pin.photos.flatMap((photo) => tagsOf(photo.tag))).filter((t) => normalizeName(t) === key))];
+          await open(page, `?artist=${encodeURIComponent(key)}`);
+          const shownTag = (await chips(page)).artist;
+          if (!tags.some((t) => data.filter.artist.replace("{name}", t) === shownTag)) errors.push(`${label}: ?artist=${key} chip "${shownTag}", expected one of ${tags.join(", ")}`);
+          await filtered(page, `${label} ?artist=${key}`, expectedMatches(data, { tags }), { artist: shownTag, q: null }, data);
+        }
+
+        // D13: a pin with some matching photos lists only those, recounted.
+        const partial = data.popups.streetart
+          .flatMap((pin, index) => (pin.photos.length < 2 ? [] : pin.photos.map((photo) => ({ index, q: photo.search }))))
+          .find(({ index, q }) => {
+            const found = expectedMatches(data, { q });
+            return found.pins.length === 1 && found.pins[0].index === index && found.photos < data.popups.streetart[index].photos.length;
+          });
+        if (!partial) errors.push(`${label}: no query matching part of one pin only: pick another case`);
+        else {
+          const expected = expectedMatches(data, { q: partial.q }).pins[0];
+          const st = await open(page, `?q=${encodeURIComponent(partial.q)}`);
+          await filtered(page, `${label} partial pin`, { pins: [expected], photos: expected.photos.length }, { artist: null, q: data.filter.search.replace("{text}", partial.q) }, data);
+          const [index, x, y] = (st.pinStreetart || ",,").split(",").map(Number);
+          if (index !== partial.index) errors.push(`${label}: partial pin ${partial.index} not reachable by a click (${st.pinStreetart})`);
+          else {
+            const canvas = await page.locator("#site-map .site-map-canvas").boundingBox();
+            await page.mouse.click(canvas.x + x, canvas.y + y);
+            const popup = page.locator("#site-map .site-map-popup");
+            await popup.waitFor({ timeout: 5000 });
+            const title = (await popup.locator(".popup-title").textContent()).trim();
+            const n = expected.photos.length;
+            const want = (n === 1 ? data.filter.pinOne : data.filter.pinOther).replace("{count}", String(n));
+            if (title !== want) errors.push(`${label}: partial popup title "${title}", expected "${want}"`);
+            const hrefs = await popup.locator(".popup-photos a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+            if (hrefs.join() !== expected.photos.map((p) => p.url).join()) errors.push(`${label}: partial popup links ${hrefs.join(", ")}, expected ${expected.photos.map((p) => p.url).join(", ")}`);
+            await page.keyboard.press("Escape");
+          }
+        }
+
+        // D20: no match, then "Clear filters".
+        if (data.popups.streetart.some((pin) => pin.photos.some((photo) => photo.search.includes("zzz")))) errors.push(`${label}: "zzz" matches a photo: pick another no-match query`);
+        await open(page, "?q=zzz&artist=" + slug);
+        const empty = page.locator("#site-map .site-map-empty");
+        const st = await dataset(page);
+        if (!(await empty.isVisible()) || st.streetartPins !== "0" || st.renderedStreetart !== "0" || st.renderedFonts !== "0") errors.push(`${label}: ?q=zzz: panel ${await empty.isVisible()}, ${st.streetartPins} pins in the source, ${st.renderedStreetart}/${st.renderedFonts} on screen`);
+        const panel = (await empty.innerText()).replace(/\s+/g, " ").trim();
+        if (panel !== NO_MATCH[locale]) errors.push(`${label}: no-match panel "${panel}", expected "${NO_MATCH[locale]}"`);
+        await empty.locator("button").click();
+        await unfiltered(page, `${label} Clear filters`, total);
+        if (await empty.isVisible()) errors.push(`${label}: the no-match panel stays after "Clear filters"`);
+        if (search(page) !== "") errors.push(`${label}: URL ${search(page)} after "Clear filters", expected none`);
+
+        // D20: an unknown artist is ignored and dropped.
+        const nobody = await open(page, "?artist=nobody");
+        if (nobody.filter !== "off" || Number(nobody.renderedStreetart) !== total || Number(nobody.renderedFonts) !== data.fonts.features.length) errors.push(`${label}: ?artist=nobody: filter ${nobody.filter}, ${nobody.renderedStreetart}/${nobody.renderedFonts} on screen, expected the whole map`);
+        if (search(page) !== "") errors.push(`${label}: ?artist=nobody left ${search(page)} in the URL`);
+
+        // D20: ?show= ignored while filtered, kept, and back once cleared.
+        await open(page, `?artist=${slug}&show=fonts`);
+        await filtered(page, `${label} ?artist=${slug}&show=fonts`, ador, { artist: artistChip, q: null }, data);
+        if (!new URL(page.url()).searchParams.has("show")) errors.push(`${label}: ?show=fonts dropped while filtered`);
+        await page.locator('.filter-chip[data-filter="artist"]').click();
+        await waitForDataset(page, "show", "fonts", 10000).catch(async () => errors.push(`${label}: data-show ${(await dataset(page)).show} after clearing, expected fonts (?show=fonts)`));
+        if (search(page) !== "?show=fonts") errors.push(`${label}: URL ${search(page)} after clearing, expected ?show=fonts`);
+      }
+
+      // D15: near me among the matches, then among every pin once cleared;
+      // the map does not move.
+      await open(page, `?artist=${slug}`);
+      const matched = new Set(ador.pins.map((pin) => pin.index));
+      const onlyMatches = { ...data, streetart: { ...data.streetart, features: data.streetart.features.filter((f) => matched.has(f.properties.pin)) } };
+      const located = await locateAndCheck(page, onlyMatches, NANTES, locale, `${label}, near me filtered`, ["streetart"]);
+      errors.push(...located.errors);
+      await page.locator('.filter-chip[data-filter="artist"]').click();
+      await unfiltered(page, `${label} cleared while located`, total);
+      const all = nearestPins(data, NANTES);
+      if (all[0].m === located.nearest[0].m) errors.push(`${label}: from Nantes the nearest pin is a match of ${slug}: pick another position for this case`);
+      const text = await message(page);
+      const want = data.locate.nearest.replace("{distance}", formatDistance(all[0].m, locale));
+      if (text !== want) errors.push(`${label}: after clearing while located, message "${text}", expected "${want}"`);
+      const after = await dataset(page);
+      if (after.zoom !== located.state.zoom || after.center !== located.state.center) errors.push(`${label}: the map moved when the filter was cleared`);
+
+      // Two chips: the legend row grows, the map still fills the first screen.
+      await open(page, `?artist=${slug}&q=${encodeURIComponent("2024")}`);
+      const two = await chips(page);
+      if (!two.artist || !two.q) errors.push(`${label}: two chips expected, got ${JSON.stringify(two)}`);
+      errors.push(...(await checkLayout(page, `${label} two chips`)));
+      const targets = await page.locator(".legend-filters .filter-chip").evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          const x = r.left + r.width / 2;
+          const hit = (y) => document.elementFromPoint(x, y)?.closest(".filter-chip") === el;
+          return hit(r.top + r.height / 2 - 21) && hit(r.top + r.height / 2 + 21);
+        }),
+      );
+      if (targets.some((ok) => !ok)) errors.push(`${label}: a chip's tap area is under 44 px high`);
+
+      for (const text of pageErrors) errors.push(`${label}: page error: ${text}`);
+      console.log(`${label}: ?artist=${slug} ${ador.pins.length} pins / ${ador.photos} photos, chips cleared, near me ${Math.round(located.nearest[0].m)} m filtered then ${Math.round(all[0].m)} m`);
+    } catch (error) {
+      errors.push(`${label}: ${error.message.split("\n")[0]}`);
+    } finally {
+      await context.close();
+    }
+  }
+  return errors;
+}
+
 // D17: page size.
 function checkSize() {
   const errors = [];
@@ -733,7 +979,8 @@ async function checkFallback(browser, baseUrl, { locale, prefix }) {
   const page = await context.newPage();
   try {
     await page.route((url) => url.hostname === TILE_HOST, (route) => route.abort());
-    await page.goto(new URL(`${prefix}map/`, baseUrl).href);
+    // With a filter, so the chips would show if the fallback left them.
+    await page.goto(new URL(`${prefix}map/?q=nantes`, baseUrl).href);
     const state = await waitForMap(page);
     if (state.state !== "failed") errors.push(`${locale} fallback: map state "${state.state}" with the tile host blocked`);
     const fallback = page.locator("#site-map .site-map-fallback:not([hidden])").first();
@@ -744,6 +991,7 @@ async function checkFallback(browser, baseUrl, { locale, prefix }) {
     }
     const boxes = await page.locator(".map-legend input[data-category]").evaluateAll((els) => els.map((el) => getComputedStyle(el).visibility));
     if (boxes.some((v) => v !== "hidden")) errors.push(`${locale} fallback: the legend check boxes are shown (${boxes.join(", ")})`);
+    if (await page.locator(".legend-filters").isVisible()) errors.push(`${locale} fallback: filter chips shown`);
     console.log(`${locale}: fallback shown with the tile host blocked, no check box`);
   } catch (error) {
     errors.push(`${locale} fallback: ${error.message.split("\n")[0]}`);
@@ -761,6 +1009,7 @@ try {
     errors.push(...(await checkNearMe(browser, baseUrl, locale)));
     errors.push(...(await checkNearMeUnavailable(browser, baseUrl, locale)));
     errors.push(...(await checkToggle(browser, baseUrl, locale)));
+    errors.push(...(await checkFilters(browser, baseUrl, locale)));
     errors.push(...(await checkMenu(browser, baseUrl, locale)));
     errors.push(...(await checkMap(browser, baseUrl, locale)));
     errors.push(...(await checkFallback(browser, baseUrl, locale)));

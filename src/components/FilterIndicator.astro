@@ -12,7 +12,7 @@ const t = useTranslations(currentLocale(Astro.currentLocale));
 <div id="filter-indicator" class="filter-indicator">
   <button type="button" id="filter-clear" class="filter-chip">
     <span class="sr-only">{t("gallery.filter.clear")}</span>
-    <span id="filter-label"></span>
+    <span id="filter-label" class="filter-chip-label"></span>
     <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true">
       <use xlink:href="#close" />
     </svg>
@@ -24,6 +24,8 @@ const t = useTranslations(currentLocale(Astro.currentLocale));
 </div>
 
 <style>
+  /* The chip itself (.filter-chip) is styled in src/styles/gallery.css: the
+     map's filter chips share it (docs/map-phase2-plan.md, D14). */
   .sr-only {
     position: absolute;
     width: 1px;
@@ -51,54 +53,6 @@ const t = useTranslations(currentLocale(Astro.currentLocale));
 
   .filter-indicator.visible {
     display: flex;
-  }
-
-  /* Filter chip (controls plan, Goal table): the same family as the thumbnail
-     tags, solid white with dark text and 4 px corners; the whole chip removes
-     the filter. 28 px visible, 44 px tap area through ::before. */
-  .filter-chip {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    max-width: 100%;
-    padding: 0 6px 0 10px;
-    border: 0;
-    border-radius: 4px;
-    background: var(--main-color);
-    color: #303030;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-  }
-
-  .filter-chip::before {
-    content: "";
-    position: absolute;
-    inset: -8px 0;
-  }
-
-  /* A very long name stays on one line, cut with an ellipsis. */
-  #filter-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .filter-chip svg {
-    flex-shrink: 0;
-  }
-
-  .filter-chip:hover {
-    background: #e0e0e0;
-  }
-
-  .filter-chip:focus-visible {
-    outline: 2px solid var(--main-color);
-    outline-offset: 2px;
   }
 
   /* The display rule below would override the hidden attribute (author
