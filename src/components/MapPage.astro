@@ -105,6 +105,7 @@ const data = {
     placesOne: t("map.places.one"),
     placesOther: t("map.places.other"),
     streetart: t("nav.streetart"),
+    fonts: t("nav.fonts"),
     empty: t("gallery.search.empty"),
   },
 };
@@ -153,9 +154,10 @@ const data = {
           <span class="site-map-message-text"></span>
           <a href="#about-position">{t("map.locate.aboutLink")}</a>
         </p>
-        {/* Phase 2 PR 3: the result of a filter change, for screen readers. */}
-        <span class="sr-only site-map-announce"></span>
       </div>
+      {/* Phase 2 D24: the result of a filter change, for screen readers; its
+          own region, so the near-me message is not read again with it. */}
+      <div class="sr-only site-map-announce" aria-live="polite" aria-atomic="true"></div>
       {/* Phase 2 D20: no photo matches the filters. */}
       <div class="site-map-empty" hidden>
         <p>{t("gallery.search.empty")}</p>

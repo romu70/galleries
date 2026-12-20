@@ -47,6 +47,7 @@ export interface SiteMapData {
     placesOne: string;
     placesOther: string;
     streetart: string;
+    fonts: string;
     empty: string;
   };
 }
@@ -699,7 +700,9 @@ function writeFilterUrl(filters: Filters): void {
   if (url.search !== before) history.replaceState(history.state, "", url);
 }
 
-const placesText = (data: SiteMapData, n: number) => (n === 1 ? data.filter.placesOne : data.filter.placesOther).replace("{count}", String(n));
+// The page's plural rules: French says "0 lieu", English "0 places".
+const plural = new Intl.PluralRules(document.documentElement.lang || "en");
+const placesText = (data: SiteMapData, n: number) => (plural.select(n) === "one" ? data.filter.placesOne : data.filter.placesOther).replace("{count}", String(n));
 
 // The legend's street-art count: the places shown, filters applied.
 function setStreetartCount(data: SiteMapData, n: number): void {
@@ -707,16 +710,26 @@ function setStreetartCount(data: SiteMapData, n: number): void {
   if (count) count.textContent = `· ${placesText(data, n)}`;
 }
 
-// After a filter change, the result in the status region (as the gallery
-// announces its count): the places shown, or "No photos match.". Emptied
-// first, so the same text is read again.
-function announce(section: HTMLElement, data: SiteMapData, view: View): void {
+// After a filter change, the result in its own live region (as the gallery
+// announces its count; not the near-me message's region, which would read
+// both): each category drawn with its places, or "No photos match." when no
+// street art matches. Emptied first, so the same text is read again, and
+// emptied a while after, so it never describes an older state.
+let announceTimer: ReturnType<typeof setTimeout> | undefined;
+function announce(section: HTMLElement, data: SiteMapData, view: View, drawn: Shown): void {
   const region = section.querySelector<HTMLElement>(".site-map-announce");
   if (!region) return;
-  const n = view.streetart.features.length;
+  const parts: string[] = [];
+  if (drawn.streetart) {
+    const n = view.streetart.features.length;
+    parts.push(n === 0 ? data.filter.empty : `${data.filter.streetart} · ${placesText(data, n)}`);
+  }
+  if (drawn.fonts) parts.push(`${data.filter.fonts} · ${placesText(data, data.fonts.features.length)}`);
+  clearTimeout(announceTimer);
   region.textContent = "";
-  setTimeout(() => {
-    region.textContent = n === 0 ? data.filter.empty : `${data.filter.streetart} · ${placesText(data, n)}`;
+  announceTimer = setTimeout(() => {
+    region.textContent = parts.join(", ");
+    announceTimer = setTimeout(() => (region.textContent = ""), 10000);
   }, 50);
 }
 
@@ -799,6 +812,9 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
   const params = new URLSearchParams(location.search);
   const filters: Filters = { q: params.get("q") ?? "", artist: resolveArtist(params.get("artist"), data) };
   const view: View = buildView(data, filters);
+  // D10: `?show=streetart` or `?show=fonts` opens with one category.
+  const requested = params.get("show");
+  const shown: Shown = { streetart: requested !== "fonts", fonts: requested !== "streetart" };
   // Set once the map has its layers: draws a filter change.
   let redraw = () => {};
   const changed = () => {
@@ -806,7 +822,7 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
     writeFilterUrl(filters);
     showFilters(section, data, filters, view);
     redraw();
-    announce(section, data, view);
+    announce(section, data, view, effective(shown, isFiltered(filters)));
   };
   writeFilterUrl(filters);
   showFilters(section, data, filters, view);
@@ -856,9 +872,6 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
       fail(error);
       return;
     }
-    // D10: `?show=streetart` or `?show=fonts` opens with one category.
-    const requested = new URLSearchParams(location.search).get("show");
-    const shown: Shown = { streetart: requested !== "fonts", fonts: requested !== "streetart" };
     const closePopupOf = handleClicks(map, maplibregl, view);
     const filtered = () => isFiltered(filters);
     const refreshNearMe = addNearMe(map, section, data, () => shownPins(data, view, effective(shown, filtered())));

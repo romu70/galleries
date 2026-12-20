@@ -760,7 +760,15 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
       q: document.querySelector('.filter-chip[data-filter="q"]').hidden ? null : document.querySelector('.filter-chip[data-filter="q"] .filter-chip-label').textContent,
     }));
   const search = (page) => decodeURIComponent(new URL(page.url()).search.replace(/\+/g, " "));
-  const places = (data, n) => (n === 1 ? data.filter.placesOne : data.filter.placesOther).replace("{count}", String(n));
+  // The page's plural rules: "0 lieu" in French, "0 places" in English.
+  const plural = new Intl.PluralRules(locale);
+  const places = (data, n) => (plural.select(n) === "one" ? data.filter.placesOne : data.filter.placesOther).replace("{count}", String(n));
+  // D24: what a filter change announces: each category drawn, with its places.
+  const result = (data, show, streetartPins) =>
+    [
+      ...(show !== "fonts" ? [streetartPins === 0 ? data.filter.empty : `${data.filter.streetart} · ${places(data, streetartPins)}`] : []),
+      ...(show !== "streetart" ? [`${data.filter.fonts} · ${places(data, data.fonts.features.length)}`] : []),
+    ].join(", ");
   // The legend's street-art count, consistent with the filters.
   const legendCount = (page) => page.locator('.legend-count[data-category="streetart"]').textContent();
   // What the status region says after a filter change.
@@ -803,9 +811,9 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
     if (count !== `· ${places(data, expected.pins.length)}`) errors.push(`${label}: legend count "${count}", expected the ${expected.pins.length} places shown`);
     return st;
   };
-  // After a clear: every pin, the site total in the legend, and the status
-  // region says so.
-  const unfiltered = async (page, label, data) => {
+  // After a clear: every pin, the site total in the legend, and the live
+  // region says what is drawn (`show`: the categories the toggle shows).
+  const unfiltered = async (page, label, data, show = "both") => {
     const total = data.streetart.features.length;
     await waitForDataset(page, "filter", "off", 10000).catch(() => {});
     const st = await dataset(page);
@@ -813,7 +821,7 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
     if ((await chips(page)).row) errors.push(`${label}: the chips row is still shown`);
     const count = await legendCount(page);
     if (count !== `· ${places(data, total)}`) errors.push(`${label}: legend count "${count}", expected the site total ${total}`);
-    await announced(page, `${data.filter.streetart} · ${places(data, total)}`, label);
+    await announced(page, result(data, show, total), label);
     return st;
   };
 
@@ -935,6 +943,8 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
         if (!new URL(page.url()).searchParams.has("show")) errors.push(`${label}: ?show=fonts dropped while filtered`);
         await page.locator('.filter-chip[data-filter="artist"]').click();
         await waitForDataset(page, "show", "fonts", 10000).catch(async () => errors.push(`${label}: data-show ${(await dataset(page)).show} after clearing, expected fonts (?show=fonts)`));
+        // Street art is not drawn: the announcement names the fonts only.
+        await unfiltered(page, `${label} cleared with ?show=fonts`, data, "fonts");
         if (search(page) !== "?show=fonts") errors.push(`${label}: URL ${search(page)} after clearing, expected ?show=fonts`);
 
         // With ?show=streetart the street-art box stays disabled after the
@@ -948,6 +958,7 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
           return { category: el?.dataset?.category ?? null, disabled: el?.disabled ?? null, tag: el?.tagName };
         });
         if (focused.category !== "fonts" || focused.disabled) errors.push(`${label}: with ?show=streetart, focus after the clear on ${JSON.stringify(focused)}, expected the fonts box`);
+        await unfiltered(page, `${label} cleared with ?show=streetart`, data, "streetart");
 
         // Clearing one filter can leave no match: panel, "0 places", and the
         // status region says "No photos match.".
@@ -968,6 +979,14 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
       errors.push(...located.errors);
       await page.locator('.filter-chip[data-filter="artist"]').click();
       await unfiltered(page, `${label} cleared while located`, data);
+      // The announcement has its own live region: the near-me message's
+      // region is not read again with it, nor does it keep the count.
+      const regions = await page.evaluate(() => ({
+        status: document.querySelector("#site-map .site-map-status").textContent,
+        inside: !!document.querySelector("#site-map .site-map-status .site-map-announce"),
+        live: document.querySelector("#site-map .site-map-announce").getAttribute("aria-live"),
+      }));
+      if (regions.inside || regions.live !== "polite" || regions.status.includes(data.filter.streetart)) errors.push(`${label}: the announcement shares the near-me region ${JSON.stringify(regions)}`);
       const all = nearestPins(data, NANTES);
       if (all[0].m === located.nearest[0].m) errors.push(`${label}: from Nantes the nearest pin is a match of ${slug}: pick another position for this case`);
       const text = await message(page);
@@ -994,6 +1013,11 @@ async function checkFilters(browser, baseUrl, { locale, prefix }) {
         }),
       );
       if (targets.some((ok) => !ok)) errors.push(`${label}: a chip's tap area is under 44 px high`);
+      // From two filters to one: the count and the announcement follow.
+      await page.locator('.filter-chip[data-filter="q"]').click();
+      await waitForDataset(page, "streetartPins", String(ador.pins.length), 10000).catch(async () => errors.push(`${label}: ${(await dataset(page)).streetartPins} pins after clearing the search of two chips, expected ${ador.pins.length}`));
+      if ((await legendCount(page)) !== `· ${places(data, ador.pins.length)}`) errors.push(`${label}: legend count "${await legendCount(page)}" after clearing one of two chips`);
+      await announced(page, result(data, "streetart", ador.pins.length), `${label} one of two chips cleared`);
 
       for (const text of pageErrors) errors.push(`${label}: page error: ${text}`);
       console.log(`${label}: ?artist=${slug} ${ador.pins.length} pins / ${ador.photos} photos, chips cleared, near me ${Math.round(located.nearest[0].m)} m filtered then ${Math.round(all[0].m)} m`);
