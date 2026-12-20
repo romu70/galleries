@@ -27,8 +27,9 @@ const path = pathWithoutLocale(Astro.url.pathname);
 
 <script>
   // Keep the gallery filters across the switch (F12 c, search plan D9):
-  // ?artist= and ?q= are the only view state in the URL, and no other query
-  // parameter is carried. The href is
+  // ?artist= and ?q= (galleries) and ?show= (map, docs/map-phase2-plan.md
+  // D10) are the only view state in the URL, and no other query parameter is
+  // carried. The href is
   // set on load and refreshed before any use (hover, focus, touch, click,
   // context menu), so middle-click, "open in new tab" and "copy link" get it
   // too. The gallery rewrites both whenever a filter changes (Gallery.astro),
@@ -39,7 +40,7 @@ const path = pathWithoutLocale(Astro.url.pathname);
     const sync = () => {
       const current = new URLSearchParams(location.search);
       const carried = new URLSearchParams();
-      for (const name of ["artist", "q"]) {
+      for (const name of ["artist", "q", "show"]) {
         const value = current.get(name);
         if (value) carried.set(name, value);
       }

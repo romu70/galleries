@@ -23,7 +23,14 @@
 //   no request URL holds the coordinates (D4);
 // - the map's bottom is 1rem above the viewport's bottom, and only the
 //   "About your position" section lies below it (phase 1 D14, phase 2 D22);
-// - dist/map/index.html and dist/fr/map/index.html are under 50 KB gzip (D17).
+// - dist/map/index.html and dist/fr/map/index.html are under 50 KB gzip (D17);
+// - phase 2 PR 2, the legend's check boxes: unchecking fonts hides them
+//   (0 on screen), writes ?show=streetart and disables the street-art box
+//   (D8–D10); keyboard (Space) works; /map/?show=fonts opens with street art
+//   hidden and the language switcher keeps ?show=; near me measures and
+//   frames among the shown category, and a toggle while located updates the
+//   distance without moving the map (D15); a location revoked after the first
+//   position removes the dot and shows the message (D6).
 // Needs network access to tiles.openfreemap.org.
 //
 // Usage: npm run build && node scripts/check-map.mjs
@@ -37,7 +44,7 @@ import { chromium } from "playwright";
 
 const DIST = path.join(process.cwd(), "dist");
 const TILE_HOST = "tiles.openfreemap.org";
-const WIDTHS = [390, 768, 1200, 1440];
+const WIDTHS = [390, 412, 768, 1200, 1440]; // 412: the legend wraps differently
 const HEIGHT = 800;
 const MAX_GZIP = 50_000; // phase 2 D17
 const NANTES = { latitude: 47.2184, longitude: -1.5536, accuracy: 40 };
@@ -135,6 +142,21 @@ async function checkMap(browser, baseUrl, { locale, prefix }) {
       if (Number(state.renderedFonts) !== pins.fonts) errors.push(`${label}: ${state.renderedFonts} font pins on screen (bubbles counted), ${pins.fonts} in the data`);
 
       errors.push(...(await checkLayout(page, label)));
+      // Phase 2 D8: the check boxes, shown once the map has started, keep the
+      // legend's size: hiding them again changes neither it nor the map's top.
+      const stable = await page.evaluate(() => {
+        const measure = () => [document.querySelector(".map-legend").getBoundingClientRect().height, document.getElementById("site-map").getBoundingClientRect().top];
+        const boxes = [...document.querySelectorAll(".map-legend input[data-category]")];
+        const shown = measure();
+        boxes.forEach((box) => (box.hidden = true));
+        const hidden = measure();
+        boxes.forEach((box) => (box.hidden = false));
+        return { shown, hidden, visible: boxes.every((box) => getComputedStyle(box).visibility === "visible") };
+      });
+      if (!stable.visible) errors.push(`${label}: the check boxes are not visible once the map has started`);
+      if (stable.shown.join() !== stable.hidden.join()) errors.push(`${label}: the legend changes size when the check boxes appear (height and map top ${stable.hidden.join("/")} → ${stable.shown.join("/")})`);
+      const targets = await page.locator(".map-legend .legend-toggle").evaluateAll((labels) => labels.map((l) => l.getBoundingClientRect()).map((r) => [r.width, r.height]));
+      for (const [w, h] of targets) if (w < 44 || h < 44) errors.push(`${label}: a check box target is ${w}x${h} px, under 44x44`);
 
       const legend = await page.locator(".map-legend li").evaluateAll((items) => items.map((li) => ({ text: li.textContent.replace(/\s+/g, " ").trim(), href: li.querySelector("a")?.getAttribute("href") })));
       const expectedLegend = [
@@ -273,9 +295,9 @@ function formatDistance(m, locale) {
   return new Intl.NumberFormat(locale, { style: "unit", unit: "kilometer", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(m / 1000);
 }
 
-function nearestPins(data, position) {
+function nearestPins(data, position, categories = ["streetart", "fonts"]) {
   const here = [position.longitude, position.latitude];
-  const all = [...data.streetart.features.map((f) => ["streetart", f]), ...data.fonts.features.map((f) => ["fonts", f])];
+  const all = categories.flatMap((category) => data[category].features.map((f) => [category, f]));
   return all
     .map(([category, feature]) => ({ category, pin: feature.geometry.coordinates, m: metres(here, feature.geometry.coordinates) }))
     .sort((a, b) => a.m - b.m)
@@ -290,13 +312,13 @@ const message = (page) =>
   });
 
 // Press the button with a position set, and check the framing and the message.
-async function locateAndCheck(page, data, position, locale, label) {
+async function locateAndCheck(page, data, position, locale, label, categories) {
   const errors = [];
   await page.locator("#site-map .site-map-locate").click();
   await waitForDataset(page, "locate", "on");
   const state = await dataset(page);
   const bounds = state.bounds.split(",").map(Number);
-  const nearest = nearestPins(data, position);
+  const nearest = nearestPins(data, position, categories);
   const expected = data.locate.nearest.replace("{distance}", formatDistance(nearest[0].m, locale));
   const text = await message(page);
   if (text !== expected) errors.push(`${label}: message "${text}", expected "${expected}"`);
@@ -384,7 +406,8 @@ async function checkDrawn(page, state, position, nearest, label) {
   if (halo > 16 && !(Math.abs(drawn - halo) <= Math.max(3, halo * 0.08))) errors.push(`${label}: halo radius ${drawn} px, expected ${halo.toFixed(1)} px for ${position.accuracy} m at zoom ${zoom}`);
   nearest.forEach(({ pin, category }, i) => {
     const p = screen(pin);
-    if (zoom < 16) p.x += category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT;
+    // Aside below zoom 16 only while both categories are shown (phase 2 D23).
+    if (zoom < 16 && state.show === "both") p.x += category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT;
     if (p.x < PIN_RADIUS || p.y < PIN_RADIUS || p.x > boxes.width - PIN_RADIUS || p.y > boxes.height - PIN_RADIUS) errors.push(`${label}: nearest pin ${i + 1} is drawn at ${Math.round(p.x)},${Math.round(p.y)}, at the map's edge`);
     for (const [name, box] of boxes.covers) {
       if (p.x > box.left - PIN_RADIUS && p.x < box.right + PIN_RADIUS && p.y > box.top - PIN_RADIUS && p.y < box.bottom + PIN_RADIUS) errors.push(`${label}: nearest pin ${i + 1} at ${Math.round(p.x)},${Math.round(p.y)} is under ${name}`);
@@ -543,6 +566,155 @@ async function checkNearMeUnavailable(browser, baseUrl, { locale, prefix }) {
   return errors;
 }
 
+// Phase 2 PR 2: the category check boxes (D8–D10, D15) and a revoked
+// location (D6).
+async function checkToggle(browser, baseUrl, { locale, prefix }) {
+  const errors = [];
+  const url = new URL(`${prefix}map/`, baseUrl).href;
+  const box = (page, category) => page.locator(`.map-legend input[data-category="${category}"]`);
+  const boxState = (page, category) => box(page, category).evaluate((el) => ({ visible: !el.hidden, checked: el.checked, disabled: el.disabled, hidden: el.closest("li").classList.contains("category-hidden") }));
+  const rendered = async (page, streetart, fonts, label) => {
+    await page
+      .waitForFunction(([sa, fo]) => {
+        const d = document.getElementById("site-map").dataset;
+        return d.renderedStreetart === String(sa) && d.renderedFonts === String(fo);
+      }, [streetart, fonts], { timeout: 15000 })
+      .catch(async () => {
+        const d = await dataset(page);
+        errors.push(`${label}: ${d.renderedStreetart} street-art and ${d.renderedFonts} font pins on screen, expected ${streetart} and ${fonts}`);
+      });
+  };
+  for (const [width, height] of [
+    [390, 800],
+    [1440, 900],
+  ]) {
+    const label = `${locale} ${width}x${height} toggle`;
+    const context = await browser.newContext({ viewport: { width, height }, permissions: ["geolocation"], geolocation: NANTES, locale });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    try {
+      await page.goto(url, { waitUntil: "load" });
+      if ((await waitForMap(page)).state !== "ready") {
+        errors.push(`${label}: map not ready`);
+        continue;
+      }
+      const data = await page.evaluate(() => JSON.parse(document.getElementById("site-map-data").textContent));
+      const total = { streetart: data.streetart.features.length, fonts: data.fonts.features.length };
+      for (const category of ["streetart", "fonts"]) {
+        const st = await boxState(page, category);
+        if (!st.visible || !st.checked || st.disabled) errors.push(`${label}: ${category} box at load ${JSON.stringify(st)}, expected visible, checked, enabled`);
+      }
+
+      // Uncheck fonts: hidden, ?show=streetart, the street-art box disabled (D9).
+      await box(page, "fonts").click();
+      await rendered(page, total.streetart, 0, `${label}, fonts unchecked`);
+      const fonts = await boxState(page, "fonts");
+      const streetart = await boxState(page, "streetart");
+      if (fonts.checked || !fonts.hidden) errors.push(`${label}: fonts box after the click ${JSON.stringify(fonts)}`);
+      if (!streetart.checked || !streetart.disabled) errors.push(`${label}: street-art box not checked and disabled while fonts are hidden ${JSON.stringify(streetart)}`);
+      if (new URL(page.url()).search !== "?show=streetart") errors.push(`${label}: URL ${page.url()}, expected ?show=streetart`);
+      await box(page, "streetart").click({ force: true });
+      if (!(await boxState(page, "streetart")).checked) errors.push(`${label}: the last shown category could be unchecked`);
+
+      // Keyboard: Space on each box.
+      await box(page, "fonts").focus();
+      await page.keyboard.press("Space");
+      await rendered(page, total.streetart, total.fonts, `${label}, fonts checked again with Space`);
+      if (new URL(page.url()).search !== "") errors.push(`${label}: URL ${page.url()} with both shown, expected no query`);
+      await box(page, "streetart").focus();
+      await page.keyboard.press("Space");
+      await rendered(page, 0, total.fonts, `${label}, street art unchecked with Space`);
+      if (new URL(page.url()).search !== "?show=fonts") errors.push(`${label}: URL ${page.url()}, expected ?show=fonts`);
+      await page.keyboard.press("Space");
+      await rendered(page, total.streetart, total.fonts, `${label}, street art checked again with Space`);
+
+      // Other parameters and the hash survive a toggle; an unknown value is
+      // dropped (D10).
+      await page.goto(`${url}?show=xyz&foo=1#top`, { waitUntil: "load" });
+      await waitForMap(page);
+      if (new URL(page.url()).search !== "?foo=1") errors.push(`${label}: ?show=xyz&foo=1 became ${new URL(page.url()).search}, expected ?foo=1`);
+      await box(page, "fonts").click();
+      await rendered(page, total.streetart, 0, `${label}, fonts unchecked with other parameters`);
+      const kept = new URL(page.url());
+      if (kept.search !== "?foo=1&show=streetart" || kept.hash !== "#top") errors.push(`${label}: URL ${kept.search}${kept.hash} after the toggle, expected ?foo=1&show=streetart#top`);
+
+      // ?show=fonts at load; the language switcher keeps it (D10).
+      await page.goto(`${url}?show=fonts`, { waitUntil: "load" });
+      await waitForMap(page);
+      await rendered(page, 0, total.fonts, `${label}, ?show=fonts`);
+      // D23: with one category shown, a pin is drawn at its exact position,
+      // and a click there opens its popup; with both, 18 px aside.
+      if (width === 1440) {
+        for (const [query, category, shift] of [["", "fonts", BUBBLE_SHIFT], ["?show=fonts", "fonts", 0], ["?show=streetart", "streetart", 0]]) {
+          await page.goto(`${url}${query}`, { waitUntil: "load" });
+          await waitForMap(page);
+          const st = await dataset(page);
+          const sample = st[category === "streetart" ? "pinStreetart" : "pinFonts"];
+          if (!sample) {
+            errors.push(`${label} ${query || "both"}: no ${category} pin reachable by a click`);
+            continue;
+          }
+          const [index, x, y] = sample.split(",").map(Number);
+          const [w, s2, e, n] = st.bounds.split(",").map(Number);
+          const box = await page.locator("#site-map .site-map-canvas").boundingBox();
+          const [lng, lat] = data[category].features[index].geometry.coordinates;
+          const exact = { x: ((lng - w) / (e - w)) * box.width, y: ((mercatorY(n) - mercatorY(lat)) / (mercatorY(n) - mercatorY(s2))) * box.height };
+          const expectedShift = Number(st.zoom) < 16 ? shift : 0;
+          if (Math.abs(x - exact.x - expectedShift) > 2 || Math.abs(y - exact.y) > 2) errors.push(`${label} ${query || "both"}: ${category} pin drawn at ${x},${y}, expected ${Math.round(exact.x + expectedShift)},${Math.round(exact.y)}`);
+          await page.mouse.click(box.x + x, box.y + y);
+          await page.locator("#site-map .site-map-popup").waitFor({ timeout: 5000 }).catch(() => errors.push(`${label} ${query || "both"}: a click on the ${category} pin at ${x},${y} opened no popup`));
+          await page.keyboard.press("Escape");
+        }
+        await page.goto(`${url}?show=fonts`, { waitUntil: "load" });
+        await waitForMap(page);
+      }
+      const sa = await boxState(page, "streetart");
+      const fo = await boxState(page, "fonts");
+      if (sa.checked || !fo.disabled) errors.push(`${label}: ?show=fonts boxes ${JSON.stringify({ streetart: sa, fonts: fo })}`);
+      const switcher = await page.locator(".language-switcher a").getAttribute("href");
+      if (!switcher?.endsWith("?show=fonts")) errors.push(`${label}: language switcher href "${switcher}" does not keep ?show=fonts`);
+
+      // Near me among the street art only (D15), then fonts shown again while
+      // located: the distance is measured again, the map does not move.
+      await page.goto(`${url}?show=streetart`, { waitUntil: "load" });
+      await waitForMap(page);
+      const located = await locateAndCheck(page, data, NANTES, locale, `${label}, near me with fonts hidden`, ["streetart"]);
+      errors.push(...located.errors);
+      await box(page, "fonts").click();
+      // Zoomed in on the position: some font pins come back on screen.
+      await page
+        .waitForFunction(() => Number(document.getElementById("site-map").dataset.renderedFonts) > 0, null, { timeout: 15000 })
+        .catch(() => errors.push(`${label}: no font pin on screen after showing fonts while located`));
+      const both = nearestPins(data, NANTES);
+      // The case only tells the two states apart while a font pin is the
+      // nearest overall and street art the nearest without fonts.
+      if (both[0].category !== "fonts" || located.nearest[0].category !== "streetart") errors.push(`${label}: from Nantes the nearest pin is ${both[0].category} and the nearest street art ${located.nearest[0].category}: pick another position for this case`);
+      const expected = data.locate.nearest.replace("{distance}", formatDistance(both[0].m, locale));
+      const text = await message(page);
+      if (text !== expected) errors.push(`${label}: after showing fonts while located, message "${text}", expected "${expected}"`);
+      const after = await dataset(page);
+      if (after.zoom !== located.state.zoom || after.center !== located.state.center) errors.push(`${label}: the map moved when fonts were shown while located`);
+
+      // D6: location revoked after the first position.
+      await context.clearPermissions();
+      await context.setGeolocation(NANTES_MOVED);
+      await waitForDataset(page, "locate", "unavailable", 10000).catch(async () => errors.push(`${label}: a revoked location did not stop near me (state "${(await dataset(page)).locate}")`));
+      const revoked = await dataset(page);
+      if (revoked.dot) errors.push(`${label}: the dot stays after the location was revoked`);
+      if ((await message(page)) !== data.locate.unavailable) errors.push(`${label}: no "${data.locate.unavailable}" after the location was revoked`);
+
+      for (const text of pageErrors) errors.push(`${label}: page error: ${text}`);
+      console.log(`${label}: fonts and street art hidden in turn, ?show= written and read, switcher keeps it, near me on street art ${Math.round(located.nearest[0].m)} m then ${Math.round(both[0].m)} m with fonts, revoke handled`);
+    } catch (error) {
+      errors.push(`${label}: ${error.message.split("\n")[0]}`);
+    } finally {
+      await context.close();
+    }
+  }
+  return errors;
+}
+
 // D17: page size.
 function checkSize() {
   const errors = [];
@@ -570,7 +742,9 @@ async function checkFallback(browser, baseUrl, { locale, prefix }) {
       const hrefs = await fallback.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
       for (const href of [`/${prefix}streetart/`, `/${prefix}fonts/`]) if (!hrefs.includes(href)) errors.push(`${locale} fallback: no link to ${href} (${hrefs.join(", ")})`);
     }
-    console.log(`${locale}: fallback shown with the tile host blocked`);
+    const boxes = await page.locator(".map-legend input[data-category]").evaluateAll((els) => els.map((el) => getComputedStyle(el).visibility));
+    if (boxes.some((v) => v !== "hidden")) errors.push(`${locale} fallback: the legend check boxes are shown (${boxes.join(", ")})`);
+    console.log(`${locale}: fallback shown with the tile host blocked, no check box`);
   } catch (error) {
     errors.push(`${locale} fallback: ${error.message.split("\n")[0]}`);
   } finally {
@@ -586,6 +760,7 @@ try {
   for (const locale of LOCALES) {
     errors.push(...(await checkNearMe(browser, baseUrl, locale)));
     errors.push(...(await checkNearMeUnavailable(browser, baseUrl, locale)));
+    errors.push(...(await checkToggle(browser, baseUrl, locale)));
     errors.push(...(await checkMenu(browser, baseUrl, locale)));
     errors.push(...(await checkMap(browser, baseUrl, locale)));
     errors.push(...(await checkFallback(browser, baseUrl, locale)));

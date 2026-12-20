@@ -1,5 +1,5 @@
 // Browser side of the map of every photo (docs/map-plan.md, PR 3 and 4;
-// near me: docs/map-phase2-plan.md, PR 1).
+// near me and the category toggle: docs/map-phase2-plan.md, PR 1 and 2).
 // Street art as circles, fonts as diamonds (D4, D5), each category in its own
 // clustered source so a bubble keeps its shape and colour (D6). Pins are drawn
 // by the map, not as DOM markers (D8); a click on a pin opens its popup (D7).
@@ -30,6 +30,9 @@ export interface SiteMapData {
   locate: { label: string; nearest: string; unavailable: string; noPin: string };
 }
 
+// Phase 2 D8–D10: which categories are shown; at least one stays shown.
+type Shown = Record<"streetart" | "fonts", boolean>;
+
 // D4, D5: the legend in MapPage.astro uses the same values.
 const STREETART_COLOUR = "#f5c24c";
 const FONTS_COLOUR = "#c39bf5";
@@ -46,14 +49,29 @@ const BUBBLE_SHIFT = 18;
 const shiftBelowPins = (dx: number) => ["step", ["zoom"], ["literal", [dx, 0]], CLUSTER.clusterMaxZoom + 1, ["literal", [0, 0]]];
 
 const CATEGORIES = {
-  streetart: { source: "streetart", pin: "streetart-pin", bubble: "streetart-bubble" },
-  fonts: { source: "fonts", pin: "fonts-pin", bubble: "fonts-bubble" },
+  streetart: { source: "streetart", pin: "streetart-pin", bubble: "streetart-bubble", layers: ["streetart-pin", "streetart-bubble", "streetart-count"] },
+  fonts: { source: "fonts", pin: "fonts-pin", bubble: "fonts-bubble", layers: ["fonts-pin", "fonts-bubble"] },
 } as const;
 type Category = keyof typeof CATEGORIES;
 // Layers a click can hit, top first (the order they are drawn in, reversed).
 const CLICKABLE = ["fonts-bubble", "fonts-pin", "streetart-bubble", "streetart-pin"];
 const categoryOf = (layerId: string): Category => (layerId.startsWith("fonts") ? "fonts" : "streetart");
-const shiftOf = (category: Category) => (category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT);
+// Phase 2 D23: with one category shown nothing needs to stand aside, so the
+// shift is 0 (set by setShift, from the toggle).
+let shifted = true;
+const shiftOf = (category: Category) => (!shifted ? 0 : category === "streetart" ? -BUBBLE_SHIFT : BUBBLE_SHIFT);
+
+function setShift(map: MapInstance, on: boolean): void {
+  shifted = on;
+  const sa = on ? -BUBBLE_SHIFT : 0;
+  const fo = on ? BUBBLE_SHIFT : 0;
+  map.setPaintProperty("streetart-pin", "circle-translate", shiftBelowPins(sa) as never);
+  map.setPaintProperty("streetart-bubble", "circle-translate", [sa, 0]);
+  map.setPaintProperty("streetart-count", "text-translate", [sa, 0]);
+  map.setPaintProperty("fonts-pin", "icon-translate", shiftBelowPins(fo) as never);
+  map.setPaintProperty("fonts-bubble", "icon-translate", [fo, 0]);
+  map.setPaintProperty("fonts-bubble", "text-translate", [fo, 0]);
+}
 
 type MapInstance = InstanceType<MapLibre["Map"]>;
 type LngLat = [number, number];
@@ -212,9 +230,11 @@ function popupContent(pin: PopupPin): HTMLElement {
 
 // One handler for every clickable layer, so a click on overlapping features
 // acts on the topmost only: a bubble zooms in (D6), a pin opens its popup (D7).
-function handleClicks(map: MapInstance, maplibregl: MapLibre, data: SiteMapData): void {
+// Returns a function that closes the open popup if it shows a category.
+function handleClicks(map: MapInstance, maplibregl: MapLibre, data: SiteMapData): (category: Category) => void {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let open: Popup | undefined;
+  let openCategory: Category | undefined;
 
   map.on("click", async (event) => {
     const feature = map.queryRenderedFeatures(event.point, { layers: CLICKABLE })[0];
@@ -257,6 +277,7 @@ function handleClicks(map: MapInstance, maplibregl: MapLibre, data: SiteMapData)
       if (open === popup) open = undefined;
     });
     open = popup;
+    openCategory = category;
     popup.addTo(map);
   });
 
@@ -264,6 +285,9 @@ function handleClicks(map: MapInstance, maplibregl: MapLibre, data: SiteMapData)
     const hit = map.queryRenderedFeatures(event.point, { layers: CLICKABLE }).length > 0;
     map.getCanvas().style.cursor = hit ? "pointer" : "";
   });
+  return (category) => {
+    if (openCategory === category) open?.remove();
+  };
 }
 
 // D18: for the CI check (scripts/check-map.mjs), on each idle: per category,
@@ -333,9 +357,9 @@ function formatDistance(metres: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: "unit", unit: "kilometer", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(metres / 1000);
 }
 
-// D15: the pins currently shown (both categories until the toggle of PR 2).
-function shownPins(data: SiteMapData): LngLat[] {
-  return [...data.streetart.features, ...data.fonts.features].map((feature) => pointOf(feature));
+// D15: the pins of the categories shown.
+function shownPins(data: SiteMapData, shown: Shown): LngLat[] {
+  return [...(shown.streetart ? data.streetart.features : []), ...(shown.fonts ? data.fonts.features : [])].map((feature) => pointOf(feature));
 }
 
 // The accuracy circle in pixels at every zoom: metres / (metres per pixel).
@@ -347,7 +371,9 @@ function haloRadius(accuracy: number, lat: number) {
 // D5: an own button and dot, not MapLibre's GeolocateControl (it re-centres on
 // every position and disables its button after a refusal). The dot follows
 // the position; the map is framed once, after the first position (D6).
-function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): void {
+// Returns a function that updates the message when the categories shown
+// change (D15): the map does not move.
+function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData, shown: Shown): () => void {
   const locale = document.documentElement.lang || "en";
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const message = section.querySelector<HTMLElement>(".site-map-message");
@@ -422,6 +448,16 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): v
     section.dataset.dotScreen = `${Math.round(x)},${Math.round(y)}`;
   });
 
+  const nearestTo = (from: LngLat) =>
+    shownPins(data, shown)
+      .map((pin) => ({ pin, metres: distanceInMetres(from, pin) }))
+      .sort((a, b) => a.metres - b.metres)
+      .slice(0, NEAREST_FRAMED);
+  const showNearest = (nearest: { metres: number }[]) =>
+    show(nearest.length === 0 ? data.locate.noPin : data.locate.nearest.replace("{distance}", formatDistance(nearest[0].metres, locale)));
+  // The distance of the first position, measured again among the pins shown.
+  let framedAt: LngLat | undefined;
+
   const onPosition = (position: GeolocationPosition) => {
     here = [position.coords.longitude, position.coords.latitude];
     source.setData({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: here } });
@@ -429,18 +465,15 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): v
     section.dataset.dot = `${here[0].toFixed(6)},${here[1].toFixed(6)}`;
     if (framed) return; // D6: later positions move the dot only
     framed = true;
+    framedAt = here;
 
     const from = here;
-    const nearest = shownPins(data)
-      .map((pin) => ({ pin, metres: distanceInMetres(from, pin) }))
-      .sort((a, b) => a.metres - b.metres)
-      .slice(0, NEAREST_FRAMED);
+    const nearest = nearestTo(from);
+    showNearest(nearest);
     if (nearest.length === 0) {
-      show(data.locate.noPin);
       setState("on");
       return;
     }
-    show(data.locate.nearest.replace("{distance}", formatDistance(nearest[0].metres, locale)));
     const points = [from, ...nearest.map((n) => n.pin)];
     const lngs = points.map((p) => p[0]);
     const lats = points.map((p) => p[1]);
@@ -463,9 +496,10 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): v
   };
 
   // D6: before a first position, an error shows the message and stops; the
-  // map does not move. After it, errors (no position, timeout) are ignored.
-  const onError = () => {
-    if (framed) return;
+  // map does not move. After it, no position and timeout (codes 2, 3) are
+  // ignored; a revoked permission (code 1) stops and removes the dot.
+  const onError = (error?: GeolocationPositionError) => {
+    if (framed && error?.code !== 1) return;
     stop();
     show(data.locate.unavailable);
     setState("unavailable");
@@ -487,6 +521,55 @@ function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData): v
     setState("waiting");
     watch = navigator.geolocation.watchPosition(onPosition, onError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   });
+
+  return () => {
+    if (framed && framedAt) showNearest(nearestTo(framedAt));
+  };
+}
+
+// Phase 2 D8–D10: a check box per category in the legend; `?show=` in the URL
+// when one category is hidden.
+function addToggle(map: MapInstance, section: HTMLElement, shown: Shown, onChange: (category: Category) => void): void {
+  const boxes = [...document.querySelectorAll<HTMLInputElement>(".map-legend input[data-category]")];
+  const apply = () => {
+    for (const category of Object.keys(CATEGORIES) as Category[]) {
+      for (const layer of CATEGORIES[category].layers) map.setLayoutProperty(layer, "visibility", shown[category] ? "visible" : "none");
+    }
+    for (const box of boxes) {
+      const category = box.dataset.category as Category;
+      box.checked = shown[category];
+      // D9: the last category shown cannot be hidden.
+      box.disabled = shown[category] && !shown[category === "streetart" ? "fonts" : "streetart"];
+      box.closest("li")?.classList.toggle("category-hidden", !shown[category]);
+    }
+    section.dataset.show = shown.streetart && shown.fonts ? "both" : shown.streetart ? "streetart" : "fonts";
+    setShift(map, shown.streetart && shown.fonts);
+  };
+  const writeUrl = () => {
+    const url = new URL(location.href);
+    if (shown.streetart && shown.fonts) url.searchParams.delete("show");
+    else url.searchParams.set("show", shown.streetart ? "streetart" : "fonts");
+    history.replaceState(history.state, "", url);
+  };
+  for (const box of boxes) {
+    box.hidden = false;
+    box.addEventListener("change", () => {
+      const category = box.dataset.category as Category;
+      const other = category === "streetart" ? "fonts" : "streetart";
+      if (!box.checked && !shown[other]) {
+        box.checked = true;
+        return;
+      }
+      shown[category] = box.checked;
+      apply();
+      writeUrl();
+      onChange(category);
+    });
+  }
+  apply();
+  // An unknown `?show=` value leaves both shown: drop it, so the language
+  // switcher does not carry it (D10).
+  writeUrl();
 }
 
 export async function initSiteMap(section: HTMLElement, data: SiteMapData): Promise<void> {
@@ -546,8 +629,15 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
       fail(error);
       return;
     }
-    handleClicks(map, maplibregl, data);
-    addNearMe(map, section, data);
+    // D10: `?show=streetart` or `?show=fonts` opens with one category.
+    const requested = new URLSearchParams(location.search).get("show");
+    const shown: Shown = { streetart: requested !== "fonts", fonts: requested !== "streetart" };
+    const closePopupOf = handleClicks(map, maplibregl, data);
+    const refreshNearMe = addNearMe(map, section, data, shown);
+    addToggle(map, section, shown, (category) => {
+      if (!shown[category]) closePopupOf(category);
+      refreshNearMe();
+    });
     map.on("idle", () => report(map, section));
   });
 }
