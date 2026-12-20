@@ -736,7 +736,7 @@ function announce(section: HTMLElement, data: SiteMapData, view: View, drawn: Sh
 // D14: one chip per filter in the legend row, each ✕ clearing its own filter;
 // D20: no match → "No photos match." and "Clear filters" over the map; the
 // legend counts the street-art places shown. Also the test attributes of
-// check-map.mjs: what the street-art source holds.
+// check-map.mjs and check-search.mjs: what the street-art source holds.
 function showFilters(section: HTMLElement, data: SiteMapData, filters: Filters, view: View): void {
   const row = document.querySelector<HTMLElement>(".legend-filters");
   const chip = (name: "artist" | "q") => row?.querySelector<HTMLButtonElement>(`.filter-chip[data-filter="${name}"]`);
@@ -758,6 +758,15 @@ function showFilters(section: HTMLElement, data: SiteMapData, filters: Filters, 
   section.dataset.filter = isFiltered(filters) ? "on" : "off";
   section.dataset.streetartPins = String(view.streetart.features.length);
   section.dataset.streetartPhotos = String(view.streetart.features.reduce((sum, feature) => sum + feature.properties.photos, 0));
+  // PR 4: the ids of the matching photos, which check-search.mjs compares with
+  // the gallery's grid for the same URL. Only while filtered: unfiltered, it
+  // would list every photo for nothing.
+  if (isFiltered(filters)) {
+    section.dataset.streetartIds = view.popups.streetart
+      .flatMap((pin) => pin?.photos ?? [])
+      .map((photo) => photo.url.split("/").filter(Boolean).pop())
+      .join(" ");
+  } else delete section.dataset.streetartIds;
 }
 
 // The chips' ✕ and "Clear filters". `changed` redraws the map; the focus

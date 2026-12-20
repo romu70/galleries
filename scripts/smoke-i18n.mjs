@@ -79,7 +79,7 @@ async function serve() {
 // shared by every page.
 const EN_PAGES = [
   ["/", ["<title>Galleries</title>", "I'm passionate about fonts and street art"]],
-  ["/streetart", ["<title>Street Art</title>", 'id="items-grid"', 'alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "See on the map", ">unknown</span>", 'aria-label="About Ador"']],
+  ["/streetart", ["<title>Street Art</title>", 'id="items-grid"', 'alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "See on the map", ">unknown</span>", 'aria-label="About Ador"', ">See on the map</span>"]],
   // Fonts: the tag is a style, not an artist (docs/photo-pages-plan.md, decision 15).
   ["/fonts", ["<title>Fonts</title>", 'id="items-grid"', ">Style<", " lettering, "], ['alt="Work by ', ">Artist<", ">Artists<"]],
   ["/about", ["<title>About</title>", "Welcome to my galleries web site.", "Added keyboard navigation", "Added a French version of the site, with a language switcher", 'href="https://astro.build"', "This site sets no cookies", 'href="https://openfreemap.org"', 'href="https://rsms.me/inter/"', "Added a map of all photos", "uses your position only in your browser", "Find my location” on the map", "Added street art and fonts toggles on the map", "Added filters on the map, from the street art gallery"]],
@@ -98,7 +98,7 @@ const FR_PAGES = [
   ["/fr/", ["<title>Galeries</title>", "Je suis passionné de typographie", "Galerie Street Art"], ["I'm passionate about fonts"]],
   [
     "/fr/streetart",
-    ["<title>Street Art</title>", 'id="items-grid"', 'alt="Œuvre de ', 'aria-label="Visionneuse de photos"', "Ce mur au fil du temps", "Voir sur la carte", ">inconnu</span>", 'aria-label="En savoir plus sur Ador"'],
+    ["<title>Street Art</title>", 'id="items-grid"', 'alt="Œuvre de ', 'aria-label="Visionneuse de photos"', "Ce mur au fil du temps", "Voir sur la carte", ">inconnu</span>", 'aria-label="En savoir plus sur Ador"', ">Voir sur la carte</span>"],
     ['alt="Work by ', 'aria-label="Photo viewer"', "This wall over time", "(this photo)", "See on the map", ">unknown</span>", "À propos de Ador"],
   ],
   ["/fr/fonts", ["<title>Typo</title>", 'id="items-grid"', ">Style<", 'alt="Lettrage '], ["<title>Fonts</title>", 'alt="Œuvre de ', ">Artiste<", ">Artistes<", " lettering, "]],

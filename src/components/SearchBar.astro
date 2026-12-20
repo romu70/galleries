@@ -4,12 +4,19 @@
 // filter bar (FilterIndicator.astro), laid out under the field: both narrow
 // the grid, so they read as one group. The behaviour lives in Gallery.astro's
 // script, next to the filter state.
+//
+// Map phase 2 PR 4 (docs/map-phase2-plan.md, D14, D25): "See on the map"
+// after the count, a text link to the map with the same filters, kept up to
+// date by Gallery.astro's script. Without JavaScript it opens the map on
+// every street-art photo.
+import { getRelativeLocaleUrl } from "astro:i18n";
 import { currentLocale, useTranslations } from "../lib/i18n";
 
 const { total } = Astro.props as { total: number };
 const locale = currentLocale(Astro.currentLocale);
 const t = useTranslations(locale);
 const countKey = new Intl.PluralRules(locale).select(total) === "one" ? "gallery.search.count.one" : "gallery.search.count.other";
+const mapUrl = getRelativeLocaleUrl(locale, "/map/");
 ---
 
 <div class="search-bar" role="search">
@@ -29,7 +36,16 @@ const countKey = new Intl.PluralRules(locale).select(total) === "one" ? "gallery
       <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><use xlink:href="#close" /></svg>
     </button>
   </div>
-  <p id="gallery-count" class="search-count">{t(countKey, { count: total })}</p>
+  <p class="search-result">
+    <span id="gallery-count" class="search-count">{t(countKey, { count: total })}</span>
+    <span id="gallery-map" class="search-map">
+      <span class="search-map-dot" aria-hidden="true">·</span>
+      <a id="gallery-map-link" class="text-link" href={`${mapUrl}?show=streetart`} data-base={mapUrl}>
+        <span class="text-link-label">{t("gallery.map")}</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
+      </a>
+    </span>
+  </p>
   <!-- Screen readers hear the count once typing pauses (plan PR 5), not on every keystroke. -->
   <p id="gallery-count-live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
   <slot />
@@ -135,11 +151,35 @@ const countKey = new Intl.PluralRules(locale).select(total) === "one" ? "gallery
     outline-offset: -2px;
   }
 
-  .search-count {
+  /* The count, then "· See on the map →" (D25): one line under the field at
+     every width. The link is 44 px high, the line follows it. */
+  .search-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.5rem;
+    min-height: 44px;
+    margin: 0;
+    padding-left: 1rem;
     font-size: 0.875rem;
     font-weight: 400;
+  }
+
+  .search-count {
     white-space: nowrap;
-    padding-left: 1rem;
+  }
+
+  .search-map {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  /* The link is the shared text link of "About <name> →" (.text-link,
+     src/styles/gallery.css), kept on one line. */
+  #gallery-map-link {
+    white-space: nowrap;
   }
 
   /* The filter bar (slot) lines up with the field on a phone too: its own
@@ -149,46 +189,28 @@ const countKey = new Intl.PluralRules(locale).select(total) === "one" ? "gallery
     padding: 0;
   }
 
-  /* Desktop: one centred group, at most the menu width (Menu.astro: 80 %,
-     70 % from 1024 px, 60 % from 1280 px). Row 1: the field, the count to
-     its right. Row 2: the filter bar, in the field's column, so the name
-     starts under the field and "About <name>" ends at its right edge. */
+  /* Desktop: one centred column of at most 32rem, within the menu width
+     (Menu.astro: 80 %, 70 % from 1024 px, 60 % from 1280 px), laid out as on
+     a phone (D25): the field, the count and its link, then the filter bar,
+     so the name starts under the field and "About <name>" ends at its right
+     edge. */
   @media (min-width: 768px) {
     .search-bar {
-      display: grid;
-      grid-template-columns: minmax(0, 32rem) minmax(6rem, max-content);
-      justify-content: center;
-      align-items: center;
-      column-gap: 1rem;
-      row-gap: 0.5rem;
-      width: 80%;
+      width: min(80%, 32rem);
       padding: 0;
       margin-bottom: 1rem;
-    }
-
-    .search-field {
-      grid-column: 1;
-    }
-
-    .search-count {
-      padding-left: 0;
-    }
-
-    .search-bar > :global(.filter-indicator) {
-      grid-column: 1;
-      padding: 0;
     }
   }
 
   @media (min-width: 1024px) {
     .search-bar {
-      width: 70%;
+      width: min(70%, 32rem);
     }
   }
 
   @media (min-width: 1280px) {
     .search-bar {
-      width: 60%;
+      width: min(60%, 32rem);
     }
   }
 </style>
