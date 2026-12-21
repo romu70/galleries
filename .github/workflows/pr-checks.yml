@@ -8,7 +8,7 @@ name: PR checks
 #   4. i18n smoke test and artist pages checks on the built site, in Chromium
 #      (scripts/smoke-i18n.mjs, scripts/check-artist-pages.mjs,
 #      scripts/check-artist-map.mjs, scripts/check-search.mjs,
-#      scripts/check-photo-pages.mjs, scripts/check-map.mjs)
+#      scripts/check-photo-pages.mjs, scripts/check-map.mjs, scripts/check-pwa.mjs)
 
 on:
   pull_request:
@@ -83,3 +83,6 @@ jobs:
       - run: node scripts/check-search.mjs
       # One page per photo (docs/photo-pages-plan.md, PR 3).
       - run: node scripts/check-photo-pages.mjs
+      # Install the site as an app (docs/pwa-plan.md, PR 1): manifests, icons and
+      # installability in Chromium.
+      - run: node scripts/check-pwa.mjs

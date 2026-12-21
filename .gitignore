@@ -38,3 +38,11 @@ inbox/
 !src/content/streetarts/images/*.jpeg
 !src/content/streetarts/images/*.png
 !src/images/**
+# App and tab icons, and their source (docs/pwa-plan.md, PR 1)
+!public/icon-192.png
+!public/icon-512.png
+!public/icon-maskable-512.png
+!public/apple-touch-icon.png
+!public/favicon-32.png
+!public/favicon-48.png
+!src/assets/app-icon-source.png
