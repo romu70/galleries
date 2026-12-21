@@ -494,13 +494,15 @@ function createNearby(mapSection: HTMLElement, data: SiteMapData, placesShown: (
     section.dataset.places = shown.map(({ place }) => `${place.category}:${place.index}`).join(",");
     section.dataset.from = `${start[0].toFixed(6)},${start[1].toFixed(6)}`;
     if (link) {
-      link.textContent = data.nearby.link.replace("{count}", String(shown.length));
+      // Only when it changes: the message line is a live region (D8).
+      const text = data.nearby.link.replace("{count}", String(shown.length));
+      if (link.textContent !== text) link.textContent = text;
       link.hidden = false;
     }
     if (aboutLink) aboutLink.hidden = true;
     const links = [...list.querySelectorAll<HTMLAnchorElement>("a")];
     if (focusFrom !== undefined) links[focusFrom]?.focus();
-    else if (focused) links.find((a) => a.dataset.place === focused)?.focus();
+    else if (focused) (links.find((a) => a.dataset.place === focused) ?? links[0])?.focus();
   };
 
   function hide(reset = true) {

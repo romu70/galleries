@@ -1166,11 +1166,30 @@ async function checkNearby(browser, baseUrl, { locale, prefix }) {
 
       // D10: a 10 m move changes nothing; a 100 m move sorts again from the
       // dot and measures the message again; the map does not move.
-      await context.setGeolocation({ ...NANTES, latitude: NANTES.latitude + 0.00009 });
-      await page.waitForTimeout(1500);
+      const near = { ...NANTES, latitude: NANTES.latitude + 0.00009 };
+      await context.setGeolocation(near);
+      await waitForDataset(page, "dot", `${near.longitude.toFixed(6)},${near.latitude.toFixed(6)}`).catch(() => errors.push(`${label}: the dot did not take the 10 m move`));
+      await page.waitForTimeout(500);
       state = await nearbyState(page);
       if (state.from !== `${NANTES.longitude.toFixed(6)},${NANTES.latitude.toFixed(6)}`) errors.push(`${label}: a 10 m move sorted the list again (from ${state.from})`);
-      // Focus the 3rd item: a re-sort keeps it focused (D8).
+      // Risks: while a pointer is down on the list, a 100 m move waits; the
+      // list is sorted on release.
+      const movedFrom = `${NANTES_MOVED.longitude.toFixed(6)},${NANTES_MOVED.latitude.toFixed(6)}`;
+      await page.locator(".nearby-list a").nth(1).scrollIntoViewIfNeeded();
+      const box = await page.locator(".nearby-list a").nth(1).boundingBox();
+      await page.mouse.move(box.x + 5, box.y + box.height / 2);
+      await page.mouse.down();
+      await context.setGeolocation(NANTES_MOVED);
+      await waitForDataset(page, "dot", movedFrom).catch(() => errors.push(`${label}: the dot did not take the 100 m move`));
+      await page.waitForTimeout(500);
+      if ((await nearbyState(page)).from === movedFrom) errors.push(`${label}: the list was sorted again while a pointer was down on it`);
+      await page.mouse.move(box.x + 5, box.y - 40); // off the link, so the release opens nothing
+      await page.mouse.up();
+      await page.waitForFunction((v) => document.getElementById("nearby").dataset.from === v, movedFrom, { timeout: 5000 }).catch(() => errors.push(`${label}: the list was not sorted on release`));
+      // Back, then focus the 3rd item: a re-sort keeps it focused (D8).
+      await context.setGeolocation(NANTES);
+      await page.waitForFunction((v) => document.getElementById("nearby").dataset.from === v, `${NANTES.longitude.toFixed(6)},${NANTES.latitude.toFixed(6)}`, { timeout: 10000 }).catch(() => errors.push(`${label}: moving back did not sort the list again`));
+      state = await nearbyState(page);
       const focusedId = state.places[2];
       await page.locator(".nearby-list a").nth(2).focus();
       await context.setGeolocation(NANTES_MOVED);
@@ -1239,6 +1258,7 @@ async function checkNearby(browser, baseUrl, { locale, prefix }) {
     // The item's link and count follow the filtered popup (newest matching photo).
     const firstPin = pins.find((p) => `streetart:${p.index}` === expected[0]);
     if (firstPin && state.hrefs[0] !== firstPin.photos[0].url) errors.push(`${label}: first item links to ${state.hrefs[0]}, expected ${firstPin.photos[0].url}`);
+    if (state.places.length === 0) errors.push(`${label}: ?artist=ador lists nothing`);
     if (!state.texts.every((t) => t.includes("Ador"))) errors.push(`${label}: an item does not name Ador: ${state.texts.find((t) => !t.includes("Ador"))}`);
     if (state.lines > 2) errors.push(`${label}: the message takes ${state.lines} lines`);
     await page.goto(new URL(`${prefix}map/?q=zzzz`, baseUrl).href, { waitUntil: "load" });
@@ -1246,6 +1266,8 @@ async function checkNearby(browser, baseUrl, { locale, prefix }) {
     await page.locator("#site-map .site-map-locate").click();
     await waitForDataset(page, "locate", "on");
     if (!(await nearbyState(page)).hidden) errors.push(`${label}: the list is shown with no match`);
+    const noMatch = await message(page);
+    if (noMatch !== data.locate.noPin) errors.push(`${label}: with no match, message "${noMatch}", expected "${data.locate.noPin}"`);
     console.log(`${label}: ?artist=ador lists ${state.places.length} Ador places, ?q=zzzz hides the list`);
   } catch (error) {
     errors.push(`${label}: ${error.message.split("\n")[0]}`);

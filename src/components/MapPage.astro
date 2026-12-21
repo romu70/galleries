@@ -154,8 +154,10 @@ const data = {
     </ul>
     <section id="site-map" class="site-map" aria-label={t("map.label")}>
       <div class="site-map-canvas"></div>
-      {/* Phase 2 D7: one line over the bottom of the map, filled by the client. */}
-      <div class="site-map-status" role="status">
+      {/* Phase 2 D7: one line over the bottom of the map, filled by the client.
+          Nearby plan D8: not atomic, so only what changes is read (the distance),
+          not the links. */}
+      <div class="site-map-status" role="status" aria-atomic="false">
         <p class="site-map-message" hidden>
           <span class="site-map-message-text"></span>
           {/* Nearby list (docs/nearby-plan.md, D2): shown with the list. */}
