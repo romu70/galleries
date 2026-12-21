@@ -1,5 +1,6 @@
 # Implementation plan — Install the site as an app (PWA)
 
+Revision 4 (2026-12-21): Romu answered Q1–Q3: keep "Street Galleries" as the home-screen label (to be decided again later, after use), `#303030` for the app colours, and the About and changelog wording as proposed. D8, D11, D12 decided; D4's text decided; no open question left.
 Revision 3 (2026-12-21): answers to the separate review of PR #183. PR 1 now waits for Q1 and Q2 and updates `scripts/smoke-i18n.mjs`, which would reject French pages linking root icons (`scripts/smoke-i18n.mjs:190`). The check names the full Chromium build. Two manifests: new risks (second install offer, `id` fixed once shipped). PR 1 commits Romu's source PNG. The local servers of the checks get the manifest MIME type.
 Revision 2 (2026-12-21): Romu sent the app icon, a PNG of his own, for the installed app and the browser tab (D5, D6). The icon options A, B and C of revision 1 are dropped. First version committed to the repo (revision 1 was not pushed).
 Revision 1 (2026-12-20): from the chat with Romu on 2026-12-20: name, start page, install how-to on the About page, app-like display (D1–D4).
@@ -41,9 +42,7 @@ External facts (checked 2026-12-20 and 2026-12-21, not repo evidence):
 
 ## 4. Open questions
 
-- Q1. Home-screen label: "Street Galleries" (16 characters) may be cut on some home screens ("Street Galle…"). PROPOSED (needs Romu): keep "Street Galleries" as both `name` and `short_name` and as `apple-mobile-web-app-title`, as chosen in D1. Alternative: a shorter label such as "Galleries".
-- Q2. Colours of the installed app (Android status bar, splash screen behind the icon): PROPOSED (needs Romu): `#303030`, the site's background, for `theme_color` and `background_color` (D8).
-- Q3. Wording of the About paragraph and of the changelog line, in English and French (D4, D11). PROPOSED (needs Romu): the text in D4 and D11.
+None. Answered by Romu in chat on 2026-12-21: Q1, the home-screen label ("keep it, I'll live and decide later": D12); Q2, the app colours ("ok": D8); Q3, the About paragraph and the changelog line ("ok": D4, D11).
 
 ## 5. Decisions
 
@@ -52,14 +51,15 @@ External facts (checked 2026-12-20 and 2026-12-21, not repo evidence):
 | 1 | The installed app is named "Street Galleries" | Romu — chat Claude 2026-12-20 | 2026-12-20 | "Galleries", the site's `<title>`: the domain and the brand are Street Galleries |
 | 2 | The app opens on the home page in the language it was installed from: one manifest per locale, `/manifest.webmanifest` with `start_url` `/`, `/fr/manifest.webmanifest` with `start_url` `/fr/`; each page links its locale's manifest | Romu — chat Claude 2026-12-20 | 2026-12-20 | One manifest starting at `/`: a French visitor would open on the English home page. A redirect by browser language: `/` never redirects (`astro.config.mjs:13`) |
 | 3 | `display: standalone`: no browser bars; leaving a page relies on the site's own menu, present on every page through the one layout (Current state) | Romu — chat Claude 2026-12-20 | 2026-12-20 | `minimal-ui` or `browser`: browser bars kept, the app looks like a bookmark |
-| 4 | The About page gets an install paragraph, after the privacy paragraph, as `about.install`. PROPOSED text: EN "To install the site as an app: on iPhone, in Safari, tap Share then “Add to Home Screen”. On Android, in Chrome, open the ⋮ menu then “Add to Home screen” or “Install app”. On a computer, in Chrome or Edge, click the install icon in the address bar." FR « Pour installer le site comme une application : sur iPhone, dans Safari, touchez Partager puis « Sur l'écran d'accueil ». Sur Android, dans Chrome, ouvrez le menu ⋮ puis « Ajouter à l'écran d'accueil » ou « Installer l'application ». Sur ordinateur, dans Chrome ou Edge, cliquez sur l'icône d'installation dans la barre d'adresse. » | Placement: Romu — chat Claude 2026-12-20. Text: PROPOSED (needs Romu), Q3 | 2026-12-20 | An install button on the site: Safari on iPhone offers no install prompt to pages, so the how-to is needed anyway |
+| 4 | The About page gets an install paragraph, after the privacy paragraph, as `about.install`. Text: EN "To install the site as an app: on iPhone, in Safari, tap Share then “Add to Home Screen”. On Android, in Chrome, open the ⋮ menu then “Add to Home screen” or “Install app”. On a computer, in Chrome or Edge, click the install icon in the address bar." FR « Pour installer le site comme une application : sur iPhone, dans Safari, touchez Partager puis « Sur l'écran d'accueil ». Sur Android, dans Chrome, ouvrez le menu ⋮ puis « Ajouter à l'écran d'accueil » ou « Installer l'application ». Sur ordinateur, dans Chrome ou Edge, cliquez sur l'icône d'installation dans la barre d'adresse. » | Placement: Romu — chat Claude 2026-12-20. Text: Romu — chat Claude 2026-12-21 ("ok", Q3) | 2026-12-20 | An install button on the site: Safari on iPhone offers no install prompt to pages, so the how-to is needed anyway |
 | 5 | The app icon is Romu's PNG (`sg.png`): 192 and 512 px (`purpose: any`), 512 px maskable, 180 px `apple-touch-icon`, made as in Current state | Romu — chat Claude 2026-12-21 ("Here is the png to be used for the PWA as well as browser tab icon.") | 2026-12-21 | Options A, B and C of revision 1 (an "SG" monogram, or a street-art photo): Romu supplied his own icon |
 | 6 | The same icon replaces Astro's logo in the browser tab: PNG 32 and 48 px, rounded corners kept; `public/favicon.svg` is deleted | Romu — chat Claude 2026-12-21 (same message as D5) | 2026-12-21 | Keep `favicon.svg`: it is Astro's logo |
 | 7 | Both manifests have `scope` `/` and their own `id` (`/` and `/fr/`), so switching language stays inside the app | Follows from D2 and D3: the language switcher (`src/components/LanguageSwitcher.astro`) links every page to the other locale | 2026-12-21 | `scope` `/fr/` for French: the language switcher to English would leave the app and show browser bars |
-| 8 | `theme_color` and `background_color` `#303030`, the site's background | PROPOSED (needs Romu), Q2 | 2026-12-21 | The icon's navy: the status bar would not match the pages |
+| 8 | `theme_color` and `background_color` `#303030`, the site's background | Romu — chat Claude 2026-12-21 ("ok", Q2) | 2026-12-21 | The icon's navy: the status bar would not match the pages |
 | 9 | No service worker and no offline mode | https://developer.chrome.com/blog/update-install-criteria (not needed to install) | 2026-12-20 | A service worker caching the pages: offline is not asked for, and a cache can serve stale pages after each photo ingest |
 | 10 | A new browser check `scripts/check-pwa.mjs`, run in CI after the other browser checks: installability (persistent profile), manifest fields per locale, icon files and their pixel sizes, the `<head>` links on every built page | Repo convention — `AGENTS.md` rule 6 (a gate the plan relies on is added by a PR) | 2026-12-21 | A manual check on a phone: not repeatable, and CI would not catch a broken manifest |
-| 11 | One changelog line, in PR 2. PROPOSED text: EN "The site can be installed as an app, with its own icon" / FR « Le site peut s'installer comme une application, avec sa propre icône » | PROPOSED (needs Romu), Q3 | 2026-12-21 | A line in PR 1: the how-to that tells visitors how to install comes in PR 2 |
+| 11 | One changelog line, in PR 2. Text: EN "The site can be installed as an app, with its own icon" / FR « Le site peut s'installer comme une application, avec sa propre icône » | Romu — chat Claude 2026-12-21 ("ok", Q3) | 2026-12-21 | A line in PR 1: the how-to that tells visitors how to install comes in PR 2 |
+| 12 | The home-screen label is "Street Galleries": `name`, `short_name` and `apple-mobile-web-app-title`, even if some home screens cut it. Romu may change it after using the app | Romu — chat Claude 2026-12-21 ("keep it, I'll live and decide later", Q1) | 2026-12-21 | A shorter label such as "Galleries": Romu keeps the name and will decide after use |
 
 ## 6. Out of scope
 
@@ -70,12 +70,12 @@ External facts (checked 2026-12-20 and 2026-12-21, not repo evidence):
 
 ## 7. PR breakdown
 
-**PR 1 — Manifests and icons.** Waits for Q1 and Q2.
+**PR 1 — Manifests and icons.**
 Files: `public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable-512.png`, `public/apple-touch-icon.png`, `public/favicon-32.png`, `public/favicon-48.png` (new, from Romu's PNG, D5, D6); `public/favicon.svg` (deleted); `src/assets/app-icon-source.png` (Romu's `sg.png`, kept so the icons can be made again; not served); `public/manifest.webmanifest`, `public/fr/manifest.webmanifest` (new, D1–D3, D7, D8); `src/layouts/Page.astro` (the locale's manifest link, the PNG tab icons, `apple-touch-icon`, `theme-color`, `apple-mobile-web-app-title`); `scripts/check-pwa.mjs` (new, launched with `channel: "chromium"`, the full build that the probe used, and a persistent profile; its server serves `.webmanifest` as `application/manifest+json`); `scripts/smoke-i18n.mjs` (skip the root icon files and `/manifest.webmanifest` in the French-link rule, as `/favicon.svg` is skipped today); `.github/workflows/pr-checks.yml` (one step after `check-photo-pages.mjs`).
 Check: `node scripts/check-pwa.mjs` on the built site, served on 127.0.0.1: installability errors `[]` and no manifest error on `/`, `/fr/`, `/map/`, `/fr/about/`; each manifest's `name`, `id`, `start_url`, `scope`, `display`, colours; each icon in `dist/` with its declared pixel size, the maskable one declared `maskable`; on every HTML page of `dist/`, exactly one manifest link, of its locale, the two PNG icon links and the `apple-touch-icon`, and no `favicon.svg`. The check is run once against a build without the manifest links, and must fail.
 Must not break: `smoke-i18n.mjs` and the other browser checks; `npm run build`.
 
-**PR 2 — How to install, on the About page.** Waits for Q3.
+**PR 2 — How to install, on the About page.**
 Files: `src/i18n/ui.ts` (`about.install` and the changelog line, EN + FR), `src/components/AboutPage.astro` (the paragraph after the privacy one, `id="about-install"`), `scripts/smoke-i18n.mjs` (markers for the paragraph and the changelog line in both locales).
 Check: `node scripts/smoke-i18n.mjs` finds the paragraph and the changelog line on `/about/` and `/fr/about/`; no horizontal scroll on the About page at 390, 768, 1200 and 1440 px (screenshot for Romu).
 Must not break: the other About markers of `smoke-i18n.mjs`.
@@ -91,7 +91,7 @@ Must not break: the other About markers of `smoke-i18n.mjs`.
 
 ## 9. Risks
 
-- The label is cut on small home screens ("Street Galle…"). Shows on Romu's phone after PR 1. Mitigation: Q1; changing `short_name` and `apple-mobile-web-app-title` is a one-line change per manifest.
+- The label is cut on small home screens ("Street Galle…"). Shows on Romu's phone after PR 1. Accepted by Romu (D12); changing `short_name` and `apple-mobile-web-app-title` is a one-line change per manifest.
 - Browsers cache the old tab icon. Shows as Astro's logo in tabs after the deploy; it goes away when the browser refreshes its icon cache. No action.
 - An icon made from a 592 px source looks soft at 512 px: the 512 px icons are downscaled from 546 px, never upscaled.
 - A visitor who installs from an English page gets the English app, even if they read French. Mitigation: the language switcher works inside the app (D7); installing again from a French page gives the French app.
