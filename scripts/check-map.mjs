@@ -45,6 +45,13 @@
 //   chips keep their own tap areas; the legend's street-art count is the
 //   places shown and a filter change is announced; every map photo's search
 //   text and tags equal the gallery's.
+// Nearby list (docs/nearby-plan.md, PR 1): no list before a position; after
+//   one, the 10 nearest shown places in order, with their distance, photo
+//   count and newest photo's link (in dist/); the message links to the list,
+//   in at most two lines; a 10 m move changes nothing, a 100 m move sorts the
+//   list and the message again from the dot, the map still and the focused
+//   item still focused; "Show 10 more" adds 10 and focuses the first new one;
+//   unchecking fonts and ?artist= are followed, ?q=zzzz hides the list.
 // Needs network access to tiles.openfreemap.org.
 //
 // Usage: npm run build && node scripts/check-map.mjs
@@ -460,7 +467,8 @@ async function checkNearMe(browser, baseUrl, { locale, prefix }) {
       errors.push(...nantes.errors);
       if (nantes.nearest[0].m >= 1000) errors.push(`${label}: the nearest pin to Nantes is ${Math.round(nantes.nearest[0].m)} m away in the data`);
 
-      // 100 m away: the dot moves, the map does not, no error message (D5, D6).
+      // 100 m away: the dot moves, the map does not, no error message (D5,
+      // D6); the message is measured again from the dot (nearby plan D10).
       await context.setGeolocation(NANTES_MOVED);
       const expectedDot = `${NANTES_MOVED.longitude.toFixed(6)},${NANTES_MOVED.latitude.toFixed(6)}`;
       await waitForDataset(page, "dot", expectedDot).catch(() => errors.push(`${label}: the dot did not move to ${expectedDot}`));
@@ -473,7 +481,8 @@ async function checkNearMe(browser, baseUrl, { locale, prefix }) {
       });
       if (moved.dotDrawn !== "true") errors.push(`${label}: after the move, no dot drawn`);
       const movedText = await message(page);
-      if (movedText !== data.locate.nearest.replace("{distance}", formatDistance(nantes.nearest[0].m, locale))) errors.push(`${label}: after the move, message "${movedText}"`);
+      const movedNearest = nearestPins(data, NANTES_MOVED)[0].m;
+      if (movedText !== data.locate.nearest.replace("{distance}", formatDistance(movedNearest, locale))) errors.push(`${label}: after the move, message "${movedText}", expected the distance from the dot (${Math.round(movedNearest)} m)`);
 
       // A second press removes the dot and the message.
       await page.locator("#site-map .site-map-locate").click();
@@ -1078,6 +1087,174 @@ function checkSize() {
   return errors;
 }
 
+// Nearby list (docs/nearby-plan.md, PR 1). Expected items come from the page
+// data: every shown pin sorted by distance from where the list was sorted.
+function expectedNearby(data, position, { categories = ["streetart", "fonts"], keep = null } = {}) {
+  const here = [position.longitude, position.latitude];
+  return categories
+    .flatMap((category) => data[category].features.map((f) => ({ id: `${category}:${f.properties.pin}`, category, index: f.properties.pin, m: metres(here, f.geometry.coordinates) })))
+    .filter((place) => !keep || keep(place))
+    .sort((a, b) => a.m - b.m);
+}
+const nearbyState = (page) =>
+  page.evaluate(() => {
+    const section = document.getElementById("nearby");
+    const links = [...section.querySelectorAll(".nearby-list a")];
+    const message = document.querySelector("#site-map .site-map-message");
+    const link = document.querySelector("#site-map .site-map-nearby-link");
+    const lineHeight = parseFloat(getComputedStyle(message).lineHeight) || parseFloat(getComputedStyle(message).fontSize) * 1.2;
+    const style = getComputedStyle(message);
+    return {
+      hidden: section.hidden,
+      places: section.dataset.places ? section.dataset.places.split(",") : [],
+      from: section.dataset.from,
+      hrefs: links.map((a) => a.getAttribute("href")),
+      distances: links.map((a) => a.querySelector(".nearby-distance")?.textContent),
+      texts: links.map((a) => a.textContent),
+      more: !section.querySelector(".nearby-more").hidden,
+      link: link.hidden ? null : link.textContent,
+      about: !document.querySelector('#site-map .site-map-message a[href="#about-position"]').hidden,
+      lines: message.hidden ? 0 : Math.round((message.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / lineHeight),
+      focused: document.activeElement?.dataset?.place ?? null,
+    };
+  });
+
+async function checkNearby(browser, baseUrl, { locale, prefix }) {
+  const errors = [];
+  const fsPath = (href) => path.join(DIST, decodeURIComponent(href), "index.html");
+  for (const [width, height] of [
+    [390, 800],
+    [1440, 900],
+  ]) {
+    const label = `${locale} ${width}x${height} nearby`;
+    const context = await browser.newContext({ viewport: { width, height }, permissions: ["geolocation"], geolocation: NANTES, locale });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    try {
+      await page.goto(new URL(`${prefix}map/`, baseUrl).href, { waitUntil: "load" });
+      if ((await waitForMap(page)).state !== "ready") {
+        errors.push(`${label}: map not ready`);
+        continue;
+      }
+      const data = await page.evaluate(() => JSON.parse(document.getElementById("site-map-data").textContent));
+      // D3: no list without a position.
+      if (!(await nearbyState(page)).hidden) errors.push(`${label}: the list is shown before a position`);
+
+      await page.locator("#site-map .site-map-locate").click();
+      await waitForDataset(page, "locate", "on");
+      let state = await nearbyState(page);
+      const all = expectedNearby(data, NANTES);
+      const first = all.slice(0, 10).map((p) => p.id);
+      if (state.hidden) errors.push(`${label}: no list after a position`);
+      if (state.places.join(",") !== first.join(",")) errors.push(`${label}: items ${state.places.join(",")}, expected ${first.join(",")}`);
+      all.slice(0, 10).forEach((p, i) => {
+        if (state.distances[i] !== formatDistance(p.m, locale)) errors.push(`${label}: item ${i + 1} distance "${state.distances[i]}", expected "${formatDistance(p.m, locale)}"`);
+        const pin = data.popups[p.category][p.index];
+        if (state.hrefs[i] !== pin.photos[0].url) errors.push(`${label}: item ${i + 1} links to ${state.hrefs[i]}, expected the newest photo ${pin.photos[0].url}`);
+        const count = (pin.photos.length === 1 ? data.filter.pinOne : data.filter.pinOther).replace("{count}", String(pin.photos.length));
+        if (!state.texts[i]?.includes(count)) errors.push(`${label}: item ${i + 1} does not say "${count}"`);
+        if (p.category === "fonts" && !state.texts[i]?.startsWith(data.nearby.font)) errors.push(`${label}: font item ${i + 1} does not start with "${data.nearby.font}"`);
+      });
+      for (const href of state.hrefs) if (!fs.existsSync(fsPath(href))) errors.push(`${label}: ${href} is not in dist/`);
+      // D2: the message links to the list (not to the section below it), in at most two lines (phase 2 D7).
+      if (state.link !== data.nearby.link.replace("{count}", "10")) errors.push(`${label}: message link "${state.link}"`);
+      if (state.about) errors.push(`${label}: "About your position" still in the message line with the list`);
+      if (state.lines > 2) errors.push(`${label}: the message takes ${state.lines} lines`);
+      if (!state.more) errors.push(`${label}: no "more" button with ${all.length} places shown`);
+      const mapState = await dataset(page);
+
+      // D10: a 10 m move changes nothing; a 100 m move sorts again from the
+      // dot and measures the message again; the map does not move.
+      await context.setGeolocation({ ...NANTES, latitude: NANTES.latitude + 0.00009 });
+      await page.waitForTimeout(1500);
+      state = await nearbyState(page);
+      if (state.from !== `${NANTES.longitude.toFixed(6)},${NANTES.latitude.toFixed(6)}`) errors.push(`${label}: a 10 m move sorted the list again (from ${state.from})`);
+      // Focus the 3rd item: a re-sort keeps it focused (D8).
+      const focusedId = state.places[2];
+      await page.locator(".nearby-list a").nth(2).focus();
+      await context.setGeolocation(NANTES_MOVED);
+      await page.waitForFunction((v) => document.getElementById("nearby").dataset.from === v, `${NANTES_MOVED.longitude.toFixed(6)},${NANTES_MOVED.latitude.toFixed(6)}`, { timeout: 10000 }).catch(() => errors.push(`${label}: a 100 m move did not sort the list again`));
+      state = await nearbyState(page);
+      const moved = expectedNearby(data, NANTES_MOVED);
+      if (state.places.join(",") !== moved.slice(0, 10).map((p) => p.id).join(",")) errors.push(`${label}: after the move, items ${state.places.join(",")}`);
+      const movedText = await message(page);
+      if (movedText !== data.locate.nearest.replace("{distance}", formatDistance(moved[0].m, locale))) errors.push(`${label}: after the move, message "${movedText}"`);
+      if (state.places.includes(focusedId) && state.focused !== focusedId) errors.push(`${label}: the focused item ${focusedId} lost the focus on re-sort (focus on ${state.focused})`);
+      const after = await dataset(page);
+      if (after.zoom !== mapState.zoom || after.center !== mapState.center) errors.push(`${label}: the map moved with the list`);
+
+      // D7: "Show 10 more" adds 10 and focuses the first new item.
+      await page.locator("#nearby .nearby-more").click();
+      state = await nearbyState(page);
+      if (state.places.length !== Math.min(20, moved.length)) errors.push(`${label}: ${state.places.length} items after "more"`);
+      if (state.focused !== state.places[10]) errors.push(`${label}: after "more", the focus is on ${state.focused}, expected ${state.places[10]}`);
+
+      // D4: the list follows the check boxes.
+      await page.locator('.map-legend input[data-category="fonts"]').click();
+      await page.waitForTimeout(500);
+      state = await nearbyState(page);
+      if (state.places.some((id) => id.startsWith("fonts:"))) errors.push(`${label}: font items with fonts unchecked`);
+      if (state.places[0] !== expectedNearby(data, NANTES_MOVED, { categories: ["streetart"] })[0].id) errors.push(`${label}: with fonts unchecked, first item ${state.places[0]}`);
+      await page.locator('.map-legend input[data-category="fonts"]').click();
+
+      // The link scrolls to the list; no horizontal scroll with the list.
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.locator("#site-map .site-map-nearby-link").click();
+      await page.waitForTimeout(800);
+      const view = await page.evaluate(() => ({ top: document.getElementById("nearby").getBoundingClientRect().top, ih: innerHeight, w: document.documentElement.scrollWidth, iw: innerWidth }));
+      if (view.top < -1 || view.top > view.ih / 2) errors.push(`${label}: the link did not bring the list into view (top ${Math.round(view.top)})`);
+      if (view.w > view.iw) errors.push(`${label}: page scrolls horizontally with the list (${view.w} px)`);
+
+      // The second press hides the list and brings back "About your position".
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.locator("#site-map .site-map-locate").click();
+      await waitForDataset(page, "locate", "off");
+      if (!(await nearbyState(page)).hidden) errors.push(`${label}: the list stays after the second press`);
+      for (const text of pageErrors) errors.push(`${label}: page error: ${text}`);
+      console.log(`${label}: 10 nearest in order, re-sorted after 100 m (not 10 m), focus kept, "more" to 20, fonts toggle followed, link scrolls`);
+    } catch (error) {
+      errors.push(`${label}: ${error.message.split("\n")[0]}`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // D4: the list follows the filters; with no match it is hidden.
+  const label = `${locale} nearby filtered`;
+  const context = await browser.newContext({ viewport: { width: 390, height: HEIGHT }, permissions: ["geolocation"], geolocation: NANTES, locale });
+  const page = await context.newPage();
+  try {
+    await page.goto(new URL(`${prefix}map/?artist=ador`, baseUrl).href, { waitUntil: "load" });
+    await waitForMap(page);
+    const data = await page.evaluate(() => JSON.parse(document.getElementById("site-map-data").textContent));
+    const tags = Object.entries(data.artistLinks).filter(([, a]) => a.slug === "ador").map(([tag]) => tag);
+    const { pins } = expectedMatches(data, { tags });
+    const kept = new Set(pins.map((p) => p.index));
+    await page.locator("#site-map .site-map-locate").click();
+    await waitForDataset(page, "locate", "on");
+    const state = await nearbyState(page);
+    const expected = expectedNearby(data, NANTES, { categories: ["streetart"], keep: (p) => kept.has(p.index) }).slice(0, 10).map((p) => p.id);
+    if (state.places.join(",") !== expected.join(",")) errors.push(`${label}: ?artist=ador items ${state.places.join(",")}, expected ${expected.join(",")}`);
+    // The item's link and count follow the filtered popup (newest matching photo).
+    const firstPin = pins.find((p) => `streetart:${p.index}` === expected[0]);
+    if (firstPin && state.hrefs[0] !== firstPin.photos[0].url) errors.push(`${label}: first item links to ${state.hrefs[0]}, expected ${firstPin.photos[0].url}`);
+    if (!state.texts.every((t) => t.includes("Ador"))) errors.push(`${label}: an item does not name Ador: ${state.texts.find((t) => !t.includes("Ador"))}`);
+    if (state.lines > 2) errors.push(`${label}: the message takes ${state.lines} lines`);
+    await page.goto(new URL(`${prefix}map/?q=zzzz`, baseUrl).href, { waitUntil: "load" });
+    await waitForMap(page);
+    await page.locator("#site-map .site-map-locate").click();
+    await waitForDataset(page, "locate", "on");
+    if (!(await nearbyState(page)).hidden) errors.push(`${label}: the list is shown with no match`);
+    console.log(`${label}: ?artist=ador lists ${state.places.length} Ador places, ?q=zzzz hides the list`);
+  } catch (error) {
+    errors.push(`${label}: ${error.message.split("\n")[0]}`);
+  } finally {
+    await context.close();
+  }
+  return errors;
+}
+
 // D16: the style cannot be fetched.
 async function checkFallback(browser, baseUrl, { locale, prefix }) {
   const errors = [];
@@ -1116,6 +1293,7 @@ try {
     errors.push(...(await checkNearMeUnavailable(browser, baseUrl, locale)));
     errors.push(...(await checkToggle(browser, baseUrl, locale)));
     errors.push(...(await checkFilters(browser, baseUrl, locale)));
+    errors.push(...(await checkNearby(browser, baseUrl, locale)));
     errors.push(...(await checkMenu(browser, baseUrl, locale)));
     errors.push(...(await checkMap(browser, baseUrl, locale)));
     errors.push(...(await checkFallback(browser, baseUrl, locale)));
