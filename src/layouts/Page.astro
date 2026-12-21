@@ -15,9 +15,12 @@ const { title, rss, heading = true, preview } = Astro.props as {
   // image is a path on this site; it is made absolute here.
   preview?: { description: string; image: string; imageAlt: string };
 };
-// BASE_URL ends with "/": strip it so the concatenation is not protocol-relative ("//favicon.svg")
-const favi = import.meta.env.BASE_URL.replace(/\/+$/, "") + "/favicon.svg";
+// BASE_URL ends with "/": strip it so the concatenation is not protocol-relative ("//icon.png")
+const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 const locale = currentLocale(Astro.currentLocale);
+// App install (docs/pwa-plan.md, D2): each locale links its own manifest, so the
+// installed app opens on the home page of the language it was installed from.
+const manifest = base + (locale === defaultLocale ? "" : `/${locale}`) + "/manifest.webmanifest";
 const t = useTranslations(locale);
 // Hreflang alternates (plan F3): absolute URLs of this page in every locale,
 // this one included, plus x-default pointing at the default locale.
@@ -43,7 +46,12 @@ const scriptStrings = {
     <meta charset="utf-8" />
     {locales.map((l) => <link rel="alternate" hreflang={l} href={alternate(l)} />)}
     <link rel="alternate" hreflang="x-default" href={alternate(defaultLocale)} />
-    <link rel="icon" type="image/svg+xml" href={favi} />
+    <link rel="icon" type="image/png" sizes="32x32" href={base + "/favicon-32.png"} />
+    <link rel="icon" type="image/png" sizes="48x48" href={base + "/favicon-48.png"} />
+    <link rel="apple-touch-icon" href={base + "/apple-touch-icon.png"} />
+    <link rel="manifest" href={manifest} />
+    <meta name="theme-color" content="#303030" />
+    <meta name="apple-mobile-web-app-title" content="Street Galleries" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>

@@ -46,6 +46,7 @@ const MIME = {
   ".css": "text/css",
   ".js": "text/javascript",
   ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
   ".woff2": "font/woff2",
 };
 
@@ -186,8 +187,10 @@ function internalUrls(html) {
   return [...new Set(urls)];
 }
 
-// Shared assets (favicon, /_astro/) are intentionally root-based, not locale links.
-const isPageUrl = (u) => !u.startsWith("/_astro/") && u !== "/favicon.svg";
+// Shared assets (/_astro/, the app and tab icons of docs/pwa-plan.md) are intentionally
+// root-based, not locale links. The manifests are per locale and stay checked.
+const ROOT_ASSETS = new Set(["/favicon-32.png", "/favicon-48.png", "/apple-touch-icon.png"]);
+const isPageUrl = (u) => !u.startsWith("/_astro/") && !ROOT_ASSETS.has(u);
 
 const SITE = "https://streetgalleries.art"; // astro.config.mjs `site`
 

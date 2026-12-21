@@ -38,3 +38,6 @@ inbox/
 !src/content/streetarts/images/*.jpeg
 !src/content/streetarts/images/*.png
 !src/images/**
+# App and tab icons, and their source (docs/pwa-plan.md, PR 1)
+!public/*.png
+!src/assets/app-icon-source.png
