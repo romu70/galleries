@@ -48,12 +48,14 @@ function check(name, ok, detail = "") {
   }
 }
 
-/** Width, height and whether the PNG has an alpha channel, from its IHDR chunk. */
+/** Width, height and whether the PNG can be transparent, from its IHDR and tRNS chunks. */
 async function pngInfo(file) {
   const buf = await fs.readFile(file);
   if (buf.toString("ascii", 1, 4) !== "PNG") throw new Error(`${file} is not a PNG`);
   const colorType = buf[25];
-  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), alpha: colorType === 4 || colorType === 6 };
+  // Transparency is either an alpha channel (colour types 4 and 6) or a tRNS chunk.
+  const alpha = colorType === 4 || colorType === 6 || buf.includes(Buffer.from("tRNS"));
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), alpha };
 }
 
 async function checkIcon(src, size, { opaque = false } = {}) {
@@ -156,7 +158,7 @@ try {
     }
     check(`${url}: installable`, errors.length === 0, errors.join(", "));
     const m = await cdp.send("Page.getAppManifest");
-    check(`${url}: manifest parsed without error`, (m.errors ?? []).length === 0 && m.url.endsWith(`${url.startsWith("/fr/") ? "/fr" : ""}/manifest.webmanifest`), `${m.url} ${JSON.stringify(m.errors)}`);
+    check(`${url}: manifest parsed without error`, (m.errors ?? []).length === 0 && m.url === `${baseUrl}${url.startsWith("/fr/") ? "/fr" : ""}/manifest.webmanifest`, `${m.url} ${JSON.stringify(m.errors)}`);
   }
 } finally {
   await context.close();
