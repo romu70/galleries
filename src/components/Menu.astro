@@ -74,35 +74,16 @@ const t = useTranslations(locale);
     height: 1rem;
   }
 
+  /* Desktop: the row starts at the far left of the page, mirroring the
+     language switcher at the far right (LanguageSwitcher.astro, right: 1rem
+     plus 0.5rem padding: the home icon sits 1.5rem from the left edge). */
   @media (min-width: 768px) {
     #menu {
-      display: flex;
-      flex-direction: row;
-      align-items: flex-end;
-      align-content: end;
-      width: 80%;
+      justify-content: flex-start;
+      width: auto;
       visibility: visible;
-      margin: auto;
-    }
-  }
-
-  /* Room for the language switcher at the right end of the row
-     (LanguageSwitcher.astro): from 1024px the centred menu leaves enough. */
-  @media (min-width: 768px) and (max-width: 1023px) {
-    #menu {
-      margin-right: max(10%, 7rem);
-    }
-  }
-
-  @media (min-width: 1024px) {
-    #menu {
-      width: 70%;
-    }
-  }
-
-  @media (min-width: 1280px) {
-    #menu {
-      width: 60%;
+      margin: 0;
+      padding-left: 0.5rem;
     }
   }
 </style>
