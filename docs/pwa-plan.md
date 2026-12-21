@@ -1,5 +1,8 @@
 # Implementation plan — Install the site as an app (PWA)
 
+Status: done (PR #185)
+
+Revision 6 (2026-12-21): PR 2 merged as PR #185, the last PR of this plan: marked done (AGENTS.md rule 5). The plan keeps its baseline d563210. Still to do outside CI: Romu installs the app on his phones (Verification 6) and may revisit the home-screen label (D12).
 Revision 5 (2026-12-21): PR 1 merged as PR #184; re-baselined at d563210 before PR 2 (AGENTS.md rule 5). Current state describes the manifests and icons; five Evidence log counts moved, all from PR 1 (notes under the log); `file:line` references updated. Where PR 1 differs from section 7's wording: `smoke-i18n.mjs` does not skip `/manifest.webmanifest` (the manifests are per locale, so a French page linking the root manifest must fail, as the review of PR #184 showed), and `.gitignore` lets in the six icons and their source by name. No decision changed.
 Revision 4 (2026-12-21): Romu answered Q1–Q3: keep "Street Galleries" as the home-screen label (to be decided again later, after use), `#303030` for the app colours, and the About and changelog wording as proposed. D8, D11, D12 decided; D4's text decided; no open question left.
 Revision 3 (2026-12-21): answers to the separate review of PR #183. PR 1 now waits for Q1 and Q2 and updates `scripts/smoke-i18n.mjs`, which would reject French pages linking root icons (`scripts/smoke-i18n.mjs:190`). The check names the full Chromium build. Two manifests: new risks (second install offer, `id` fixed once shipped). PR 1 commits Romu's source PNG. The local servers of the checks get the manifest MIME type.
@@ -76,7 +79,7 @@ Files: `public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable-512.p
 Check: `node scripts/check-pwa.mjs` on the built site, served on 127.0.0.1: installability errors `[]` and no manifest error on `/`, `/fr/`, `/map/`, `/fr/about/`; each manifest's `name`, `id`, `start_url`, `scope`, `display`, colours; each icon in `dist/` with its declared pixel size, the maskable one declared `maskable`; on every HTML page of `dist/`, exactly one manifest link, of its locale, the two PNG icon links and the `apple-touch-icon`, and no `favicon.svg`. The check is run once against a build without the manifest links, and must fail.
 Must not break: `smoke-i18n.mjs` and the other browser checks; `npm run build`.
 
-**PR 2 — How to install, on the About page.**
+**PR 2 — How to install, on the About page.** Done: PR #185.
 Files: `src/i18n/ui.ts` (`about.install` and the changelog line, EN + FR), `src/components/AboutPage.astro` (the paragraph after the privacy one, `id="about-install"`), `scripts/smoke-i18n.mjs` (markers for the paragraph and the changelog line in both locales).
 Check: `node scripts/smoke-i18n.mjs` finds the paragraph and the changelog line on `/about/` and `/fr/about/`; no horizontal scroll on the About page at 390, 768, 1200 and 1440 px (screenshot for Romu).
 Must not break: the other About markers of `smoke-i18n.mjs`.
