@@ -1,5 +1,6 @@
 # Implementation plan — Install the site as an app (PWA)
 
+Revision 5 (2026-12-21): PR 1 merged as PR #184; re-baselined at d563210 before PR 2 (AGENTS.md rule 5). Current state describes the manifests and icons; five Evidence log counts moved, all from PR 1 (notes under the log); `file:line` references updated. Where PR 1 differs from section 7's wording: `smoke-i18n.mjs` does not skip `/manifest.webmanifest` (the manifests are per locale, so a French page linking the root manifest must fail, as the review of PR #184 showed), and `.gitignore` lets in the six icons and their source by name. No decision changed.
 Revision 4 (2026-12-21): Romu answered Q1–Q3: keep "Street Galleries" as the home-screen label (to be decided again later, after use), `#303030` for the app colours, and the About and changelog wording as proposed. D8, D11, D12 decided; D4's text decided; no open question left.
 Revision 3 (2026-12-21): answers to the separate review of PR #183. PR 1 now waits for Q1 and Q2 and updates `scripts/smoke-i18n.mjs`, which would reject French pages linking root icons (`scripts/smoke-i18n.mjs:190`). The check names the full Chromium build. Two manifests: new risks (second install offer, `id` fixed once shipped). PR 1 commits Romu's source PNG. The local servers of the checks get the manifest MIME type.
 Revision 2 (2026-12-21): Romu sent the app icon, a PNG of his own, for the installed app and the browser tab (D5, D6). The icon options A, B and C of revision 1 are dropped. First version committed to the repo (revision 1 was not pushed).
@@ -19,18 +20,18 @@ Acceptance criteria (each tagged with the PR that delivers it):
 
 ## 2. Baseline
 
-Verified against main @ 0c7e7ac on 2026-12-21.
+Verified against main @ d563210 on 2026-12-21.
 
 ## 3. Current state
 
-- One layout: `src/layouts/Page.astro` holds the `<head>` (`src/layouts/Page.astro:42`). The 7 page components import it (Evidence log: Home, Artist, Photo, About, Map, Street art and Fonts pages).
-- Tab icon: `src/layouts/Page.astro:19` builds the path of `favicon.svg`, linked at `src/layouts/Page.astro:46` as `image/svg+xml`. `public/favicon.svg` is Astro's default logo, not a Street Galleries logo (its first path starts `M50.4 78.5a75.1 75.1 0 0 0-28.5 6.9l24.2-65.7`, the Astro "A"). `git ls-files public` lists only `CNAME` and `favicon.svg`.
-- No web app manifest, no `apple-touch-icon`, no `theme-color` (Evidence log: 0 hits each).
+- One layout: `src/layouts/Page.astro` holds the `<head>` (`src/layouts/Page.astro:45`). The 7 page components import it (Evidence log: Home, Artist, Photo, About, Map, Street art and Fonts pages).
+- App install (PR 1, #184): each page links its locale's manifest (`src/layouts/Page.astro:23`, `src/layouts/Page.astro:52`), the PNG tab icons (`src/layouts/Page.astro:49`, `src/layouts/Page.astro:50`), the `apple-touch-icon` (`src/layouts/Page.astro:51`), `theme-color` (`src/layouts/Page.astro:53`) and `apple-mobile-web-app-title`. `public/manifest.webmanifest` and `public/fr/manifest.webmanifest` hold D1–D3, D7, D8 and D12; the icons of D5 and D6 are in `public/`, Romu's source in `src/assets/app-icon-source.png`; `public/favicon.svg` is gone (`git ls-files public` → 9: `CNAME`, the six icons, the two manifests). `.gitignore` ignores `*.png` outside the gallery folders and lets these files in by name.
+- Install check: `scripts/check-pwa.mjs`, run in CI's smoke job (`.github/workflows/pr-checks.yml:88`).
 - No service worker: `rg -n serviceWorker src` → 0 (Evidence log).
 - Locales: English at the root, French under `/fr/` (`astro.config.mjs:7`, `astro.config.mjs:8`); `/` never redirects to a locale (`astro.config.mjs:13`). Site URL `https://streetgalleries.art` (`astro.config.mjs:4`), served by GitHub Pages (`.github/workflows/deploy.yml`).
 - Page background: `#303030` (`src/styles/gallery.css:32`).
 - About page: `src/components/AboutPage.astro`, privacy paragraph at `src/components/AboutPage.astro:34`, then `about.p6` (`src/components/AboutPage.astro:42`) and the changelog. Strings in `src/i18n/ui.ts` (`about.privacy` at `src/i18n/ui.ts:26` and `src/i18n/ui.ts:149`; changelog `about.changelog.2026-12` at `src/i18n/ui.ts:30` and `src/i18n/ui.ts:153`).
-- The i18n smoke test collects every root-relative `href` of each page, `<link>` tags included, and fails a French page that links outside `/fr/`; it only skips `/_astro/` and `/favicon.svg` (`scripts/smoke-i18n.mjs:190`). Its local server maps file extensions to MIME types and has none for `.webmanifest` (Evidence log).
+- The i18n smoke test collects every root-relative `href` of each page, `<link>` tags included, and fails a French page that links outside `/fr/`; it skips `/_astro/` and, since PR 1, the three root icon files (`scripts/smoke-i18n.mjs:192`); the manifests stay checked per locale. Its local server serves `.webmanifest` since PR 1. Its About markers are on `/about` and `/fr/about` (`scripts/smoke-i18n.mjs:86`, `scripts/smoke-i18n.mjs:107`).
 - Browser checks in CI: `smoke-i18n.mjs` (`.github/workflows/pr-checks.yml:73`) to `check-photo-pages.mjs` (`.github/workflows/pr-checks.yml:85`), in Chromium installed by Playwright.
 
 External facts (checked 2026-12-20 and 2026-12-21, not repo evidence):
@@ -70,7 +71,7 @@ None. Answered by Romu in chat on 2026-12-21: Q1, the home-screen label ("keep i
 
 ## 7. PR breakdown
 
-**PR 1 — Manifests and icons.**
+**PR 1 — Manifests and icons.** Done: PR #184. As merged, `smoke-i18n.mjs` skips the root icon files but not `/manifest.webmanifest`, which stays checked per locale (revision 5).
 Files: `public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable-512.png`, `public/apple-touch-icon.png`, `public/favicon-32.png`, `public/favicon-48.png` (new, from Romu's PNG, D5, D6); `public/favicon.svg` (deleted); `src/assets/app-icon-source.png` (Romu's `sg.png`, kept so the icons can be made again; not served); `public/manifest.webmanifest`, `public/fr/manifest.webmanifest` (new, D1–D3, D7, D8); `src/layouts/Page.astro` (the locale's manifest link, the PNG tab icons, `apple-touch-icon`, `theme-color`, `apple-mobile-web-app-title`); `scripts/check-pwa.mjs` (new, launched with `channel: "chromium"`, the full build that the probe used, and a persistent profile; its server serves `.webmanifest` as `application/manifest+json`); `scripts/smoke-i18n.mjs` (skip the root icon files and `/manifest.webmanifest` in the French-link rule, as `/favicon.svg` is skipped today); `.github/workflows/pr-checks.yml` (one step after `check-photo-pages.mjs`).
 Check: `node scripts/check-pwa.mjs` on the built site, served on 127.0.0.1: installability errors `[]` and no manifest error on `/`, `/fr/`, `/map/`, `/fr/about/`; each manifest's `name`, `id`, `start_url`, `scope`, `display`, colours; each icon in `dist/` with its declared pixel size, the maskable one declared `maskable`; on every HTML page of `dist/`, exactly one manifest link, of its locale, the two PNG icon links and the `apple-touch-icon`, and no `favicon.svg`. The check is run once against a build without the manifest links, and must fail.
 Must not break: `smoke-i18n.mjs` and the other browser checks; `npm run build`.
@@ -103,18 +104,19 @@ Must not break: the other About markers of `smoke-i18n.mjs`.
 
 ```evidence
 rg -n favicon src astro.config.mjs → 2
-rg -n -i manifest src public astro.config.mjs → 0
-rg -n 'apple-touch-icon|theme-color' src → 0
+rg -n -i manifest src public astro.config.mjs → 3
+rg -n 'apple-touch-icon|theme-color' src → 2
 rg -n serviceWorker src → 0
 rg -l layouts/Page.astro src → 7
-git ls-files public → 2
+git ls-files public → 9
 rg -n 'about\.privacy' src → 3
-rg -n favicon scripts → 2
-rg -n webmanifest scripts → 0
+rg -n favicon scripts → 7
+rg -n webmanifest scripts → 6
 ```
 
 Excerpts and notes:
 
-- `rg -n favicon src astro.config.mjs`: the comment and the path of `favicon.svg` (`src/layouts/Page.astro:18`, `src/layouts/Page.astro:19`); the `<link rel="icon">` uses the variable, so it is not a hit.
+- `rg -n favicon src astro.config.mjs` → 2: the two PNG tab icon links (`src/layouts/Page.astro:49`, `src/layouts/Page.astro:50`). Before PR 1: the comment and the path of `favicon.svg`.
+- PR 1 moved five counts (baseline 0c7e7ac → d563210): `manifest` 0 → 3 (the D2 comment, the manifest path and its link in `src/layouts/Page.astro`; the manifests' own text does not contain the word); `apple-touch-icon|theme-color` 0 → 2 (`src/layouts/Page.astro:51`, `src/layouts/Page.astro:53`); `git ls-files public` 2 → 9; `favicon` in `scripts/` 2 → 7 (the root icon set in `smoke-i18n.mjs` and six lines of `check-pwa.mjs`); `webmanifest` in `scripts/` 0 → 6 (the MIME entries of both scripts and the manifest paths in `check-pwa.mjs`).
 - `rg -l layouts/Page.astro src`: `HomePage`, `ArtistPage`, `PhotoPage`, `AboutPage`, `MapPage`, `StreetartPage` and `FontsPage` in `src/components/`.
 - `rg -n 'about\.privacy' src`: the two strings (`src/i18n/ui.ts:26`, `src/i18n/ui.ts:149`) and the About page (`src/components/AboutPage.astro:35`).

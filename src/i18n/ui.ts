@@ -25,9 +25,11 @@ export const en = {
     "This work is NOT a professional project nor my portfolio. While I try to respect the best practises as much as possible, I can't say it's perfect. So if you think some things can be made better, please feel free to contact me on GitHub (link here above).",
   "about.privacy":
     "This site sets no cookies and does not track you. Two things are loaded from other servers, which receive your IP address as any web server does: the Inter font, from {rsms}, on every page, and the map tiles on artist pages and on the map page, from {openfreemap}. The map's “Find my location” button uses your position only in your browser: the site never sends or stores it. The map server sees which area is displayed, as with any map.",
+  "about.install":
+    "To install the site as an app: on iPhone, in Safari, tap Share then “Add to Home Screen”. On Android, in Chrome, open the ⋮ menu then “Add to Home screen” or “Install app”. On a computer, in Chrome or Edge, click the install icon in the address bar.",
   "about.p6": "Thanks for reading, happy browsing.",
   "about.changelog.title": "Changelog",
-  "about.changelog.2026-12": "Added a French version of the site, with a language switcher\nAdded a map of the artist's works on each artist page\nRework of the design system\nAdded a map of all photos\nAdded “Find my location” on the map\nAdded street art and fonts toggles on the map\nAdded filters on the map, from the street art gallery",
+  "about.changelog.2026-12": "Added a French version of the site, with a language switcher\nAdded a map of the artist's works on each artist page\nRework of the design system\nAdded a map of all photos\nAdded “Find my location” on the map\nAdded street art and fonts toggles on the map\nAdded filters on the map, from the street art gallery\nThe site can be installed as an app, with its own icon",
   "about.changelog.2026-11": "New publication process without a computer, only my phone\nAdded new fonts and street arts",
   "about.changelog.2026-08": "Added new street arts\nAdded new fonts",
   "about.changelog.2026-05": "Added new street arts\nAdded keyboard navigation\nReworked the UI\nCreated a Claude SKILL to process the new images",
@@ -148,9 +150,11 @@ export const ui = {
       "Ce travail n'est PAS un projet professionnel ni mon portfolio. M\u00eame si j'essaie de respecter au mieux les bonnes pratiques, je ne peux pas dire qu'il soit parfait. Si vous pensez que certaines choses peuvent \u00eatre am\u00e9lior\u00e9es, n'h\u00e9sitez pas \u00e0 me contacter sur GitHub (lien ci-dessus).",
     "about.privacy":
       "Ce site ne d\u00e9pose aucun cookie et ne vous suit pas. Deux \u00e9l\u00e9ments sont charg\u00e9s depuis d'autres serveurs, qui re\u00e7oivent votre adresse IP comme tout serveur web\u00a0: la police Inter, depuis {rsms}, sur toutes les pages, et les fonds de carte des pages d'artistes et de la page Carte, depuis {openfreemap}. Le bouton \u00ab\u00a0Me localiser\u00a0\u00bb de la carte utilise votre position uniquement dans votre navigateur\u00a0: le site ne l'envoie ni ne l'enregistre. Le serveur de cartes voit quelle zone est affich\u00e9e, comme pour toute carte.",
+    "about.install":
+      "Pour installer le site comme une application\u00a0: sur iPhone, dans Safari, touchez Partager puis \u00ab\u00a0Sur l'\u00e9cran d'accueil\u00a0\u00bb. Sur Android, dans Chrome, ouvrez le menu \u22ee puis \u00ab\u00a0Ajouter \u00e0 l'\u00e9cran d'accueil\u00a0\u00bb ou \u00ab\u00a0Installer l'application\u00a0\u00bb. Sur ordinateur, dans Chrome ou Edge, cliquez sur l'ic\u00f4ne d'installation dans la barre d'adresse.",
     "about.p6": "Merci de m'avoir lu, bonne visite.",
     "about.changelog.title": "Mises \u00e0 jour",
-    "about.changelog.2026-12": "Ajout d'une version fran\u00e7aise du site, avec un s\u00e9lecteur de langue\nAjout d'une carte des \u0153uvres sur chaque page d'artiste\nRefonte du design system\nAjout d'une carte de toutes les photos\nAjout de \u00ab\u00a0Me localiser\u00a0\u00bb sur la carte\nAjout du choix street art / typo sur la carte\nAjout des filtres sur la carte, depuis la galerie street art",
+    "about.changelog.2026-12": "Ajout d'une version fran\u00e7aise du site, avec un s\u00e9lecteur de langue\nAjout d'une carte des \u0153uvres sur chaque page d'artiste\nRefonte du design system\nAjout d'une carte de toutes les photos\nAjout de \u00ab\u00a0Me localiser\u00a0\u00bb sur la carte\nAjout du choix street art / typo sur la carte\nAjout des filtres sur la carte, depuis la galerie street art\nLe site peut s'installer comme une application, avec sa propre ic\u00f4ne",
     "about.changelog.2026-11": "Nouveau processus de publication sans ordinateur, uniquement avec mon t\u00e9l\u00e9phone\nAjout de nouvelles typographies et \u0153uvres de street art",
     "about.changelog.2026-08": "Ajout de nouvelles \u0153uvres de street art\nAjout de nouvelles typographies",
     "about.changelog.2026-05": "Ajout de nouvelles \u0153uvres de street art\nAjout de la navigation au clavier\nRefonte de l'interface\nCr\u00e9ation d'un SKILL Claude pour traiter les nouvelles images",
