@@ -1,5 +1,6 @@
 # Implementation plan — Install the site as an app (PWA)
 
+Revision 3 (2026-12-21): answers to the separate review of PR #183. PR 1 now waits for Q1 and Q2 and updates `scripts/smoke-i18n.mjs`, which would reject French pages linking root icons (`scripts/smoke-i18n.mjs:190`). The check names the full Chromium build. Two manifests: new risks (second install offer, `id` fixed once shipped). PR 1 commits Romu's source PNG. The local servers of the checks get the manifest MIME type.
 Revision 2 (2026-12-21): Romu sent the app icon, a PNG of his own, for the installed app and the browser tab (D5, D6). The icon options A, B and C of revision 1 are dropped. First version committed to the repo (revision 1 was not pushed).
 Revision 1 (2026-12-20): from the chat with Romu on 2026-12-20: name, start page, install how-to on the About page, app-like display (D1–D4).
 
@@ -28,6 +29,7 @@ Verified against main @ 0c7e7ac on 2026-12-21.
 - Locales: English at the root, French under `/fr/` (`astro.config.mjs:7`, `astro.config.mjs:8`); `/` never redirects to a locale (`astro.config.mjs:13`). Site URL `https://streetgalleries.art` (`astro.config.mjs:4`), served by GitHub Pages (`.github/workflows/deploy.yml`).
 - Page background: `#303030` (`src/styles/gallery.css:32`).
 - About page: `src/components/AboutPage.astro`, privacy paragraph at `src/components/AboutPage.astro:34`, then `about.p6` (`src/components/AboutPage.astro:42`) and the changelog. Strings in `src/i18n/ui.ts` (`about.privacy` at `src/i18n/ui.ts:26` and `src/i18n/ui.ts:149`; changelog `about.changelog.2026-12` at `src/i18n/ui.ts:30` and `src/i18n/ui.ts:153`).
+- The i18n smoke test collects every root-relative `href` of each page, `<link>` tags included, and fails a French page that links outside `/fr/`; it only skips `/_astro/` and `/favicon.svg` (`scripts/smoke-i18n.mjs:190`). Its local server maps file extensions to MIME types and has none for `.webmanifest` (Evidence log).
 - Browser checks in CI: `smoke-i18n.mjs` (`.github/workflows/pr-checks.yml:73`) to `check-photo-pages.mjs` (`.github/workflows/pr-checks.yml:85`), in Chromium installed by Playwright.
 
 External facts (checked 2026-12-20 and 2026-12-21, not repo evidence):
@@ -68,8 +70,8 @@ External facts (checked 2026-12-20 and 2026-12-21, not repo evidence):
 
 ## 7. PR breakdown
 
-**PR 1 — Manifests and icons.**
-Files: `public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable-512.png`, `public/apple-touch-icon.png`, `public/favicon-32.png`, `public/favicon-48.png` (new, from Romu's PNG, D5, D6); `public/favicon.svg` (deleted); `public/manifest.webmanifest`, `public/fr/manifest.webmanifest` (new, D1–D3, D7, D8); `src/layouts/Page.astro` (the locale's manifest link, the PNG tab icons, `apple-touch-icon`, `theme-color`, `apple-mobile-web-app-title`); `scripts/check-pwa.mjs` (new); `.github/workflows/pr-checks.yml` (one step after `check-photo-pages.mjs`).
+**PR 1 — Manifests and icons.** Waits for Q1 and Q2.
+Files: `public/icon-192.png`, `public/icon-512.png`, `public/icon-maskable-512.png`, `public/apple-touch-icon.png`, `public/favicon-32.png`, `public/favicon-48.png` (new, from Romu's PNG, D5, D6); `public/favicon.svg` (deleted); `src/assets/app-icon-source.png` (Romu's `sg.png`, kept so the icons can be made again; not served); `public/manifest.webmanifest`, `public/fr/manifest.webmanifest` (new, D1–D3, D7, D8); `src/layouts/Page.astro` (the locale's manifest link, the PNG tab icons, `apple-touch-icon`, `theme-color`, `apple-mobile-web-app-title`); `scripts/check-pwa.mjs` (new, launched with `channel: "chromium"`, the full build that the probe used, and a persistent profile; its server serves `.webmanifest` as `application/manifest+json`); `scripts/smoke-i18n.mjs` (skip the root icon files and `/manifest.webmanifest` in the French-link rule, as `/favicon.svg` is skipped today); `.github/workflows/pr-checks.yml` (one step after `check-photo-pages.mjs`).
 Check: `node scripts/check-pwa.mjs` on the built site, served on 127.0.0.1: installability errors `[]` and no manifest error on `/`, `/fr/`, `/map/`, `/fr/about/`; each manifest's `name`, `id`, `start_url`, `scope`, `display`, colours; each icon in `dist/` with its declared pixel size, the maskable one declared `maskable`; on every HTML page of `dist/`, exactly one manifest link, of its locale, the two PNG icon links and the `apple-touch-icon`, and no `favicon.svg`. The check is run once against a build without the manifest links, and must fail.
 Must not break: `smoke-i18n.mjs` and the other browser checks; `npm run build`.
 
@@ -93,6 +95,8 @@ Must not break: the other About markers of `smoke-i18n.mjs`.
 - Browsers cache the old tab icon. Shows as Astro's logo in tabs after the deploy; it goes away when the browser refreshes its icon cache. No action.
 - An icon made from a 592 px source looks soft at 512 px: the 512 px icons are downscaled from 546 px, never upscaled.
 - A visitor who installs from an English page gets the English app, even if they read French. Mitigation: the language switcher works inside the app (D7); installing again from a French page gives the French app.
+- Two installs: a visitor with the English app is offered a second install on `/fr/`, and on Android two installed apps with the same scope can make the system ask which one opens a link. Shows on Romu's phones after PR 1. Mitigation: the how-to (D4) says to install from the language you read; if it bothers, a single manifest is a revert of the French one.
+- A manifest `id` cannot change once shipped without browsers seeing a new app: `/` and `/fr/` are final from PR 1.
 - Rollback: revert PR 1; the site goes back to `favicon.svg` and is no longer installable. Nothing is cached on visitors' devices, since there is no service worker (D9).
 
 ## 10. Evidence log
@@ -105,6 +109,8 @@ rg -n serviceWorker src → 0
 rg -l layouts/Page.astro src → 7
 git ls-files public → 2
 rg -n 'about\.privacy' src → 3
+rg -n favicon scripts → 2
+rg -n webmanifest scripts → 0
 ```
 
 Excerpts and notes:
