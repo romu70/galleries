@@ -93,6 +93,12 @@ const data = {
     unavailable: t("map.locate.unavailable"),
     noPin: t("map.locate.noPin"),
   },
+  // Nearby list (docs/nearby-plan.md, D6, D9).
+  nearby: {
+    link: t("map.nearby.link"),
+    unknownArtist: t("map.nearby.unknownArtist"),
+    font: t("map.nearby.font"),
+  },
   // Filters (phase 2 PR 3): tag → artist page, chip templates (D21), the
   // popup title's plural forms (recounted, D13), the unknown artist's chip.
   artistLinks,
@@ -148,10 +154,14 @@ const data = {
     </ul>
     <section id="site-map" class="site-map" aria-label={t("map.label")}>
       <div class="site-map-canvas"></div>
-      {/* Phase 2 D7: one line over the bottom of the map, filled by the client. */}
-      <div class="site-map-status" role="status">
+      {/* Phase 2 D7: one line over the bottom of the map, filled by the client.
+          Nearby plan D8: not atomic, so only what changes is read (the distance),
+          not the links. */}
+      <div class="site-map-status" role="status" aria-atomic="false">
         <p class="site-map-message" hidden>
           <span class="site-map-message-text"></span>
+          {/* Nearby list (docs/nearby-plan.md, D2): shown with the list. */}
+          <a href="#nearby" class="site-map-nearby-link" hidden></a>
           <a href="#about-position">{t("map.locate.aboutLink")}</a>
         </p>
       </div>
@@ -180,6 +190,13 @@ const data = {
           </p>
         </div>
       </noscript>
+    </section>
+    {/* Nearby list (docs/nearby-plan.md, D2, D6–D8): filled by the client
+        once located; hidden without a position or with nothing shown. */}
+    <section id="nearby" class="nearby" aria-labelledby="nearby-title" hidden>
+      <h2 id="nearby-title">{t("map.nearby.title")}</h2>
+      <ol class="nearby-list"></ol>
+      <button type="button" class="nearby-more" hidden>{t("map.nearby.more")}</button>
     </section>
     {/* Phase 2 D22: below the map, rendered at build time. */}
     <section id="about-position" class="about-position" aria-labelledby="about-position-title">
@@ -397,6 +414,10 @@ const data = {
     display: none;
   }
 
+  .site-map-message a[hidden] {
+    display: none;
+  }
+
   .site-map-message a {
     display: inline-block;
     margin-left: 0.5rem;
@@ -426,6 +447,119 @@ const data = {
     width: 18px;
     height: 18px;
     margin: auto;
+  }
+
+  /* Nearby list (docs/nearby-plan.md, D2, D6): below the map, before
+     "About your position". */
+  .nearby {
+    max-width: 40rem;
+    padding: 1.5rem 0 0;
+    color: #fff;
+  }
+
+  .nearby[hidden] {
+    display: none;
+  }
+
+  .nearby h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.1rem;
+  }
+
+  .nearby-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .nearby-list :global(a) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 44px;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid #464646;
+    color: #fff;
+    text-decoration: none;
+  }
+
+  .nearby-list :global(a:focus-visible) {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  .nearby-list :global(img) {
+    flex: none;
+    width: 64px;
+    height: 48px;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  .nearby-list :global(.nearby-text) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .nearby-list :global(.nearby-who) {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .nearby-list :global(.nearby-count) {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: #e0e0e0;
+    font-size: 0.85rem;
+  }
+
+  .nearby-list :global(.nearby-distance) {
+    flex: none;
+  }
+
+  .nearby-list :global(.legend-shape) {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #111111;
+  }
+
+  .nearby-list :global(.legend-circle) {
+    border-radius: 50%;
+    background: #f5c24c;
+  }
+
+  .nearby-list :global(.legend-diamond) {
+    width: 10px;
+    height: 10px;
+    margin: 0 1px;
+    transform: rotate(45deg);
+    background: #c39bf5;
+  }
+
+  .nearby-more {
+    min-height: 44px;
+    margin-top: 0.75rem;
+    padding: 0 1rem;
+    border: 1px solid #fff;
+    border-radius: 4px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .nearby-more[hidden] {
+    display: none;
+  }
+
+  .nearby-more:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
   }
 
   /* Phase 2 D22: the page scrolls below the map to this section only. */
