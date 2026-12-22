@@ -28,6 +28,9 @@ const linkLabel = (label: string) => {
   return key ? t(key) : label;
 };
 const streetartUrl = getRelativeLocaleUrl(locale, "/streetart/");
+// Nearby plan D5: from the artist map to the site map filtered on this
+// artist, where "Find my location" lists their works around the visitor.
+const aroundUrl = `${getRelativeLocaleUrl(locale, "/map/")}?artist=${encodeURIComponent(artist.id)}`;
 // Map of the artist's works (docs/artist-map-plan.md): one pin per place,
 // no section when no photo is located (D9, D10).
 const mapPhotos: MapPhoto[] = (await getWorksForArtist(artist)).map((entry) => ({
@@ -66,7 +69,16 @@ const pins = buildPins(mapPhotos, walls);
         )
       }
     </header>
-    {pins.length > 0 && <ArtistMap name={name} slug={artist.id} pins={pins} />}
+    {
+      pins.length > 0 && (
+        <>
+          <ArtistMap name={name} slug={artist.id} pins={pins} />
+          <p class="around">
+            <a class="around-link" href={aroundUrl}>{t("artist.aroundMe")}</a>
+          </p>
+        </>
+      )
+    }
   </div>
 </Page>
 
@@ -192,7 +204,30 @@ const pins = buildPins(mapPhotos, walls);
     height: 16px;
   }
 
+  /* Nearby plan D5: a text link right below the artist map, at its left edge. */
+  .around {
+    max-width: 1100px;
+    margin: 16px auto 0;
+  }
+
+  .around-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--main-color);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: rgba(255, 255, 255, 0.45);
+    text-underline-offset: 0.25em;
+  }
+
+  .around-link:hover {
+    text-decoration-color: var(--main-color);
+  }
+
   .back-link:focus-visible,
+  .around-link:focus-visible,
   .ext-link:focus-visible {
     outline: 2px solid var(--main-color);
     outline-offset: 2px;

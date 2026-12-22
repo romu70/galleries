@@ -87,7 +87,7 @@ const EN_PAGES = [
   // Map of every photo (docs/map-plan.md, PR 3).
   // Phase 2 D22 (docs/map-phase2-plan.md): the section below the map.
   ["/map", ["<title>Map</title>", 'id="site-map"', 'id="nearby"', ">Around you</h2>", "Show 10 more", '"Around you ({count}) ↓"', '"Unknown artist"', 'aria-label="Map of every photo"', "The map could not be loaded.", "About your position", "If you refused location", "the site never sends or stores it", 'aria-label="Show street art"', 'aria-label="Show fonts"', '"Artist: {name}"', '"Search: {text}"', "No photos match.", "Clear filters"]],
-  ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist", ">Artist<", "Based in Nantes", "Website", "Last photo"]],
+  ["/artists/ador", ["<title>Ador</title>", "Ador is a French street artist", ">Artist<", "Based in Nantes", "Website", "Last photo", 'href="/map/?artist=ador"', "Around me on the map →"]],
 ];
 // RSS feeds are XML, not HTML pages: no lang attribute, English content only (plan F6).
 const EN_FEEDS = [
@@ -111,8 +111,8 @@ const FR_PAGES = [
   ["/fr/map", ["<title>Carte</title>", 'id="site-map"', 'id="nearby"', ">Autour de vous</h2>", "Voir 10 de plus", '"Autour de vous ({count}) ↓"', '"Artiste inconnu"', 'aria-label="Carte de toutes les photos"', "La carte n'a pas pu être chargée.", "À propos de votre position", "Si vous avez refusé la localisation", "le site ne l'envoie ni ne l'enregistre", 'aria-label="Afficher le street art"', 'aria-label="Afficher la typo"', '"Artiste\u00a0: {name}"', '"Recherche\u00a0: {text}"', "Aucune photo ne correspond.", "Effacer les filtres"], [">Around you</h2>", "Show 10 more", '"Unknown artist"', '"Artist: {name}"', '"Search: {text}"', "No photos match.", "Clear filters", "Map of every photo", "The map could not be loaded.", " places<", "About your position", "If you refused location", 'aria-label="Show street art"', 'aria-label="Show fonts"']],
   [
     "/fr/artists/ador",
-    ["<title>Ador</title>", ">Artiste<", "Basé.e à Nantes", "Site web", "Dernière photo", "Ador est un street artiste français"],
-    [">Artist<", "Based in", "Website", "Last photo", "Ador is a French street artist"],
+    ["<title>Ador</title>", ">Artiste<", "Basé.e à Nantes", "Site web", "Dernière photo", "Ador est un street artiste français", 'href="/fr/map/?artist=ador"', "Autour de moi sur la carte →"],
+    [">Artist<", "Based in", "Website", "Last photo", "Ador is a French street artist", "Around me on the map"],
   ],
 ];
 
