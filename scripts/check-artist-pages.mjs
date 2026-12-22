@@ -627,6 +627,89 @@ async function checkPr4(browser, baseUrl) {
   return errors;
 }
 
+// --- Part 6: nearby plan PR 2 (docs/nearby-plan.md, D5) ---
+// Every artist page with a map links to the site map filtered on that artist,
+// in the page's locale, and only those pages do. The map page knows every
+// such slug. Following one link and locating the visitor lists only that
+// artist's places.
+const AROUND_TEXT = { "": "Around me on the map \u2192", "fr/": "Autour de moi sur la carte \u2192" };
+
+function mapData(prefix) {
+  const html = fs.readFileSync(path.join(DIST, prefix, "map/index.html"), "utf-8");
+  const json = html.match(/<script[^>]*id="site-map-data"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+  return json ? JSON.parse(json) : null;
+}
+
+async function checkNearbyLink(browser, baseUrl) {
+  const errors = [];
+  const artists = fs
+    .readdirSync(ARTISTS_DIR)
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => ({ slug: f.replace(/\.json$/, ""), data: JSON.parse(fs.readFileSync(path.join(ARTISTS_DIR, f), "utf-8")) }))
+    .filter((a) => a.data.visible ?? true);
+  let withMap = null;
+  let maps = 0;
+  for (const prefix of ["", "fr/"]) {
+    const data = mapData(prefix);
+    if (!data) {
+      errors.push(`/${prefix}map/: no #site-map-data`);
+      continue;
+    }
+    const slugs = new Set(Object.values(data.artistLinks).map((link) => link.slug));
+    for (const artist of artists) {
+      const file = path.join(DIST, prefix, "artists", artist.slug, "index.html");
+      const html = fs.readFileSync(file, "utf-8");
+      const hasMap = html.includes('id="artist-map"');
+      const links = [...html.matchAll(/<a class="around-link"[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)];
+      const where = `/${prefix}artists/${artist.slug}/`;
+      if (!hasMap) {
+        if (links.length) errors.push(`${where}: no artist map, but ${links.length} "around me" link(s)`);
+        continue;
+      }
+      if (prefix === "") maps++;
+      withMap ??= artist.slug;
+      if (links.length !== 1) {
+        errors.push(`${where}: ${links.length} "around me" links, expected 1`);
+        continue;
+      }
+      const [, href, text] = links[0];
+      const expected = `/${prefix}map/?artist=${encodeURIComponent(artist.slug)}`;
+      if (href.replaceAll("&amp;", "&") !== expected) errors.push(`${where}: link href "${href}", expected "${expected}"`);
+      if (text.trim() !== AROUND_TEXT[prefix]) errors.push(`${where}: link text "${text.trim()}", expected "${AROUND_TEXT[prefix]}"`);
+      if (!slugs.has(artist.slug)) errors.push(`${where}: the map page has no artist link with slug "${artist.slug}", so ?artist= would match by name only`);
+    }
+  }
+  if (maps === 0) errors.push("no artist page has a map: the link is not exercised");
+  if (withMap) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 800 }, geolocation: { latitude: 47.2184, longitude: -1.5536 }, permissions: ["geolocation"] });
+    try {
+      const page = await context.newPage();
+      await page.goto(new URL(`artists/${withMap}/`, baseUrl).href);
+      const link = page.locator(".around-link");
+      const box = await link.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return { height: r.height, scroll: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth };
+      });
+      if (box.height < 44) errors.push(`/artists/${withMap}/: "around me" link is ${box.height} px high, expected at least 44`);
+      if (box.scroll > box.vw) errors.push(`/artists/${withMap}/ at 390 px: scrolls horizontally`);
+      await Promise.all([page.waitForURL(/\/map\/\?artist=/), link.click()]);
+      await page.locator("#site-map .site-map-locate").click({ timeout: 20000 });
+      await page.waitForFunction(() => !document.getElementById("nearby")?.hidden, null, { timeout: 20000 });
+      const names = await page.locator(".nearby-list li").allTextContents();
+      const name = artists.find((a) => a.slug === withMap).data.name;
+      if (names.length === 0) errors.push(`/map/?artist=${withMap}: the list is empty after locating`);
+      const others = names.filter((t) => !t.includes(name));
+      if (others.length) errors.push(`/map/?artist=${withMap}: ${others.length} item(s) without "${name}": ${others[0].trim().slice(0, 80)}`);
+    } catch (err) {
+      errors.push(`/map/?artist=${withMap}: ${err.message.split("\n")[0]}`);
+    } finally {
+      await context.close();
+    }
+  }
+  console.log(`nearby link: ${maps} artist page(s) with a map checked in EN and FR${withMap ? `, followed from ${withMap}` : ""}`);
+  return errors;
+}
+
 async function main() {
   let failed = false;
 
@@ -657,6 +740,11 @@ async function main() {
     for (const err of pr4Errors) console.error(`[pr4] ${err}`);
     console.log(pr4Errors.length === 0 ? "PR 4 button rule: OK" : `PR 4 button rule: ${pr4Errors.length} problem(s)`);
     failed ||= pr4Errors.length > 0;
+
+    const nearbyErrors = await checkNearbyLink(browser, local.baseUrl);
+    for (const err of nearbyErrors) console.error(`[nearby] ${err}`);
+    console.log(nearbyErrors.length === 0 ? "nearby link: OK" : `nearby link: ${nearbyErrors.length} problem(s)`);
+    failed ||= nearbyErrors.length > 0;
   } finally {
     await browser.close();
     local.server.close();

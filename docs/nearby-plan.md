@@ -1,5 +1,6 @@
 # Implementation plan — Discovery journey, step 1: the nearby list
 
+Revision 5 (2026-12-22): with PR 2. Re-baselined on main @ 3ec1b88, after PR 1 (#189); evidence log updated to that commit. PR 2's check also asserts that the map page knows every linked slug.
 Revision 4 (2026-12-22): with PR 1 (in PR #189). Re-baselined on main @ 0485434 (rule 5). Romu chose on 2026-12-22 that, while the list is shown, the message line drops "About your position ↓" (D11): with both links, the French line took three lines at 390 px. From the separate review of PR 1: the count stays in the message line, whose live region is no longer atomic and whose link text is only rewritten when it changes (D8); the count is the number of items displayed. The evidence log stays at the baseline, with notes on what PR 1 changes.
 Revision 3 (2026-12-21): Romu accepted every proposal of Q1–Q6 ("agree to all"), Q2 with option (b), after PR #187 was merged. D3, D6–D9 and D5's link text decided; phase 2 D15 is reversed for the list and the message line (D10). No open question left.
 Revision 2 (2026-12-21): answers to the separate review of PR #187. Q2 now says that Romu kept the first position for the message line (phase 2 D15) and offers two consistent options; new Q6 on an item's content (D6); items use the filtered popups; empty state, keyboard focus, live region and message length covered (D8, Risks); D8's layout choices marked PROPOSED.
@@ -20,7 +21,7 @@ Acceptance criteria (each tagged with the PR that delivers it):
 
 ## 2. Baseline
 
-Verified against main @ 0485434 on 2026-12-22 (since b3fafa3, main changed only `src/content/artists/generic.json`, outside this plan).
+Verified against main @ 3ec1b88 on 2026-12-22, after PR 1 (#189).
 
 ## 3. Current state
 
@@ -67,7 +68,7 @@ Check (`check-map.mjs`, permission granted, position in Nantes, 390 × 800 and 1
 
 **PR 2 — From the artist page.**
 Files: `src/components/ArtistPage.astro` (the link after the artist map, only when the artist has located photos), `src/i18n/ui.ts` (link string), `scripts/check-artist-pages.mjs`, `scripts/smoke-i18n.mjs`.
-Check: on every artist page with a map, one link to `/map/?artist=<slug>` (or `/fr/map/…`) in the page's locale; following it, the map shows only that artist's places (the PR 3 filter of phase 2) and, after a position, the list holds only them; no link on artist pages without a map. Must not break: `check-artist-pages.mjs`, `check-artist-map.mjs`.
+Check (`check-artist-pages.mjs`): on every artist page with a map, one link to `/map/?artist=<slug>` (or `/fr/map/…`) in the page's locale; following it, the map shows only that artist's places (the PR 3 filter of phase 2) and, after a position, the list holds only them; no link on artist pages without a map; the map page's data has an artist link for every linked slug (otherwise `?artist=` falls back to a name match); the link is at least 44 px high and the page does not scroll sideways at 390 px. Must not break: `check-artist-pages.mjs`, `check-artist-map.mjs`.
 
 ## 8. Verification
 
@@ -88,8 +89,8 @@ Check: on every artist page with a map, one link to `/map/?artist=<slug>` (or `/
 ## 10. Evidence log
 
 ```evidence
-rg -n about-position src → 6
-rg -n 'nearestTo|shownPins' src/lib/site-map-client.ts → 5
+rg -n about-position src → 7
+rg -n 'nearestTo|shownPins' src/lib/site-map-client.ts → 3
 rg -n '"map\.locate' src/i18n/ui.ts → 16
 rg -n NEAREST_FRAMED src/lib/site-map-client.ts → 2
 rg -n 'tag\.unknown' src/i18n/ui.ts → 2
@@ -98,6 +99,6 @@ rg -n /map/ src/components → 1
 
 Excerpts and notes:
 
-- `rg -n about-position src` (at baseline): the link (`src/components/MapPage.astro:155`), the section and its heading id (`src/components/MapPage.astro:185`, `src/components/MapPage.astro:186`), and its styles in the same file. PR 1 adds a seventh line: the client's handle on the link that D11 hides.
-- `rg -n 'nearestTo|shownPins' src/lib/site-map-client.ts` (at baseline): the two definitions (`src/lib/site-map-client.ts:390`, `src/lib/site-map-client.ts:480`) and three uses (first framing, the update after a toggle or filter, the call that passes `shownPins` to `addNearMe`). PR 1 replaces `shownPins` with `shownPlaces`, which also carries each place's category and index for the list.
+- `rg -n about-position src`: the link (`src/components/MapPage.astro:165`), the section and its heading id (`src/components/MapPage.astro:202`, `src/components/MapPage.astro:203`), its styles in the same file, and the client's handle on the link that D11 hides (`src/lib/site-map-client.ts:430`).
+- `rg -n 'nearestTo|shownPins' src/lib/site-map-client.ts`: PR 1 replaced `shownPins` with `shownPlaces`; left are `nearestTo`'s definition (`src/lib/site-map-client.ts:630`) and its two uses (`src/lib/site-map-client.ts:643`, `src/lib/site-map-client.ts:665`).
 - `rg -n /map/ src/components`: the gallery's "See on the map" link (`src/components/SearchBar.astro:19`); the artist page has none.
