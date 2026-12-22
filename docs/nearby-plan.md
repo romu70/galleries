@@ -1,5 +1,8 @@
 # Implementation plan — Discovery journey, step 1: the nearby list
 
+Status: done (PR #190)
+
+Revision 6 (2026-12-22): marked done. PR 1 shipped in #189 (with revisions 3 and 4), PR 2 in #190. Not enforced by CI: a real walk with a phone (section 8, step 5).
 Revision 5 (2026-12-22): with PR 2. Re-baselined on main @ 3ec1b88, after PR 1 (#189); evidence log updated to that commit. PR 2's check also asserts that the map page knows every linked slug. PR 2 adds a second `/map/` link in `src/components` (`rg -n /map/ src/components` → 2 after it), so the evidence log moves once PR 2 is merged; the plan is then marked done.
 Revision 4 (2026-12-22): with PR 1 (in PR #189). Re-baselined on main @ 0485434 (rule 5). Romu chose on 2026-12-22 that, while the list is shown, the message line drops "About your position ↓" (D11): with both links, the French line took three lines at 390 px. From the separate review of PR 1: the count stays in the message line, whose live region is no longer atomic and whose link text is only rewritten when it changes (D8); the count is the number of items displayed. The evidence log stays at the baseline, with notes on what PR 1 changes.
 Revision 3 (2026-12-21): Romu accepted every proposal of Q1–Q6 ("agree to all"), Q2 with option (b), after PR #187 was merged. D3, D6–D9 and D5's link text decided; phase 2 D15 is reversed for the list and the message line (D10). No open question left.
