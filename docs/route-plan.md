@@ -1,6 +1,7 @@
 # Implementation plan — Discovery journey, step 2: the 30-minute route
 
 Revision 2 (2026-12-24): after two comments by Romu on revision 1: "in the context of a pwa, there is no such page", then "can we open a photo in sheet, sort of?". The journey is described as lived in the installed app, with no tabs, address bar or reload button. A photo opens in a sheet over the map (Q8, D11, PR 4); the route is saved on the device and can be continued (Q5, D12, D13, PR 5). A route leaves out works that were painted over (Romu's rule, D14). All questions answered. Re-baselined after #196 and corrected after two more separate reviews.
+Update after PR 1 (#197): re-baselined; the file measured, the method of PR 2 completed.
 Revision 1 (2026-12-24): initial plan, from the chat with Romu on 2026-12-24 (duration, layout B of three interactive mockups, and "go" on the assumptions listed with them), corrected after a separate review before the PR was opened. Questions and answers in section 4.
 
 ## 1. Goal
@@ -29,7 +30,7 @@ Acceptance criteria (each tagged with the PR that delivers it):
 
 ## 2. Baseline
 
-Verified against main @ 9a19b37 on 2026-12-24.
+Verified against main @ 4054838 on 2026-12-24.
 
 ## 3. Current state
 
@@ -40,7 +41,7 @@ Verified against main @ 9a19b37 on 2026-12-24.
 - Pins are built at page build time by `buildSiteMapPins` (`src/components/MapPage.astro:45`). A pin's index and position can change when photos are added: a group of photos sits at its newest photo's position, a wall at the wall's own (`src/lib/artist-map.mjs`, `buildPins`).
 - Page size: 28,764 bytes gzip (`dist/map/index.html`) and 29,001 (`dist/fr/map/index.html`), level 9 as in `check-map.mjs`, built on 2026-12-24; the limit is 50,000 (`scripts/check-map.mjs:72`).
 - Content: 226 street art and 107 fonts places (`node scripts/site-map-counts.mjs`).
-- Ingest: `scripts/guard-ingest.sh` refuses a staged file outside the two gallery folders (`scripts/guard-ingest.sh:39`), so today an ingest commit cannot carry a distance file.
+- Ingest: `scripts/guard-ingest.sh` refuses a staged file outside the two gallery folders, the distance file excepted (`scripts/guard-ingest.sh:39`).
 - Clicks on the map: one handler (`src/lib/site-map-client.ts:267`) looks for pins and bubbles and opens a popup, which takes the focus and can move the map. With both categories shown, pins are drawn 18 px aside below zoom 16.
 - CI's plans job runs `npm run test:scripts` without `npm ci` (`.github/workflows/pr-checks.yml`), so those tests cannot import a package.
 - The installed app: `display` is `standalone` and it starts on the home page of its language (`public/manifest.webmanifest`, `public/fr/manifest.webmanifest`); there is no service worker. The home screen links the two galleries, not the map, which is reached through the menu (`src/components/HomePage.astro`).
@@ -50,7 +51,7 @@ Verified against main @ 9a19b37 on 2026-12-24.
 - What the data does not say: of the 55 places that hold several photos without a wall, 39 have photos with different tags. Those are works within 15 m of each other, side by side or one over the other: nothing records which.
 - Photo ids: 43 ids exist in both collections, so an id alone does not name a photo.
 - The site tells visitors that it "never sends or stores" their position (`src/i18n/ui.ts:124`, and the About page's privacy text).
-- Nothing in the repo computes walking distances, and nothing uses the browser's storage (Evidence log).
+- Walking distances: `npm run walk-distances` writes `src/data/walk-distances.json` since PR 1 (#197): 333 places, 3,006 distances. Nothing uses the browser's storage (Evidence log).
 
 What sources say about apps on a phone, read on 2026-12-24:
 
@@ -66,6 +67,8 @@ UNVERIFIED from the repo: measured on 2026-12-24 with scripts that are not commi
 | Straight lines × 1.3 | 26% | 175 min | 7 |
 | Straight lines × 1.6 | 16% | 70 min | 6 |
 | Calculated between works, first and last leg straight × 1.5 | 4% | 40 min | 6 |
+
+With the code of PR 2, on the same 300 Nantes starts: 2.1% really over 35 min, worst 38 min, 7 places in the median, 14 starts without a route.
 
 With the last method, 5% of the Nantes starts have fewer than 3 places. In Naples, all three stay at 3% or less over 35 min. Reading the street data of Nantes with `hyparquet` 1.35.3 in Node took 16 s and gave 32,636 segments, the same number as a separate reading in Python.
 
@@ -149,8 +152,8 @@ Check: unit tests on a small made-up network (two works facing each other across
 **PR 2 — Computing the route.**
 Files: `src/lib/route.mjs` and `src/lib/route.d.mts` (new, pure functions: works still there (D14), matching pins to recorded places, and the route), `src/pages/route-data.json.ts` (new: the distances by pin of this build, with the credit line), `scripts/route.test.mjs` (new, added to `test:scripts`).
 Matching: within a category, pins and recorded places within 25 m of each other are paired from the closest pair to the farthest, each used once, so the order of the pins does not matter; a pin without one is "not recorded" and uses straight lines × 1.5. Two recorded places that are too far apart are not put next to each other.
-Method: add the place that costs the least extra time, reorder to shorten the loop, and repeat while the total stays within 30 minutes.
-Check: tests on made-up places (order of a square; time limit; fewer than 3 places gives nothing; not recorded against too far; two pins near one recorded place, in both orders) and on works still there (painted over by another artist, by an unknown one, photographed twice, repainted by the same artist and found by a search on the older year, one of two artists left, two photos on the latest day, no wall), and a frozen copy of today's Nantes places (100 fixed starts: at most 30 minutes estimated, no place twice, the same result on each run). The file is estimated at under 10 KB gzip; measured by hand in this PR. Nothing visible changes.
+Method: from the nearest place, add the place that costs the least extra time, reorder to shorten the loop, and repeat while the total stays within 30 minutes. If that gives fewer than 3 places, start again from the next nearest one, because the nearest can be cut off from the others.
+Check: tests on made-up places (order of a square; time limit; fewer than 3 places gives nothing; not recorded against too far; two pins near one recorded place, in both orders) and on works still there (painted over by another artist, by an unknown one, photographed twice, repainted by the same artist and found by a search on the older year, one of two artists left, two photos on the latest day, no wall), and a frozen copy of today's Nantes places (100 fixed starts: at most 30 minutes estimated, no place twice, the same result on each run). The Nantes test also fixes the total number of places of the 100 routes, so that a change that makes routes poorer fails. The file is 11 KB gzip on 2026-12-24. Nothing visible changes.
 
 **PR 3 — The route on the map screen.**
 Files: `src/components/MapPage.astro` (button in the message line, card, list, styles), `src/lib/route-client.ts` (new), `src/lib/near-me-client.ts` (hands over the position and the shown places; hides its message and list during a route), `src/lib/site-map-client.ts` (other pins dimmed, clicks and cursor during a route), `src/i18n/ui.ts` (Q2, except the texts of PRs 4 and 5), `src/components/AboutPage.astro` (credit, privacy), `scripts/check-route.mjs` (new) and its step in `.github/workflows/pr-checks.yml`, `scripts/check-map.mjs` (the two-line limit measures the text, not the button under it), `scripts/smoke-i18n.mjs`.
@@ -221,7 +224,7 @@ rg -n '"display": "standalone"' public → 2
 rg -n 'addNearMe|createNearby' src → 5
 rg -n 'map\.nearby|map\.locate' src/i18n/ui.ts → 26
 rg -n site-map-message src → 12
-rg -n 'walk|overture|hyparquet' src/lib src/components scripts package.json .github → 0
+rg -n 'walk-distances' package.json scripts/guard-ingest.sh → 3
 rg -n 'sessionStorage|localStorage' src/lib src/components src/pages → 0
 rg -n 'lines > 2' scripts/check-map.mjs → 2
 rg -n 'content/(fonts|streetarts)' scripts/guard-ingest.sh → 3

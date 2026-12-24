@@ -12,7 +12,7 @@
     "measure-load": "node scripts/measure-load.mjs",
     "check-artist-pages": "node scripts/check-artist-pages.mjs",
     "check-plans": "node scripts/check-plan.mjs",
-    "test:scripts": "node --test scripts/check-plan.test.mjs scripts/artist-text.test.mjs scripts/artist-map.test.mjs scripts/countries.test.mjs scripts/gallery-search.test.mjs scripts/check-photo-ids.test.mjs scripts/site-map.test.mjs scripts/walk-network.test.mjs",
+    "test:scripts": "node --test scripts/check-plan.test.mjs scripts/artist-text.test.mjs scripts/artist-map.test.mjs scripts/countries.test.mjs scripts/gallery-search.test.mjs scripts/check-photo-ids.test.mjs scripts/site-map.test.mjs scripts/walk-network.test.mjs scripts/route.test.mjs",
     "walk-distances": "node scripts/walk-distances.mjs"
   },
   "dependencies": {
