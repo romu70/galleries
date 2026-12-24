@@ -24,7 +24,9 @@ export const en = {
   "about.p5":
     "This work is NOT a professional project nor my portfolio. While I try to respect the best practises as much as possible, I can't say it's perfect. So if you think some things can be made better, please feel free to contact me on GitHub (link here above).",
   "about.privacy":
-    "This site sets no cookies and does not track you. Two things are loaded from other servers, which receive your IP address as any web server does: the Inter font, from {rsms}, on every page, and the map tiles on artist pages and on the map page, from {openfreemap}. The map's “Find my location” button uses your position only in your browser: the site never sends or stores it. The map server sees which area is displayed, as with any map.",
+    "This site sets no cookies and does not track you. Two things are loaded from other servers, which receive your IP address as any web server does: the Inter font, from {rsms}, on every page, and the map tiles on artist pages and on the map page, from {openfreemap}. The map's “Find my location” button uses your position only in your browser: the site never sends or stores it. The map server sees which area is displayed, as with any map. The route's “Directions” link opens Apple Maps or Google Maps with the work's position, not yours.",
+  "about.routeCredit":
+    "Walking distances: © OpenStreetMap contributors, available under the Open Database License. Data from TomTom. Through Overture Maps.",
   "about.install":
     "To install the site as an app: on iPhone, in Safari, tap Share then “Add to Home Screen”. On Android, in Chrome, open the ⋮ menu then “Add to Home screen” or “Install app”. On a computer, in Chrome or Edge, click the install icon in the address bar.",
   "about.p6": "Thanks for reading, happy browsing.",
@@ -122,6 +124,22 @@ export const en = {
   "map.nearby.font": "Font",
   "map.nearby.more": "Show 10 more",
   "map.locate.privacy": "The map's “Find my location” button uses your position only in your browser: the site never sends or stores it. The map server sees which area is displayed, as with any map.",
+  "map.route.suggest": "Suggest a 30-minute route",
+  "map.route.tooFew": "Fewer than 3 places for a 30-minute route from here.",
+  "map.route.failed": "The route could not be calculated.",
+  "map.route.leftOut": "Works since painted over are left out.",
+  "map.route.stopped": "Route stopped. Press “Find my location” for a new one.",
+  "map.route.position": "{n} of {count} · {minutes} min in all",
+  "map.route.end": "End of the route",
+  "map.route.leg": "{distance} · {minutes} min walk",
+  "map.route.previous": "Previous place",
+  "map.route.directions": "Directions",
+  "map.route.next": "Next",
+  "map.route.stop": "Stop",
+  "map.route.all": "All {count} places ↓",
+  "map.route.back": "Back to your start",
+  "map.route.title": "30-minute route",
+  "map.route.summary": "{count} places, {distance}, about {minutes} min with 2 min at each place.",
   "switcher.label": "Language",
   "rss.fonts.title": "Fonts Gallery",
   "rss.fonts.description": "Galleries of nice fonts found in real life.",
@@ -155,7 +173,9 @@ export const ui = {
     "about.p5":
       "Ce travail n'est PAS un projet professionnel ni mon portfolio. M\u00eame si j'essaie de respecter au mieux les bonnes pratiques, je ne peux pas dire qu'il soit parfait. Si vous pensez que certaines choses peuvent \u00eatre am\u00e9lior\u00e9es, n'h\u00e9sitez pas \u00e0 me contacter sur GitHub (lien ci-dessus).",
     "about.privacy":
-      "Ce site ne d\u00e9pose aucun cookie et ne vous suit pas. Deux \u00e9l\u00e9ments sont charg\u00e9s depuis d'autres serveurs, qui re\u00e7oivent votre adresse IP comme tout serveur web\u00a0: la police Inter, depuis {rsms}, sur toutes les pages, et les fonds de carte des pages d'artistes et de la page Carte, depuis {openfreemap}. Le bouton \u00ab\u00a0Me localiser\u00a0\u00bb de la carte utilise votre position uniquement dans votre navigateur\u00a0: le site ne l'envoie ni ne l'enregistre. Le serveur de cartes voit quelle zone est affich\u00e9e, comme pour toute carte.",
+      "Ce site ne d\u00e9pose aucun cookie et ne vous suit pas. Deux \u00e9l\u00e9ments sont charg\u00e9s depuis d'autres serveurs, qui re\u00e7oivent votre adresse IP comme tout serveur web\u00a0: la police Inter, depuis {rsms}, sur toutes les pages, et les fonds de carte des pages d'artistes et de la page Carte, depuis {openfreemap}. Le bouton \u00ab\u00a0Me localiser\u00a0\u00bb de la carte utilise votre position uniquement dans votre navigateur\u00a0: le site ne l'envoie ni ne l'enregistre. Le serveur de cartes voit quelle zone est affich\u00e9e, comme pour toute carte. Le lien « Itinéraire » du parcours ouvre Apple Plans ou Google Maps avec la position de l'œuvre, pas la vôtre.",
+    "about.routeCredit":
+      "Distances à pied : © les contributeurs d'OpenStreetMap, sous licence Open Database License. Données de TomTom. Via Overture Maps.",
     "about.install":
       "Pour installer le site comme une application\u00a0: sur iPhone, dans Safari, touchez Partager puis \u00ab\u00a0Sur l'\u00e9cran d'accueil\u00a0\u00bb. Sur Android, dans Chrome, ouvrez le menu \u22ee puis \u00ab\u00a0Ajouter \u00e0 l'\u00e9cran d'accueil\u00a0\u00bb ou \u00ab\u00a0Installer l'application\u00a0\u00bb. Sur ordinateur, dans Chrome ou Edge, cliquez sur l'ic\u00f4ne d'installation dans la barre d'adresse.",
     "about.p6": "Merci de m'avoir lu, bonne visite.",
@@ -253,6 +273,22 @@ export const ui = {
     "map.nearby.font": "Typo",
     "map.nearby.more": "Voir 10 de plus",
     "map.locate.privacy": "Le bouton \u00ab\u00a0Me localiser\u00a0\u00bb de la carte utilise votre position uniquement dans votre navigateur\u00a0: le site ne l'envoie ni ne l'enregistre. Le serveur de cartes voit quelle zone est affich\u00e9e, comme pour toute carte.",
+    "map.route.suggest": "Proposer un parcours de 30 minutes",
+    "map.route.tooFew": "Moins de 3 lieux à portée d'un parcours de 30 minutes.",
+    "map.route.failed": "Le parcours n'a pas pu être calculé.",
+    "map.route.leftOut": "Les œuvres recouvertes depuis sont laissées de côté.",
+    "map.route.stopped": "Parcours arrêté. Appuyez sur « Me localiser » pour en obtenir un autre.",
+    "map.route.position": "{n} sur {count} · {minutes} min en tout",
+    "map.route.end": "Fin du parcours",
+    "map.route.leg": "{distance} · {minutes} min à pied",
+    "map.route.previous": "Lieu précédent",
+    "map.route.directions": "Itinéraire",
+    "map.route.next": "Suivant",
+    "map.route.stop": "Arrêter",
+    "map.route.all": "Les {count} lieux ↓",
+    "map.route.back": "Retour au point de départ",
+    "map.route.title": "Parcours de 30 minutes",
+    "map.route.summary": "{count} lieux, {distance}, environ {minutes} min dont 2 min par lieu.",
     "switcher.label": "Langue",
     // RSS stays English in phase 1 (plan F6).
     "rss.fonts.title": "Fonts Gallery",

@@ -11,6 +11,7 @@ import Page from "../layouts/Page.astro";
 import Symbols from "./Symbols.astro";
 import { getArtistLinksByTag, getVisibleArtists } from "../lib/artists";
 import { buildHaystack } from "../lib/gallery-search.mjs";
+import { paintedOver } from "../lib/route.mjs";
 import { buildSiteMapPins, siteBounds, toFeatureCollection } from "../lib/site-map.mjs";
 import { currentLocale, useTranslations } from "../lib/i18n";
 import { formatLongDate } from "../lib/walls";
@@ -43,6 +44,7 @@ const fonts = (await getCollection("fonts")).map((entry) => ({
 }));
 const walls = (await getCollection("walls")).map((wall) => ({ id: wall.id, lat: wall.data.lat, lon: wall.data.lon }));
 const pins = buildSiteMapPins({ streetarts, fonts, walls });
+const gone = paintedOver(streetarts); // route plan D14
 
 const places = (n: number) => t(`map.places.${n === 1 ? "one" : "other"}`, { count: n });
 const streetartUrl = getRelativeLocaleUrl(locale, "/streetart/");
@@ -65,7 +67,7 @@ const popups = (list: { photos: Photo[] }[], collection: "streetart" | "fonts") 
           // Same transform as the artist map's popups (ArtistMap.astro).
           thumb: (await getImage({ src: photo.image, width: 160, format: "webp" })).src,
           // Phase 2 D11: what the filters read, street art only.
-          ...("search" in photo ? { tag: photo.tag, search: photo.search } : {}),
+          ...("search" in photo ? { tag: photo.tag, search: photo.search, ...(gone.has(photo.id) ? { gone: true } : {}) } : {}),
         })),
       ),
     })),
@@ -98,6 +100,19 @@ const data = {
     link: t("map.nearby.link"),
     unknownArtist: t("map.nearby.unknownArtist"),
     font: t("map.nearby.font"),
+  },
+  // Suggested route (docs/route-plan.md, Q2): what the client fills in.
+  route: {
+    tooFew: t("map.route.tooFew"),
+    failed: t("map.route.failed"),
+    stopped: t("map.route.stopped"),
+    position: t("map.route.position"),
+    end: t("map.route.end"),
+    leg: t("map.route.leg"),
+    directions: t("map.route.directions"),
+    all: t("map.route.all"),
+    back: t("map.route.back"),
+    summary: t("map.route.summary"),
   },
   // Filters (phase 2 PR 3): tag → artist page, chip templates (D21), the
   // popup title's plural forms (recounted, D13), the unknown artist's chip.
@@ -158,12 +173,42 @@ const data = {
           Nearby plan D8: not atomic, so only what changes is read (the distance),
           not the links. */}
       <div class="site-map-status" role="status" aria-atomic="false">
-        <p class="site-map-message" hidden>
-          <span class="site-map-message-text"></span>
-          {/* Nearby list (docs/nearby-plan.md, D2): shown with the list. */}
-          <a href="#nearby" class="site-map-nearby-link" hidden></a>
-          <a href="#about-position">{t("map.locate.aboutLink")}</a>
-        </p>
+        <div class="site-map-message" hidden>
+          <p class="site-map-message-line">
+            <span class="site-map-message-text"></span>
+            {/* Nearby list (docs/nearby-plan.md, D2): shown with the list. */}
+            <a href="#nearby" class="site-map-nearby-link" hidden></a>
+            <a href="#about-position">{t("map.locate.aboutLink")}</a>
+          </p>
+          {/* Suggested route (docs/route-plan.md, D7, D15): once located. */}
+          <div class="route-offer" aria-live="off" hidden>
+            <button type="button" class="route-suggest" aria-describedby="route-reason" disabled>{t("map.route.suggest")}</button>
+            <p id="route-reason" class="route-reason" hidden></p>
+            <p class="route-left-out" hidden>{t("map.route.leftOut")}</p>
+          </div>
+        </div>
+      </div>
+      {/* Route plan D2: one place at a time, over the map; filled by
+          route-client.ts. Only the step is read when it changes. */}
+      <div class="route-card" role="group" aria-label={t("map.route.title")} tabindex="-1" hidden>
+        <button type="button" class="route-stop">{t("map.route.stop")}</button>
+        <div class="route-step" aria-live="polite" aria-atomic="true">
+          <p class="route-position"></p>
+          <div class="route-place">
+            <img class="route-photo" alt="" width="112" height="84" />
+            <p>
+              <span class="route-name"></span>
+              <span class="route-leg"></span>
+            </p>
+          </div>
+        </div>
+        <p class="route-notice" role="status" hidden></p>
+        <div class="route-controls">
+          <button type="button" class="route-previous" aria-label={t("map.route.previous")}>←</button>
+          <a class="route-directions" target="_blank" rel="noopener noreferrer" role="link">{t("map.route.directions")}</a>
+          <button type="button" class="route-next">{t("map.route.next")}</button>
+        </div>
+        <a href="#route" class="route-to-list"></a>
       </div>
       {/* Phase 2 D24: the result of a filter change, for screen readers; its
           own region, so the near-me message is not read again with it. */}
@@ -190,6 +235,13 @@ const data = {
           </p>
         </div>
       </noscript>
+    </section>
+    {/* Route plan D2: the whole route, in place of the nearby list. */}
+    <section id="route" class="nearby route" aria-labelledby="route-title" hidden>
+      <h2 id="route-title" tabindex="-1">{t("map.route.title")}</h2>
+      <p class="route-summary"></p>
+      <p class="route-left-out" hidden>{t("map.route.leftOut")}</p>
+      <ol class="route-list"></ol>
     </section>
     {/* Nearby list (docs/nearby-plan.md, D2, D6–D8): filled by the client
         once located; hidden without a position or with nothing shown. */}
@@ -414,6 +466,240 @@ const data = {
     display: none;
   }
 
+  .site-map-message-line {
+    margin: 0;
+  }
+
+  /* Suggested route (docs/route-plan.md, PR 3). While one is walked, the card
+     and the route's list stand in for the message line and the nearby list. */
+  .site-map[data-route="on"] .site-map-message,
+  .site-map[data-route="on"] ~ #nearby {
+    display: none;
+  }
+
+  .route-offer {
+    margin-top: 10px;
+  }
+
+  .route-offer[hidden],
+  .route-card[hidden],
+  .route-card [hidden] {
+    display: none;
+  }
+
+  .route-reason,
+  .route-left-out {
+    margin: 8px 0 0;
+    color: #e0e0e0;
+  }
+
+  .route-suggest,
+  .route-controls > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 16px;
+    border: 1px solid #fff;
+    border-radius: 22px;
+    background: transparent;
+    color: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .route-suggest,
+  .route-next {
+    background: #fff;
+    color: #1f1f1f;
+  }
+
+  .route-suggest {
+    width: 100%;
+    max-width: 24rem;
+    padding: 0 8px;
+  }
+
+  .route-suggest:disabled {
+    border-color: #8a8a8a;
+    background: transparent;
+    color: #a8a8a8;
+    cursor: not-allowed;
+  }
+
+  .route-controls > [aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .route-card {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: var(--site-map-message-bottom, 48px);
+    z-index: 2;
+    box-sizing: border-box;
+    max-width: 26rem;
+    padding: 12px;
+    border-radius: 12px;
+    background: #1f1f1f;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+    color: #fff;
+    font-size: 15px;
+  }
+
+  .route-card p {
+    margin: 0;
+  }
+
+  .route-position {
+    padding-right: 5rem;
+    font-weight: 600;
+  }
+
+  .route-stop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+    cursor: pointer;
+  }
+
+  .route-place {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 84px;
+    margin: 12px 0;
+  }
+
+  .route-photo {
+    flex: none;
+    border-radius: 6px;
+    object-fit: cover;
+  }
+
+  .route-name,
+  .route-leg {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .route-name {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .route-leg {
+    margin-top: 5px;
+    color: #e0e0e0;
+  }
+
+  .route-card .route-notice {
+    margin-bottom: 12px;
+  }
+
+  .route-controls {
+    display: flex;
+    gap: 8px;
+  }
+
+  .route-controls > .route-previous {
+    flex: none;
+    width: 48px;
+    padding: 0;
+  }
+
+  .route-directions,
+  .route-next {
+    flex: 1;
+  }
+
+  .route-to-list {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: -8px;
+    color: #fff;
+    font-size: 0.9rem;
+    text-underline-offset: 0.25em;
+  }
+
+  .route-card :is(button, a):focus-visible,
+  .route-suggest:focus-visible,
+  .route-list :global(a:focus-visible) {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  .route-card:focus,
+  #route-title:focus {
+    outline: none;
+  }
+
+  .route-summary {
+    margin: 0 0 0.5rem;
+    color: #e0e0e0;
+  }
+
+  .route .route-left-out {
+    margin: 0 0 0.5rem;
+  }
+
+  .route-left-out[hidden],
+  .route-reason[hidden] {
+    display: none;
+  }
+
+  .route-list :global(li) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 60px;
+    border-bottom: 1px solid #464646;
+  }
+
+  .route-list :global(li > a) {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: #fff;
+    font-size: 0.9rem;
+    text-underline-offset: 0.25em;
+  }
+
+  .route-list :global(.route-number) {
+    flex: none;
+    width: 1.25rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .route-list :global(.route-start) {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: #1a73e8;
+  }
+
   .site-map-message a[hidden] {
     display: none;
   }
@@ -466,7 +752,7 @@ const data = {
     font-size: 1.1rem;
   }
 
-  .nearby-list {
+  .nearby ol {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -488,7 +774,7 @@ const data = {
     outline-offset: 2px;
   }
 
-  .nearby-list :global(img) {
+  .nearby ol :global(img) {
     flex: none;
     width: 64px;
     height: 48px;
@@ -496,7 +782,7 @@ const data = {
     object-fit: cover;
   }
 
-  .nearby-list :global(.nearby-text) {
+  .nearby ol :global(.nearby-text) {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -504,12 +790,12 @@ const data = {
     min-width: 0;
   }
 
-  .nearby-list :global(.nearby-who) {
+  .nearby ol :global(.nearby-who) {
     font-weight: 600;
     overflow-wrap: anywhere;
   }
 
-  .nearby-list :global(.nearby-count) {
+  .nearby ol :global(.nearby-count) {
     display: flex;
     align-items: center;
     gap: 0.4rem;
@@ -521,19 +807,19 @@ const data = {
     flex: none;
   }
 
-  .nearby-list :global(.legend-shape) {
+  .nearby ol :global(.legend-shape) {
     flex: none;
     width: 12px;
     height: 12px;
     border: 2px solid #111111;
   }
 
-  .nearby-list :global(.legend-circle) {
+  .nearby ol :global(.legend-circle) {
     border-radius: 50%;
     background: #f5c24c;
   }
 
-  .nearby-list :global(.legend-diamond) {
+  .nearby ol :global(.legend-diamond) {
     width: 10px;
     height: 10px;
     margin: 0 1px;

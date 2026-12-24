@@ -1103,7 +1103,6 @@ const nearbyState = (page) =>
     const message = document.querySelector("#site-map .site-map-message");
     const link = document.querySelector("#site-map .site-map-nearby-link");
     const lineHeight = parseFloat(getComputedStyle(message).lineHeight) || parseFloat(getComputedStyle(message).fontSize) * 1.2;
-    const style = getComputedStyle(message);
     return {
       hidden: section.hidden,
       places: section.dataset.places ? section.dataset.places.split(",") : [],
@@ -1114,7 +1113,8 @@ const nearbyState = (page) =>
       more: !section.querySelector(".nearby-more").hidden,
       link: link.hidden ? null : link.textContent,
       about: !document.querySelector('#site-map .site-map-message a[href="#about-position"]').hidden,
-      lines: message.hidden ? 0 : Math.round((message.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / lineHeight),
+      // The text only, not the route's button under it (docs/route-plan.md, PR 3).
+      lines: message.hidden ? 0 : Math.round(message.querySelector(".site-map-message-line").getBoundingClientRect().height / lineHeight),
       focused: document.activeElement?.dataset?.place ?? null,
     };
   });

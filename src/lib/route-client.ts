@@ -1,0 +1,417 @@
+// The suggested 30-minute route on the map of every photo (docs/route-plan.md,
+// PR 3): the button in the message line, the numbered route on the map, the
+// card with one place at a time and the list below the map. The route itself is
+// computed by route.mjs. The position stays in the browser (phase 2 D4).
+
+import { MAX_ZOOM_ON_OPEN, type MapInstance } from "./map-loader";
+import { categoryShape, formatDistance, thumbnail, whoMade } from "./place-text";
+import { METRES_PER_MINUTE, suggestRoute, walkBetween, type Route, type RouteData, type RoutePlace } from "./route.mjs";
+import type { Category, PopupPhoto, ShownPlace, SiteMapData } from "./site-map-client";
+import type { LngLat } from "./site-map.mjs";
+
+// A place of a route, with the photo that stands for it: the newest shown whose
+// work was not painted over (D14).
+type Stop = RoutePlace & { photo: PopupPhoto };
+type Walk = ReturnType<typeof walkBetween>;
+
+const DATA_URL = "/route-data.json";
+const LINE_COLOUR = "#ffffff";
+const FILL: Record<Category, string> = { streetart: "#f5c24c", fonts: "#c39bf5" };
+const OUTLINE = "#111111";
+const CURRENT = "#1a73e8";
+const NUMBER_SIZE = 44;
+
+export interface RouteHooks {
+  /** Dims the map's own pins and closes the open popup, or undoes the dimming. */
+  setDimmed(on: boolean): void;
+  /** Focuses what is left when the route's own controls disappear. */
+  focusMap(): void;
+}
+
+// A place's number in its category's shape, with a ring when it is the current
+// one. Drawn as one image so that where places overlap, none shows another's
+// number.
+function numberImage(category: Category, label: string, current: boolean) {
+  const ratio = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = NUMBER_SIZE * ratio;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("no 2D canvas");
+  context.scale(ratio, ratio);
+  const middle = NUMBER_SIZE / 2;
+  context.translate(middle, middle);
+  if (current) {
+    context.beginPath();
+    context.arc(0, 0, middle - 2, 0, 2 * Math.PI);
+    context.fillStyle = "#ffffff";
+    context.fill();
+    context.lineWidth = 4;
+    context.strokeStyle = CURRENT;
+    context.stroke();
+  }
+  context.beginPath();
+  if (category === "fonts") {
+    const half = 16;
+    context.moveTo(0, -half);
+    context.lineTo(half, 0);
+    context.lineTo(0, half);
+    context.lineTo(-half, 0);
+    context.closePath();
+  } else context.arc(0, 0, 13, 0, 2 * Math.PI);
+  context.fillStyle = FILL[category];
+  context.fill();
+  context.lineWidth = 2;
+  context.strokeStyle = OUTLINE;
+  context.stroke();
+  context.fillStyle = OUTLINE;
+  context.font = "700 14px 'Montserrat Variable', sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(label, 0, 1);
+  return { image: context.getImageData(0, 0, canvas.width, canvas.height), pixelRatio: ratio };
+}
+
+// D8: the phone's map app, on foot, with the work as destination and no start:
+// the app uses its own idea of where the visitor is.
+// https://developer.apple.com/documentation/mapkit/unified-map-urls
+// https://developers.google.com/maps/documentation/urls/get-started
+function directionsUrl([lon, lat]: LngLat): string {
+  const destination = `${lat},${lon}`;
+  return /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
+    ? `https://maps.apple.com/directions?destination=${destination}&mode=walking`
+    : `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=walking`;
+}
+
+const fill = (template: string, values: Record<string, string | number>) =>
+  template.replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match));
+
+export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapData, hooks: RouteHooks) {
+  const locale = document.documentElement.lang || "en";
+  const find = <E extends HTMLElement>(selector: string) => {
+    const element = document.querySelector<E>(selector);
+    if (!element) throw new Error(`no ${selector}`);
+    return element;
+  };
+  const offer = find(".route-offer");
+  const suggest = find<HTMLButtonElement>(".route-suggest");
+  const reason = find(".route-reason");
+  const offerLeftOut = find(".route-offer .route-left-out");
+  const card = find(".route-card");
+  const position = find(".route-position");
+  const image = find<HTMLImageElement>(".route-photo");
+  const name = find(".route-name");
+  const leg = find(".route-leg");
+  const notice = find(".route-notice");
+  const previous = find<HTMLButtonElement>(".route-previous");
+  const directions = find<HTMLAnchorElement>(".route-directions");
+  const next = find<HTMLButtonElement>(".route-next");
+  const toList = find<HTMLAnchorElement>(".route-to-list");
+  const list = find("#route");
+
+  // The distances, loaded at the first position.
+  let walk: Walk | undefined;
+  let loading: "no" | "yes" | "failed" = "no";
+  // What the map last showed around the visitor.
+  let here: LngLat | undefined;
+  let places: ShownPlace[] = [];
+  // What the button would start, and the route being walked with its step: a
+  // place, or the way back after the last one.
+  let suggestion: Route<Stop> | null = null;
+  let route: Route<Stop> | null = null;
+  let step = 0;
+
+  map.addSource("route-line", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addSource("route-places", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addLayer(
+    {
+      id: "route-line",
+      type: "line",
+      source: "route-line",
+      layout: { "line-cap": "round" },
+      // D10: dots, as it shows the order and not the streets.
+      paint: { "line-color": LINE_COLOUR, "line-width": 3, "line-dasharray": [0, 2.5] },
+    },
+    // Under the visitor's blue dot, where the line starts and ends.
+    "position-halo",
+  );
+  map.addLayer({
+    id: "route-place",
+    type: "symbol",
+    source: "route-places",
+    layout: {
+      "icon-image": ["get", "icon"],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+      // The current place on top, then the first ones.
+      "symbol-sort-key": ["get", "order"],
+    },
+  });
+  const source = (id: string) => map.getSource<import("maplibre-gl").GeoJSONSource>(id);
+
+  const load = async () => {
+    if (walk || loading === "yes") return;
+    loading = "yes";
+    try {
+      const response = await fetch(DATA_URL);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      walk = walkBetween((await response.json()) as RouteData);
+      loading = "no";
+    } catch (error) {
+      console.warn("[route] distances not loaded:", error);
+      loading = "failed";
+    }
+    if (!route) drawOffer();
+  };
+
+  // D14: the places whose work is still there, each with its newest such photo.
+  const stillThere = (): Stop[] =>
+    places.flatMap(({ category, index, at, pin }) => {
+      const photo = pin.photos.find((p) => !p.gone);
+      return photo ? [{ category, index, at, photo }] : [];
+    });
+  // D15: said when a place of the map has no such photo, not when an older
+  // photo of a place that stays was ignored.
+  const someLeftOut = () => places.some(({ pin }) => pin.photos.every((photo) => photo.gone));
+
+  // The button under the message line, once the visitor is located (D7).
+  function drawOffer() {
+    suggestion = here && walk ? suggestRoute(here, stillThere(), walk) : null;
+    offer.hidden = !here;
+    suggest.disabled = !suggestion;
+    const why = suggestion || !here ? "" : loading === "failed" ? data.route.failed : walk ? data.route.tooFew : "";
+    reason.textContent = why;
+    reason.hidden = why === "";
+    offerLeftOut.hidden = !walk || !someLeftOut();
+  }
+
+  function drawMap() {
+    const stops = route?.stops ?? [];
+    const line = start ? [start, ...stops.map(({ place }) => place.at), start] : [];
+    source("route-line")?.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } });
+    source("route-places")?.setData({
+      type: "FeatureCollection",
+      features: stops.map(({ place }, i) => {
+        const current = i === step;
+        const icon = `route-${place.category}-${i + 1}${current ? "-current" : ""}`;
+        if (!map.hasImage(icon)) {
+          const drawn = numberImage(place.category, String(i + 1), current);
+          map.addImage(icon, drawn.image, { pixelRatio: drawn.pixelRatio });
+        }
+        return {
+          type: "Feature" as const,
+          properties: { stop: i, icon, order: current ? stops.length : stops.length - 1 - i },
+          geometry: { type: "Point" as const, coordinates: place.at },
+        };
+      }),
+    });
+  }
+
+  const legText = (metres: number) =>
+    fill(data.route.leg, { distance: formatDistance(metres, locale), minutes: Math.max(1, Math.round(metres / METRES_PER_MINUTE)) });
+
+  function drawCard() {
+    if (!route) return;
+    const { stops, back, minutes } = route;
+    const stop = stops[step];
+    position.textContent = stop
+      ? fill(data.route.position, { n: step + 1, count: stops.length, minutes: Math.round(minutes) })
+      : data.route.end;
+    image.hidden = !stop;
+    if (stop) image.src = stop.place.photo.thumb;
+    name.textContent = stop ? whoMade(data, stop.place.category, [stop.place.photo]) : data.route.back;
+    leg.textContent = legText(stop ? stop.metres : back);
+    // Disabled but still focusable, so that the focus stays on the button that
+    // was just pressed.
+    previous.setAttribute("aria-disabled", String(step === 0));
+    next.setAttribute("aria-disabled", String(!stop));
+    // Q4: no directions to the start, the link would hold the position.
+    directions.setAttribute("aria-disabled", String(!stop));
+    if (stop) directions.href = directionsUrl(stop.place.at);
+    else directions.removeAttribute("href");
+    card.dataset.step = String(step);
+  }
+
+  function drawList() {
+    if (!route) return;
+    const { stops, back, metres, minutes } = route;
+    find(".route-summary").textContent = fill(data.route.summary, {
+      count: stops.length,
+      distance: formatDistance(metres, locale),
+      minutes: Math.round(minutes),
+    });
+    find("#route .route-left-out").hidden = !someLeftOut();
+    const row = (lead: Element | string, who: string, walked: string, link?: HTMLElement) => {
+      const li = document.createElement("li");
+      const number = document.createElement("span");
+      number.className = "route-number";
+      number.append(lead);
+      const text = document.createElement("span");
+      text.className = "nearby-text";
+      const title = document.createElement("span");
+      title.className = "nearby-who";
+      title.textContent = who;
+      const detail = document.createElement("span");
+      detail.className = "nearby-count";
+      detail.textContent = walked;
+      text.append(title, detail);
+      li.append(number, text);
+      if (link) li.append(link);
+      return li;
+    };
+    const rows = stops.map(({ place, metres: walked }, i) => {
+      const who = whoMade(data, place.category, [place.photo]);
+      const link = document.createElement("a");
+      link.href = directionsUrl(place.at);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = data.route.directions;
+      link.setAttribute("aria-label", `${data.route.directions}, ${i + 1}, ${who}`);
+      const li = row(String(i + 1), who, legText(walked), link);
+      li.dataset.place = `${place.category}:${place.index}`;
+      li.querySelector(".route-number")?.after(thumbnail(place.photo));
+      li.querySelector(".nearby-count")?.prepend(categoryShape(place.category));
+      return li;
+    });
+    const dot = document.createElement("span");
+    dot.className = "route-start";
+    dot.setAttribute("aria-hidden", "true");
+    find(".route-list").replaceChildren(...rows, row(dot, data.route.back, legText(back)));
+    toList.textContent = fill(data.route.all, { count: stops.length });
+  }
+
+  // The start of the route being walked: for its line and its framing only.
+  let start: LngLat | undefined;
+
+  function show(suggested: Route<Stop>, from: LngLat) {
+    route = suggested;
+    start = from;
+    step = 0;
+    notice.hidden = true;
+    section.dataset.route = "on";
+    card.hidden = false;
+    list.hidden = false;
+    hooks.setDimmed(true);
+    drawMap();
+    drawCard();
+    drawList();
+    frame();
+  }
+
+  // Once per route, above the card and clear of the buttons at the right.
+  function frame() {
+    if (!route || !start) return;
+    const points = [start, ...route.stops.map(({ place }) => place.at)];
+    const lngs = points.map((point) => point[0]);
+    const lats = points.map((point) => point[1]);
+    const half = NUMBER_SIZE / 2;
+    map.fitBounds(
+      [
+        [Math.min(...lngs), Math.min(...lats)],
+        [Math.max(...lngs), Math.max(...lats)],
+      ],
+      {
+        padding: {
+          top: half + 8,
+          right: half + 48,
+          bottom: section.getBoundingClientRect().bottom - card.getBoundingClientRect().top + half + 8,
+          left: half + 8,
+        },
+        maxZoom: MAX_ZOOM_ON_OPEN,
+        duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 800,
+      },
+    );
+  }
+
+  function stop() {
+    const focusInside = card.contains(document.activeElement) || list.contains(document.activeElement);
+    route = null;
+    start = undefined;
+    delete section.dataset.route;
+    card.hidden = true;
+    list.hidden = true;
+    hooks.setDimmed(false);
+    drawMap();
+    drawOffer();
+    if (!focusInside) return;
+    if (offer.hidden || suggest.disabled || suggest.offsetParent === null) hooks.focusMap();
+    else suggest.focus();
+  }
+
+  const goTo = (to: number) => {
+    if (!route || to < 0 || to > route.stops.length) return;
+    step = to;
+    drawMap();
+    drawCard();
+  };
+
+  suggest.addEventListener("click", () => {
+    if (!suggestion || !here) return;
+    show(suggestion, here);
+    card.focus({ preventScroll: true });
+  });
+  previous.addEventListener("click", () => goTo(step - 1));
+  next.addEventListener("click", () => goTo(step + 1));
+  find(".route-stop").addEventListener("click", stop);
+  // No step in the browser's history: "back" must leave the map, not undo a jump.
+  toList.addEventListener("click", (event) => {
+    event.preventDefault();
+    const title = find("#route-title");
+    title.focus({ preventScroll: true });
+    title.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+  map.on("click", (event) => {
+    if (!route) return;
+    // The first is the one drawn on top.
+    const hit = map.queryRenderedFeatures(event.point, { layers: ["route-place"] })[0];
+    if (hit) goTo(Number(hit.properties.stop));
+  });
+  map.on("mousemove", (event) => {
+    if (!route) return;
+    map.getCanvas().style.cursor = map.queryRenderedFeatures(event.point, { layers: ["route-place"] }).length > 0 ? "pointer" : "";
+  });
+  // For check-route.mjs, on each idle: where each number is drawn.
+  map.on("idle", () => {
+    section.dataset.routeDrawn = (route?.stops ?? [])
+      .map(({ place }, i) => {
+        const { x, y } = map.project(place.at);
+        const drawn = map.queryRenderedFeatures([x, y], { layers: ["route-place"] }).some((feature) => feature.properties.stop === i);
+        return drawn ? `${Math.round(x)},${Math.round(y)}` : "-";
+      })
+      .join(" ");
+  });
+
+  return {
+    isOn: () => route !== null,
+    /** The visitor has moved, or was just located. A route being walked stays as it is. */
+    moved(at: LngLat, shown: ShownPlace[]) {
+      here = at;
+      places = shown;
+      notice.hidden = true;
+      void load();
+      if (!route) drawOffer();
+    },
+    /**
+     * A check box or a filter changed what the map shows (D6): a new route from
+     * where the visitor is, or none. Returns the message to show when a route
+     * stops because the position is not known.
+     */
+    filtered(shown: ShownPlace[]): string | undefined {
+      places = shown;
+      drawOffer();
+      if (!route) return undefined;
+      if (suggestion && here) {
+        show(suggestion, here);
+        return undefined;
+      }
+      stop();
+      return here ? undefined : data.route.stopped;
+    },
+    /** The position is no longer known; `message` says why when it was refused. */
+    lost(message?: string) {
+      here = undefined;
+      if (!route) drawOffer();
+      notice.textContent = message ?? "";
+      notice.hidden = !message;
+    },
+  };
+}
