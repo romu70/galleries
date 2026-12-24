@@ -4,6 +4,10 @@
 // the style are only fetched when loadMapLibre() runs (artist-map plan D6).
 
 export type MapLibre = typeof import("maplibre-gl");
+export type MapInstance = InstanceType<MapLibre["Map"]>;
+
+/** Closest zoom a map frames its pins at. */
+export const MAX_ZOOM_ON_OPEN = 16;
 
 export interface MapStyle {
   layers?: { id: string; type: string; paint?: Record<string, unknown> }[];

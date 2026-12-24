@@ -5,6 +5,15 @@
 export const ARTIST_SLUG_PATTERN = /^[a-z0-9-]+$/;
 
 /**
+ * The artists of a street-art photo, as tagged: "Ador + Shok" -> ["Ador", "Shok"].
+ * @param {string} tag
+ * @returns {string[]}
+ */
+export function splitTag(tag) {
+  return tag.split("+").map((name) => name.trim());
+}
+
+/**
  * Lowercase, diacritics stripped, whitespace collapsed and trimmed:
  * "  Gaëts " -> "gaets", "Rat  Hür" -> "rat hur".
  * @param {string} s

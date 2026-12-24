@@ -3,7 +3,7 @@
 // only fetched when initArtistMap() runs (D6). Loading is shared with the map
 // of every photo (src/lib/map-loader.ts, docs/map-plan.md D11).
 
-import { loadMapLibre, panToFit, type MapLibre, type MapStyle } from "./map-loader";
+import { loadMapLibre, MAX_ZOOM_ON_OPEN, panToFit, type MapLibre, type MapStyle } from "./map-loader";
 
 export interface ArtistMapPhoto {
   id: string;
@@ -26,8 +26,6 @@ export interface ArtistMapData {
   maplibreLocale: Record<string, string>;
   pins: ArtistMapPin[];
 }
-
-const MAX_ZOOM_ON_OPEN = 16;
 
 export async function initArtistMap(section: HTMLElement, data: ArtistMapData): Promise<void> {
   const container = section.querySelector<HTMLElement>(".artist-map-canvas");

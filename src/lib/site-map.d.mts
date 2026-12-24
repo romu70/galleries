@@ -5,6 +5,8 @@ export interface SiteMapPins<S extends MapWork, F extends MapWork> {
   fonts: Pin<F>[];
 }
 
+export type LngLat = [number, number];
+
 export interface PinFeature {
   type: "Feature";
   geometry: { type: "Point"; coordinates: [number, number] };
@@ -23,3 +25,5 @@ export function buildSiteMapPins<S extends MapWork, F extends MapWork>(
 export function toFeatureCollection(pins: (GeoPoint & { photos: unknown[] })[]): PinFeatureCollection;
 export function siteBounds(...pinLists: GeoPoint[][]): [[number, number], [number, number]] | null;
 export function filterPins<P>(pins: { photos: P[] }[], matchesPhoto: (photo: P) => boolean): { index: number; photos: P[] }[];
+export function lngLatDistanceM(a: LngLat, b: LngLat): number;
+export function sortByDistance<P extends { at: LngLat }>(from: LngLat, places: P[]): { place: P; metres: number }[];

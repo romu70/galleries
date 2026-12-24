@@ -3,7 +3,8 @@ import { Image, getImage } from 'astro:assets';
 import { formatShortDate, formatLongDate, type WallInfo } from '../lib/walls';
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { currentLocale, useTranslations } from "../lib/i18n";
-import { DETAIL_WIDTHS, isUnknownTag, photoAlt, splitTag } from "../lib/photo-text";
+import { splitTag } from "../lib/artist-name.mjs";
+import { DETAIL_WIDTHS, isUnknownTag, photoAlt } from "../lib/photo-text";
 // import { Debug } from 'astro:components';
 const { item, index, wall, artistLinks, place, variant = "pane" } = Astro.props as {
   item: any;

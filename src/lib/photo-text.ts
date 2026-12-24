@@ -1,5 +1,6 @@
 import { formatLongDate } from "./walls";
 import { useTranslations } from "./i18n";
+import { splitTag } from "./artist-name.mjs";
 
 // Text and image sizes shared by the gallery's detail view and the photo pages
 // (docs/photo-pages-plan.md, decisions 3, 14 and 16), so both say the same thing.
@@ -10,11 +11,6 @@ export const DETAIL_WIDTHS = [800, 1600];
 interface PhotoLike {
   collection: string;
   data: { tag: string; pubDate: Date };
-}
-
-/** The artists of a street-art photo, as tagged ("Ador + Shok" -> ["Ador", "Shok"]). */
-export function splitTag(tag: string): string[] {
-  return tag.split("+").map((a) => a.trim());
 }
 
 export function isUnknownTag(tag: string): boolean {
