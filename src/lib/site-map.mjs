@@ -2,7 +2,7 @@
 // filters: docs/map-phase2-plan.md, PR 3, D13). Pure functions, imported by the map page at build time (types in site-map.d.mts)
 // and by scripts/site-map.test.mjs. Grouping is the artist map's buildPins.
 
-import { bounds, buildPins } from "./artist-map.mjs";
+import { bounds, buildPins, distanceM } from "./artist-map.mjs";
 
 /**
  * Pins per category. Street art: one pin per wall, other photos grouped within
@@ -61,4 +61,26 @@ export function filterPins(pins, matchesPhoto) {
     if (photos.length > 0) kept.push({ index, photos });
   });
   return kept;
+}
+
+/**
+ * Distance in metres between two [lon, lat] positions, the order of GeoJSON
+ * and MapLibre.
+ * @param {[number, number]} a
+ * @param {[number, number]} b
+ */
+export function lngLatDistanceM(a, b) {
+  return distanceM({ lon: a[0], lat: a[1] }, { lon: b[0], lat: b[1] });
+}
+
+/**
+ * The places with their distance from `from`, nearest first. Places at the
+ * same distance keep their order.
+ * @template {{ at: [number, number] }} P
+ * @param {[number, number]} from
+ * @param {P[]} places
+ * @returns {{ place: P, metres: number }[]}
+ */
+export function sortByDistance(from, places) {
+  return places.map((place) => ({ place, metres: lngLatDistanceM(from, place.at) })).sort((a, b) => a.metres - b.metres);
 }

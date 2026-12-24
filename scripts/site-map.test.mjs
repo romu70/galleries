@@ -3,8 +3,8 @@
 // plus invariants on the real content read by scripts/site-map-counts.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildPins, parseGeo } from "../src/lib/artist-map.mjs";
-import { buildSiteMapPins, filterPins, siteBounds, toFeatureCollection } from "../src/lib/site-map.mjs";
+import { buildPins, distanceM, parseGeo } from "../src/lib/artist-map.mjs";
+import { buildSiteMapPins, filterPins, lngLatDistanceM, siteBounds, sortByDistance, toFeatureCollection } from "../src/lib/site-map.mjs";
 import { readSiteContent } from "./site-map-counts.mjs";
 
 const EARTH_RADIUS_M = 6371008.8;
@@ -125,6 +125,25 @@ test("filterPins: a whole pin keeps every photo; the input is not changed (phase
   assert.deepEqual(kept, [{ index: 0, photos: ["a1", "a2"] }]);
   assert.deepEqual(pins, before);
   assert.notEqual(kept[0].photos, pins[0].photos);
+});
+
+const lngLat = ({ lat, lon }) => [lon, lat];
+
+test("lngLatDistanceM reads [lon, lat] and equals distanceM", () => {
+  const [a, b] = [at(0), at(300, 400)];
+  assert.equal(lngLatDistanceM(lngLat(a), lngLat(b)), distanceM(a, b));
+  assert.ok(Math.abs(lngLatDistanceM(lngLat(a), lngLat(b)) - 500) < 0.1);
+});
+
+test("sortByDistance: nearest first, ties keep their order, the input is left alone", () => {
+  const place = (name, point) => ({ name, at: lngLat(point) });
+  const places = [place("far", at(900)), place("tie 1", at(50)), place("tie 2", at(50)), place("near", at(0, 20))];
+  const before = [...places];
+  const sorted = sortByDistance(lngLat(ORIGIN), places);
+  assert.deepEqual(sorted.map(({ place }) => place.name), ["near", "tie 1", "tie 2", "far"]);
+  assert.deepEqual(sorted.map(({ metres }) => Math.round(metres)), [20, 50, 50, 900]);
+  assert.deepEqual(places, before);
+  assert.deepEqual(sortByDistance(lngLat(ORIGIN), []), []);
 });
 
 // Real content: invariants, not figures, so an ingest that adds photos does not

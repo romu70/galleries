@@ -1,5 +1,5 @@
 import { getCollection, type CollectionEntry } from "astro:content";
-import { ARTIST_SLUG_PATTERN, normalizeName, normalizedNameKeys } from "./artist-name.mjs";
+import { ARTIST_SLUG_PATTERN, normalizeName, normalizedNameKeys, splitTag } from "./artist-name.mjs";
 
 export { ARTIST_SLUG_PATTERN, normalizeName };
 
@@ -62,10 +62,7 @@ export async function getArtistForTag(tag: string): Promise<Artist | undefined> 
 export async function getWorksForArtist(artist: Artist): Promise<Streetart[]> {
   const streetarts = await getCollection("streetarts");
   const works = streetarts.filter((entry) =>
-    entry.data.tag
-      .split("+")
-      .map((tag) => tag.trim())
-      .some((tag) => artistMatchesTag(artist, tag)),
+    splitTag(entry.data.tag).some((tag) => artistMatchesTag(artist, tag)),
   );
   works.sort((a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime());
   return works;
@@ -89,7 +86,7 @@ export async function getArtistLinksByTag(entries: Streetart[]): Promise<Record<
   const artists = await getVisibleArtists();
   const result: Record<string, ArtistLink> = {};
   for (const entry of entries) {
-    for (const tag of entry.data.tag.split("+").map((t) => t.trim())) {
+    for (const tag of splitTag(entry.data.tag)) {
       if (result[tag]) continue;
       const artist = artists.find((a) => artistMatchesTag(a, tag));
       if (artist) result[tag] = { slug: artist.id, name: artist.data.name };
@@ -107,7 +104,7 @@ export async function getArtistLinksByTag(entries: Streetart[]): Promise<Record<
 export function checkTagSlugCollisions(entries: Streetart[], artists: Artist[]): void {
   const errors = new Set<string>();
   for (const entry of entries) {
-    for (const tag of entry.data.tag.split("+").map((t) => t.trim())) {
+    for (const tag of splitTag(entry.data.tag)) {
       const key = normalizeName(tag);
       const owner = artists.find((artist) => artist.id === key);
       if (owner && !artistMatchesTag(owner, tag)) {

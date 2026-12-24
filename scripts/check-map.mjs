@@ -312,7 +312,7 @@ function metres(a, b) {
   return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-// D7: the same formats as site-map-client.ts.
+// D7: the same formats as near-me-client.ts.
 function formatDistance(m, locale) {
   if (m < 1000) return new Intl.NumberFormat(locale, { style: "unit", unit: "meter", maximumFractionDigits: 0 }).format(m);
   return new Intl.NumberFormat(locale, { style: "unit", unit: "kilometer", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(m / 1000);

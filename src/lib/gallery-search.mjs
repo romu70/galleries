@@ -6,7 +6,7 @@
 // normalised text (plan D5): artists and their aliases (D19), city, country
 // (stored, English and French names), year photographed (D6, D13).
 
-import { normalizeName, normalizedNameKeys } from "./artist-name.mjs";
+import { normalizeName, normalizedNameKeys, splitTag } from "./artist-name.mjs";
 import { countryCode, splitPlace } from "./countries.mjs";
 
 /** Locales whose country names are searchable on every page (plan section 1). */
@@ -70,7 +70,7 @@ function countryNames(country) {
  */
 export function buildHaystack(entry, artistFiles) {
   const parts = [];
-  for (const artist of entry.tag.split("+").map((a) => a.trim()).filter(Boolean)) {
+  for (const artist of splitTag(entry.tag).filter(Boolean)) {
     const key = normalizeName(artist);
     if (key === "unknown") {
       parts.push(...UNKNOWN_WORDS);

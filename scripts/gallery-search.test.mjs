@@ -3,6 +3,7 @@
 // buildHaystack, so each test checks what a visitor would get.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { splitTag } from "../src/lib/artist-name.mjs";
 import { buildHaystack, matches, parsePlace, tokenize } from "../src/lib/gallery-search.mjs";
 
 const ARTISTS = [
@@ -104,4 +105,10 @@ test("the haystack is normalised: no capitals, no accents, single spaces", () =>
     assert.equal(h, h.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase());
     assert.doesNotMatch(h, /\s{2,}|^\s|\s$/);
   }
+});
+
+test("splitTag: one name per artist, trimmed", () => {
+  assert.deepEqual(splitTag("Ador + Shok"), ["Ador", "Shok"]);
+  assert.deepEqual(splitTag(" Ratz-One "), ["Ratz-One"]);
+  assert.deepEqual(splitTag("Ador+"), ["Ador", ""]);
 });
