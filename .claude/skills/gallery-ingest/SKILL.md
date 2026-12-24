@@ -163,8 +163,13 @@ After all groups:
    This validates every new entry against the collection schema, catching a broken `image.file` reference, a streetarts `place` still set to `City, Country`, and a streetarts country missing from `src/lib/countries.mjs`. If it fails, fix the entry or stop and report; do not open a PR on a broken build.
 
    **Unknown country** (`unknown country "…" in place …`): the photo was taken in a country the site has not had yet. Do not rename the country to make the build pass. Ask the user to confirm the country and its ISO 3166-1 alpha-2 code (e.g. `Deutschland` → `DE`); once they confirm, add that one line to `COUNTRY_CODES` in `src/lib/countries.mjs`, stage it with the entries and say so in the PR body.
+   **Walking distances** (`docs/route-plan.md`, D4): once the build passes, run
+   ```bash
+   npm run walk-distances
+   ```
+   It takes about a minute and rewrites `src/data/walk-distances.json`, which the suggested route uses. If it fails (street data unreachable), carry on without it: the photos are published anyway, and the new places use estimated distances until the next run. Say so in the PR body. If the PR later conflicts on this file, keep the version of `main` and run the command again.
 8. **Guard: no originals in the site repo.** Before committing, check every file you are about to stage:
-   - It is under `src/content/fonts/` or `src/content/streetarts/` — never under `inbox/`.
+   - It is under `src/content/fonts/` or `src/content/streetarts/`, or is `src/data/walk-distances.json` — never under `inbox/`.
    - Every staged image is a JPEG at most 1600px on its long side (`exiftool -ImageSize`).
    - No staged file has the same SHA-256 as any original in `$INBOX/inbox/` (`sha256sum`).
 
@@ -173,6 +178,7 @@ After all groups:
    ```bash
    git add src/content/fonts/<new-entries> src/content/fonts/images/<new-images>
    git add src/content/streetarts/<new-entries> src/content/streetarts/images/<new-images>
+   git add src/data/walk-distances.json   # if npm run walk-distances succeeded
    git commit -m "$(cat <<'EOF'
    Add <N> entries (<collections>, <date-range>)
 

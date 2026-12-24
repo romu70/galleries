@@ -37,7 +37,8 @@ Say "process the inbox" (or equivalent). The agent follows `SKILL.md`:
    user's answer.
 3. On approval: branch `ingest/<YYYY-MM-DD>-<HHMM>`, stage into the git-ignored
    `inbox/`, run `npm run add-items -- <collection>` per collection, patch the
-   `tag` fields, `npx astro build`.
+   `tag` fields, `npx astro build`, then `npm run walk-distances` (walking
+   distances between the places of the map; if it fails, carry on without it).
 4. Before committing, run the guard:
 
    ```bash
@@ -45,7 +46,8 @@ Say "process the inbox" (or equivalent). The agent follows `SKILL.md`:
    ```
 
    It refuses the commit if any staged file is outside
-   `src/content/{fonts,streetarts}/`, is not a ≤1600px JPEG, or is byte-identical
+   `src/content/{fonts,streetarts}/` (`src/data/walk-distances.json` excepted),
+   is not a ≤1600px JPEG, or is byte-identical
    (SHA-256) to an inbox original. `.gitignore` already blocks image files
    everywhere else as a second layer.
 5. Commit only the new entries and images (never `git add -A`), push, open the PR
