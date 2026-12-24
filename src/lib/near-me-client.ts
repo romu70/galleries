@@ -2,19 +2,12 @@
 // PR 1, D5–D7; docs/nearby-plan.md). Started by site-map-client.ts once the map
 // has its layers. The position stays in the browser (phase 2 D4).
 
-import { splitTag } from "./artist-name.mjs";
 import { MAX_ZOOM_ON_OPEN, type MapInstance } from "./map-loader";
-import type { Category, PopupPin, SiteMapData } from "./site-map-client";
+import { categoryShape, formatDistance, thumbnail, whoMade } from "./place-text";
+import { addRoute, type RouteHooks } from "./route-client";
+import type { ShownPlace, SiteMapData } from "./site-map-client";
 import { lngLatDistanceM, sortByDistance, type LngLat } from "./site-map.mjs";
 
-// A pin the map shows: its category, its index there (the feature's `pin`
-// property), its position and its popup.
-export interface ShownPlace {
-  category: Category;
-  index: number;
-  at: LngLat;
-  pin: PopupPin;
-}
 type PlaceAtDistance = { place: ShownPlace; metres: number };
 
 const DOT_COLOUR = "#1a73e8";
@@ -25,14 +18,6 @@ const NEARBY_STEP = 10;
 const RESORT_METRES = 25;
 const LOCATE_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>';
-
-// D7: metres under 1 km, km with one decimal above, in the page's number format.
-// Rounded first, so 999.6 m reads "1.0 km", not "1,000 m".
-function formatDistance(metres: number, locale: string): string {
-  const rounded = Math.round(metres);
-  if (rounded < 1000) return new Intl.NumberFormat(locale, { style: "unit", unit: "meter", maximumFractionDigits: 0 }).format(rounded);
-  return new Intl.NumberFormat(locale, { style: "unit", unit: "kilometer", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(metres / 1000);
-}
 
 // The accuracy circle in pixels at every zoom: metres / (metres per pixel).
 function haloRadius(accuracy: number, lat: number) {
@@ -63,45 +48,25 @@ function createNearby(mapSection: HTMLElement, data: SiteMapData) {
   let pointerDown = false;
   let pending = false;
 
-  const artistName = (tag: string) =>
-    tag.toLowerCase() === "unknown" ? data.nearby.unknownArtist : (data.artistLinks[tag]?.name ?? tag);
-  const who = ({ category, pin }: ShownPlace) => {
-    if (category === "fonts") return data.nearby.font;
-    const names = [...new Set(pin.photos.flatMap((photo) => splitTag(photo.tag ?? "")).filter(Boolean).map(artistName))];
-    // "Unknown artist" only when no artist is known.
-    const known = names.filter((name) => name !== data.nearby.unknownArtist);
-    return (known.length > 0 ? known : names).join(", ") || data.nearby.unknownArtist;
-  };
-
   const item = ({ place, metres }: PlaceAtDistance) => {
     const { pin } = place;
     const li = document.createElement("li");
     const a = document.createElement("a");
     a.href = pin.photos[0].url;
     a.dataset.place = `${place.category}:${place.index}`;
-    const image = document.createElement("img");
-    image.src = pin.photos[0].thumb;
-    image.alt = ""; // the text of the link says what it is
-    image.width = 64;
-    image.height = 48;
-    image.loading = "lazy";
-    image.decoding = "async";
     const text = document.createElement("span");
     text.className = "nearby-text";
     const name = document.createElement("span");
     name.className = "nearby-who";
-    name.textContent = who(place);
+    name.textContent = whoMade(data, place.category, pin.photos);
     const count = document.createElement("span");
     count.className = "nearby-count";
-    const shape = document.createElement("span");
-    shape.className = `legend-shape ${place.category === "fonts" ? "legend-diamond" : "legend-circle"}`;
-    shape.setAttribute("aria-hidden", "true");
-    count.append(shape, (pin.photos.length === 1 ? data.filter.pinOne : data.filter.pinOther).replace("{count}", String(pin.photos.length)));
+    count.append(categoryShape(place.category), (pin.photos.length === 1 ? data.filter.pinOne : data.filter.pinOther).replace("{count}", String(pin.photos.length)));
     text.append(name, count);
     const distance = document.createElement("span");
     distance.className = "nearby-distance";
     distance.textContent = formatDistance(metres, locale);
-    a.append(image, text, distance);
+    a.append(thumbnail(pin.photos[0]), text, distance);
     li.append(a);
     return li;
   };
@@ -176,8 +141,10 @@ function createNearby(mapSection: HTMLElement, data: SiteMapData) {
 // every position and disables its button after a refusal). The dot follows
 // the position; the map is framed once, after the first position (D6).
 // Returns a function that updates the message and the list when the pins shown change
-// (toggle or filters, D15): the map does not move.
-export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData, placesShown: () => ShownPlace[]): () => void {
+// (toggle or filters, D15): the map does not move. The suggested route starts
+// from here (route-client.ts); while one is walked, the message line and the
+// list are kept up to date but hidden (MapPage.astro).
+export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData, placesShown: () => ShownPlace[], dimPins: RouteHooks["setDimmed"]): () => void {
   const locale = document.documentElement.lang || "en";
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const message = section.querySelector<HTMLElement>(".site-map-message");
@@ -194,6 +161,7 @@ export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapD
     paint: { "circle-color": DOT_COLOUR, "circle-radius": 8, "circle-stroke-width": 3, "circle-stroke-color": "#ffffff" },
   });
   const source = map.getSource<import("maplibre-gl").GeoJSONSource>("position")!;
+  const route = addRoute(map, section, data, { setDimmed: dimPins, focusMap: () => button.focus() });
 
   const button = document.createElement("button");
   button.type = "button";
@@ -238,6 +206,7 @@ export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapD
     here = undefined;
     sortedAt = undefined;
     nearby.hide();
+    route.lost();
     source.setData(empty);
     section.dataset.dot = "";
   };
@@ -277,15 +246,18 @@ export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapD
       // and the list follow it every RESORT_METRES.
       if (sortedAt && lngLatDistanceM(sortedAt, here) >= RESORT_METRES) {
         sortedAt = here;
-        refresh();
+        route.moved(here, refresh().map(({ place }) => place));
       }
       return;
     }
     framed = true;
     sortedAt = here;
 
-    const nearest = refresh().slice(0, NEAREST_FRAMED);
-    if (nearest.length === 0) {
+    const sorted = refresh();
+    route.moved(here, sorted.map(({ place }) => place));
+    const nearest = sorted.slice(0, NEAREST_FRAMED);
+    // Route plan, PR 3: the map stays framed on the route being walked.
+    if (nearest.length === 0 || route.isOn()) {
       setState("on");
       return;
     }
@@ -294,7 +266,7 @@ export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapD
     const lats = points.map((p) => p[1]);
     // Clear of the zoom and locate buttons (right), the message and the
     // attribution (bottom); pins are drawn up to 18 px aside below zoom 16.
-    const bottom = attribution() + (message?.offsetHeight ?? 0) + 40;
+    const bottom = attribution() + (message?.offsetHeight ?? 0) + route.heightToCome() + 40;
     map.fitBounds(
       [
         [Math.min(...lngs), Math.min(...lats)],
@@ -316,6 +288,7 @@ export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapD
   const onError = (error?: GeolocationPositionError) => {
     if (framed && error?.code !== 1) return;
     stop();
+    route.lost(data.locate.unavailable);
     show(data.locate.unavailable);
     setState("unavailable");
   };
@@ -334,10 +307,13 @@ export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapD
       return;
     }
     setState("waiting");
+    void route.load();
     watch = navigator.geolocation.watchPosition(onPosition, onError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   });
 
   return () => {
     if (framed) refresh();
+    const stopped = route.filtered(placesShown());
+    if (stopped) show(stopped);
   };
 }

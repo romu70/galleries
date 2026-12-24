@@ -13,6 +13,8 @@ export interface RoutePlace {
 /** What /route-data.json holds. */
 export interface RouteData {
   attribution: string;
+  /** Key of the pins that `recorded` is about (pins-version.ts). */
+  pins: string;
   /** Per pin, its row in `distances`; null when it has none (not recorded). */
   recorded: Record<Category, (number | null)[]>;
   /** Row i: the rows after it within walking distance, as [row, metres]. */

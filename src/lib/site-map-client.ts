@@ -5,11 +5,11 @@
 // clustered source so a bubble keeps its shape and colour (D6). Pins are drawn
 // by the map, not as DOM markers (D8); a click on a pin opens its popup (D7).
 
-import { filterPins, type PinFeatureCollection } from "./site-map.mjs";
+import { filterPins, type LngLat, type PinFeatureCollection } from "./site-map.mjs";
 import { matches, tokenize } from "./gallery-search.mjs";
 import { normalizeName, splitTag } from "./artist-name.mjs";
 import { loadMapLibre, MAX_ZOOM_ON_OPEN, panToFit, type MapInstance, type MapLibre, type MapStyle } from "./map-loader";
-import { addNearMe, type ShownPlace } from "./near-me-client";
+import { addNearMe } from "./near-me-client";
 
 export interface PopupPhoto {
   url: string;
@@ -19,6 +19,8 @@ export interface PopupPhoto {
   // Street art only (phase 2 D11): the photo's tag and normalised haystack.
   tag?: string;
   search?: string;
+  // Its work was painted over since by another artist (route plan D14).
+  gone?: true;
 }
 
 export interface PopupPin {
@@ -39,6 +41,8 @@ export interface SiteMapData {
   nearby: { link: string; unknownArtist: string; font: string };
   // Phase 2 PR 3: tag value → visible artist (Gallery.astro's map) and strings.
   artistLinks: Record<string, { slug: string; name: string }>;
+  // Suggested route (docs/route-plan.md, Q2).
+  route: Record<"tooFew" | "failed" | "stopped" | "position" | "end" | "leg" | "directions" | "all" | "back" | "summary" | "pins", string>;
   filter: {
     artist: string;
     search: string;
@@ -84,6 +88,16 @@ const CATEGORIES = {
   fonts: { source: "fonts", pin: "fonts-pin", bubble: "fonts-bubble", layers: ["fonts-pin", "fonts-bubble"] },
 } as const;
 export type Category = keyof typeof CATEGORIES;
+
+// A pin the map shows: its category, its index there (the feature's `pin`
+// property), its position and its popup.
+export interface ShownPlace {
+  category: Category;
+  index: number;
+  at: LngLat;
+  pin: PopupPin;
+}
+
 // Layers a click can hit, top first (the order they are drawn in, reversed).
 const CLICKABLE = ["fonts-bubble", "fonts-pin", "streetart-bubble", "streetart-pin"];
 const categoryOf = (layerId: string): Category => (layerId.startsWith("fonts") ? "fonts" : "streetart");
@@ -102,6 +116,17 @@ function setShift(map: MapInstance, on: boolean): void {
   map.setPaintProperty("fonts-pin", "icon-translate", shiftBelowPins(fo) as never);
   map.setPaintProperty("fonts-bubble", "icon-translate", [fo, 0]);
   map.setPaintProperty("fonts-bubble", "text-translate", [fo, 0]);
+}
+
+// Route plan, PR 3: the pins and bubbles stand back while a route is walked.
+function setDimmed(map: MapInstance, on: boolean): void {
+  const opacity = on ? 0.35 : 1;
+  for (const layer of ["streetart-pin", "streetart-bubble"]) {
+    map.setPaintProperty(layer, "circle-opacity", opacity);
+    map.setPaintProperty(layer, "circle-stroke-opacity", opacity);
+  }
+  for (const layer of ["fonts-pin", "fonts-bubble"]) map.setPaintProperty(layer, "icon-opacity", opacity);
+  for (const layer of ["fonts-bubble", "streetart-count"]) map.setPaintProperty(layer, "text-opacity", opacity);
 }
 
 // Coordinates of a point feature from a query or an event (both sources hold points only).
@@ -258,13 +283,15 @@ function popupContent(pin: PopupPin): HTMLElement {
 
 // One handler for every clickable layer, so a click on overlapping features
 // acts on the topmost only: a bubble zooms in (D6), a pin opens its popup (D7).
+// While a route is walked, its own numbers answer instead (route-client.ts).
 // Returns a function that closes the open popup if it shows a category.
-function handleClicks(map: MapInstance, maplibregl: MapLibre, view: View): (category: Category) => void {
+function handleClicks(map: MapInstance, maplibregl: MapLibre, view: View, routeIsOn: () => boolean): (category: Category) => void {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let open: Popup | undefined;
   let openCategory: Category | undefined;
 
   map.on("click", async (event) => {
+    if (routeIsOn()) return;
     const feature = map.queryRenderedFeatures(event.point, { layers: CLICKABLE })[0];
     if (!feature) return;
     const category = categoryOf(feature.layer.id);
@@ -310,6 +337,7 @@ function handleClicks(map: MapInstance, maplibregl: MapLibre, view: View): (cate
   });
 
   map.on("mousemove", (event) => {
+    if (routeIsOn()) return;
     const hit = map.queryRenderedFeatures(event.point, { layers: CLICKABLE }).length > 0;
     map.getCanvas().style.cursor = hit ? "pointer" : "";
   });
@@ -697,9 +725,18 @@ export async function initSiteMap(section: HTMLElement, data: SiteMapData): Prom
       fail(error);
       return;
     }
-    const closePopupOf = handleClicks(map, maplibregl, view);
+    const closePopupOf = handleClicks(map, maplibregl, view, () => section.dataset.route === "on");
     const filtered = () => isFiltered(filters);
-    const refreshNearMe = addNearMe(map, section, data, () => shownPlaces(data, view, effective(shown, filtered())));
+    const refreshNearMe = addNearMe(
+      map,
+      section,
+      data,
+      () => shownPlaces(data, view, effective(shown, filtered())),
+      (on) => {
+        setDimmed(map, on);
+        if (on) for (const category of Object.keys(CATEGORIES) as Category[]) closePopupOf(category);
+      },
+    );
     const drawCategories = addToggle(map, section, shown, filtered, (category) => {
       if (!shown[category]) closePopupOf(category);
       refreshNearMe();
