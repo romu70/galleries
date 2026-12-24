@@ -14,13 +14,57 @@ const t = useTranslations(locale);
   <div id="about">
     <p>{t("home.intro")}</p>
   </div>
+  {/* Route plan D12: shown only while a route is kept, by the script below. */}
+  <p id="continue-route" hidden>
+    <a href={getRelativeLocaleUrl(locale, "/map/")}>{t("map.route.continue")}</a>
+  </p>
   <div id="galleries">
     <HomeButton route={getRelativeLocaleUrl(locale, "/streetart")} label={t("home.streetart")} img={saImg} />
     <HomeButton route={getRelativeLocaleUrl(locale, "/fonts")} label={t("home.fonts")} img={fontImg}/>
   </div>
 </Page>
 
+<script>
+  import { readSaved, searchOf } from "../lib/saved-route.mjs";
+
+  const line = document.getElementById("continue-route");
+  const link = line?.querySelector("a");
+  const check = () => {
+    if (!line || !link) return;
+    const saved = readSaved();
+    line.hidden = !saved;
+    if (saved) link.href = link.pathname + searchOf(saved.filters);
+  };
+  check();
+  // An installed app can come back days later without loading its screen again.
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("pageshow", check);
+</script>
+
 <style>
+
+#continue-route {
+  margin: 1.5rem auto 0;
+  text-align: center;
+}
+
+#continue-route a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1.5rem;
+  border-radius: 22px;
+  background: #fff;
+  color: #1f1f1f;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+#continue-route a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
 
 #about {
   margin: auto;

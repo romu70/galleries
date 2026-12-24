@@ -112,6 +112,8 @@ const data = {
     end: t("map.route.end"),
     leg: t("map.route.leg"),
     photo: t("map.route.photo"),
+    positionOnly: t("map.route.positionOnly"),
+    summaryOnly: t("map.route.summaryOnly"),
     directions: t("map.route.directions"),
     all: t("map.route.all"),
     back: t("map.route.back"),
@@ -168,6 +170,10 @@ const data = {
             <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><use href="#close" /></svg>
           </button>
         ))}
+      </li>
+      {/* Route plan D13: a kept route made with other filters than the map's. */}
+      <li class="route-continued" hidden>
+        <a href={getRelativeLocaleUrl(locale, "/map/")}>{t("map.route.continue")}</a>
       </li>
     </ul>
     <section id="site-map" class="site-map" aria-label={t("map.label")}>
@@ -259,6 +265,7 @@ const data = {
       <h2 id="about-position-title">{t("map.locate.aboutTitle")}</h2>
       <p>{t("map.locate.howTo")}</p>
       <p>{t("map.locate.privacy")}</p>
+      <p>{t("map.route.privacy")}</p>
     </section>
   </div>
   {/* Route plan D11: a photo of the route, over the screen; filled by
@@ -374,6 +381,12 @@ const data = {
   .map-legend li[hidden],
   .legend-filters .filter-chip[hidden] {
     display: none;
+  }
+
+  .map-legend .route-continued a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 
   /* Phase 2 D8: a white box with a dark check, the shape beside it; the

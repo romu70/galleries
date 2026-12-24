@@ -19,6 +19,10 @@
 //   photo's page says; each of the four ways to close leaves the route, the
 //   focus and the history as they were; "forward" and a reload do not leave an
 //   empty step; the photo's page unreachable keeps the small photo and the name;
+// - a route is kept on the device (PR 5): back at the same place after a change
+//   of language and from the home screen, with its filters, without a position
+//   in what is saved; "Stop" and 3 hours erase it; without storage, the route
+//   still works;
 // - fewer than 3 places, painted-over works (D14, D15) and unreachable
 //   distances, or those of another version of the map, disable the button, with the reason;
 // - no request holds the coordinates; no horizontal scroll; targets of 44 px;
@@ -186,7 +190,7 @@ async function clearNumbers(page, count) {
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 
 // One page on the map, located at `at` when it is given.
-async function open({ locale, prefix }, size, { query = "", at = NANTES, distances = true, stale = false, userAgent } = {}) {
+async function open({ locale, prefix }, size, { query = "", at = NANTES, distances = true, stale = false, storage = true, userAgent } = {}) {
   const [longitude, latitude] = at;
   const context = await browser.newContext({ viewport: size, permissions: ["geolocation"], geolocation: { longitude, latitude, accuracy: 20 }, locale, reducedMotion: "reduce", ...(userAgent ? { userAgent } : {}) });
   const requests = [];
@@ -196,6 +200,14 @@ async function open({ locale, prefix }, size, { query = "", at = NANTES, distanc
   );
   await context.route(/rsms\.me/, (route) => route.abort());
   if (!distances) await context.route(/route-data\.json/, (route) => (stale ? route.fulfill({ json: { ...JSON.parse(routeData), pins: "other" } }) : route.abort()));
+  if (!storage)
+    await context.addInitScript(() =>
+      Object.defineProperty(window, "localStorage", {
+        get() {
+          throw new DOMException("refused", "SecurityError");
+        },
+      }),
+    );
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -531,6 +543,142 @@ for (const where of LOCALES) {
     assert.deepEqual(await page.evaluate(() => [document.querySelector(".photo-sheet-image").getAttribute("src"), ...["who", "place", "date"].map((name) => document.querySelector(`.photo-sheet-${name}`).textContent)]), [before.photo, before.name, "", ""]);
     await page.locator(".photo-sheet-close").click();
     await close();
+  });
+
+  await check(`${label}: the route is continued`, async () => {
+    const other = LOCALES.find((l) => l !== where);
+    const { page, context, moveTo, locate, start, close } = await open(where, phone);
+    const ready = async () => {
+      await page.waitForFunction(() => document.getElementById("site-map")?.dataset.state === "ready", null, { timeout: 30000 });
+      await idle(page);
+    };
+    const go = async (path) => page.goto(new URL(path, baseUrl).href);
+    const continueLink = page.locator("#continue-route a");
+    await start();
+    await page.locator(".route-next").click();
+    await page.locator(".route-next").click();
+    const walked = await state(page);
+    const text = await page.evaluate(() => localStorage.getItem("route"));
+    assert.deepEqual(Object.keys(JSON.parse(text)).sort(), ["filters", "step", "time", "works"]);
+    assert.deepEqual(JSON.parse(text).works.length, walked.list.length);
+    assert.doesNotMatch(text, /\d\.\d/, "a decimal number, such as a coordinate, is saved");
+
+    // The other language: same place, no start, no total, distances between works.
+    await page.locator("[data-switch-locale]").click();
+    await ready();
+    let now = await state(page);
+    const words2 = siteData(other.prefix).route;
+    assert.ok(page.url().includes(`/${other.prefix}map/`));
+    assert.deepEqual([now.card, now.step, now.list, now.photo, now.message], [true, "2", walked.list, walked.photo, null]);
+    assert.equal(now.position, words2.positionOnly.replace("{n}", 3).replace("{count}", now.list.length));
+    assert.equal(now.summary, words2.summaryOnly.replace("{count}", now.list.length));
+    await page.waitForFunction(() => document.querySelector(".route-leg").textContent !== "", null, { timeout: 5000 });
+    assert.equal((await drawnNumbers(page)).every(Boolean), true, "every number in view");
+    // To the last work, which is the last step.
+    for (let i = 3; i < now.list.length; i++) await page.locator(".route-next").click();
+    now = await state(page);
+    assert.deepEqual([now.step, now.disabled], [String(now.list.length - 1), ["false", "false", "true"]]);
+    // The first work has a distance once located; the route and the map stay.
+    for (let i = 1; i < now.list.length; i++) await page.locator(".route-previous").click();
+    now = await state(page);
+    assert.deepEqual([now.step, now.leg], ["0", ""]);
+    await locate.click();
+    await page.waitForFunction(() => document.getElementById("site-map").dataset.locate === "on", null, { timeout: 20000 });
+    await idle(page);
+    const located = await state(page);
+    assert.notEqual(located.leg, "");
+    assert.deepEqual([located.card, located.list, located.map], [true, now.list, now.map]);
+    await page.locator(".route-next").click();
+
+    // The home screen, after the map was closed.
+    await go(where.prefix);
+    assert.equal(await continueLink.isVisible(), true);
+    assert.equal((await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), false);
+    await continueLink.click();
+    await ready();
+    now = await state(page);
+    assert.deepEqual([now.card, now.step, now.list], [true, "1", walked.list]);
+
+    // A map with other filters obeys them; its link brings the route back.
+    await go(`${where.prefix}map/?show=streetart`);
+    await ready();
+    now = await state(page);
+    assert.deepEqual([now.card, now.list], [false, null]);
+    const link = page.locator(".route-continued a");
+    assert.equal(await link.isVisible(), true);
+    await link.click();
+    await ready();
+    now = await state(page);
+    assert.deepEqual([now.card, now.step, now.list, new URL(page.url()).search], [true, "1", walked.list, ""]);
+    assert.equal(await link.isVisible(), false);
+
+    // A route made with a filter, from the home screen.
+    await locate.click();
+    await page.waitForFunction(() => document.getElementById("site-map").dataset.locate === "on", null, { timeout: 20000 });
+    await page.locator('input[data-category="fonts"]').click();
+    await idle(page);
+    const filtered = await state(page);
+    assert.notDeepEqual(filtered.list, walked.list);
+    await go(where.prefix);
+    await continueLink.click();
+    await ready();
+    assert.equal(new URL(page.url()).search, "?show=streetart");
+    assert.deepEqual((await state(page)).list, filtered.list);
+
+    // "Stop" erases it. So do 3 hours, seen when the home screen comes back.
+    await page.locator(".route-stop").click();
+    assert.equal(await page.evaluate(() => localStorage.getItem("route")), null);
+    await go(where.prefix);
+    assert.equal(await continueLink.isVisible(), false);
+    const age = (hours) =>
+      page.evaluate(([text, hours]) => {
+        localStorage.setItem("route", JSON.stringify({ ...JSON.parse(text), time: Date.now() - hours * 3600_000 }));
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, [text, hours]);
+    await age(2.9);
+    assert.equal(await continueLink.isVisible(), true);
+    await age(3.1);
+    assert.equal(await continueLink.isVisible(), false);
+    assert.equal(await page.evaluate(() => localStorage.getItem("route")), null);
+    await page.evaluate((text) => localStorage.setItem("route", JSON.stringify({ ...JSON.parse(text), time: Date.now() - 3.1 * 3600_000 })), text);
+    await go(`${where.prefix}map/`);
+    await ready();
+    assert.deepEqual([(await state(page)).card, await page.evaluate(() => localStorage.getItem("route"))], [false, null]);
+
+    // Works no longer on the site: fewer than 3 left.
+    await page.evaluate((text) => {
+      const saved = JSON.parse(text);
+      localStorage.setItem("route", JSON.stringify({ ...saved, time: Date.now(), works: saved.works.map(([category, id], i) => [category, i < 2 ? id : "gone"]) }));
+    }, text);
+    await page.reload();
+    await ready();
+    assert.deepEqual([(await state(page)).card, await page.evaluate(() => localStorage.getItem("route"))], [false, null]);
+    await close();
+  });
+
+  await check(`${label}: without storage, and without distances for a kept route`, async () => {
+    const { page, start, close } = await open(where, phone, { storage: false });
+    await start();
+    await page.locator(".route-next").click();
+    assert.equal((await state(page)).step, "1");
+    await page.locator(".route-photo").click();
+    await page.locator(".photo-sheet-close").click();
+    await page.waitForTimeout(450); // taps count again
+    await page.locator(".route-stop").click();
+    assert.equal((await state(page)).card, false);
+    await close();
+
+    const kept = await open(where, phone);
+    await kept.start();
+    await kept.context.route(/route-data\.json/, (route) => route.abort());
+    const { list } = await state(kept.page);
+    await kept.page.reload();
+    await kept.page.waitForFunction(() => document.getElementById("site-map").dataset.state === "ready", null, { timeout: 30000 });
+    await idle(kept.page);
+    await kept.page.locator(".route-next").click();
+    const now = await state(kept.page);
+    assert.deepEqual([now.card, now.list, now.leg], [true, list, ""]);
+    await kept.close();
   });
 
   await check(`${label}: a check box makes a new route, or stops it`, async () => {

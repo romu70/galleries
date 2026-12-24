@@ -6,7 +6,8 @@
 import { MAX_ZOOM_ON_OPEN, type MapInstance } from "./map-loader";
 import { createPhotoSheet } from "./photo-sheet";
 import { categoryShape, formatDistance, thumbnail, whoMade } from "./place-text";
-import { METRES_PER_MINUTE, suggestRoute, walkBetween, type Route, type RouteData, type RoutePlace } from "./route.mjs";
+import { estimate, METRES_PER_MINUTE, suggestRoute, walkBetween, type Route, type RouteData, type RoutePlace } from "./route.mjs";
+import { eraseSaved, filtersOf, readSaved, resume, searchOf, writeSaved } from "./saved-route.mjs";
 import type { Category, PopupPhoto, ShownPlace, SiteMapData } from "./site-map-client";
 import type { LngLat } from "./site-map.mjs";
 
@@ -14,6 +15,15 @@ import type { LngLat } from "./site-map.mjs";
 // work was not painted over (D14).
 type Stop = RoutePlace & { photo: PopupPhoto };
 type Walk = ReturnType<typeof walkBetween>;
+// A route being walked. One brought back from the device (D12) has no start:
+// no way back, no total, and distances only as far as they are known.
+interface Walked {
+  stops: { place: Stop; metres?: number }[];
+  start?: LngLat;
+  back?: number;
+  metres?: number;
+  minutes?: number;
+}
 
 const DATA_URL = "/route-data.json";
 const LINE_COLOUR = "#ffffff";
@@ -111,6 +121,8 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   const next = find<HTMLButtonElement>(".route-next");
   const toList = find<HTMLAnchorElement>(".route-to-list");
   const list = find("#route");
+  const continuedItem = find(".route-continued");
+  const continued = find<HTMLAnchorElement>(".route-continued a");
 
   // The distances, loaded when the visitor asks to be located.
   let walk: Walk | undefined;
@@ -122,7 +134,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   // What the button would start, and the route being walked with its step: a
   // place, or the way back after the last one.
   let suggestion: Route<Stop> | null = null;
-  let route: Route<Stop> | null = null;
+  let route: Walked | null = null;
   let step = 0;
 
   map.addSource("route-line", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -168,7 +180,8 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       failed = true;
     }
     loading = false;
-    if (!route) drawOffer();
+    if (route) measure();
+    else drawOffer();
   };
 
   // D14: the places whose work is still there, each with its newest such photo.
@@ -194,7 +207,8 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
 
   function drawMap() {
     const stops = route?.stops ?? [];
-    const line = start ? [start, ...stops.map(({ place }) => place.at), start] : [];
+    const ends = route?.start ? [route.start] : [];
+    const line = [...ends, ...stops.map(({ place }) => place.at), ...ends];
     source("route-line")?.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } });
     source("route-places")?.setData({
       type: "FeatureCollection",
@@ -216,8 +230,9 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     });
   }
 
-  const legText = (metres: number) =>
-    fill(data.route.leg, { distance: formatDistance(metres, locale), minutes: Math.max(1, Math.round(metres / METRES_PER_MINUTE)) });
+  // Nothing when it is not known, or too far to be in the file (Infinity).
+  const legText = (metres = Infinity) =>
+    metres === Infinity ? "" : fill(data.route.leg, { distance: formatDistance(metres, locale), minutes: Math.max(1, Math.round(metres / METRES_PER_MINUTE)) });
 
   const whoOf = ({ category, photo }: Stop) => whoMade(data, category, [photo]);
   const showPhoto = (place: Stop, opener: HTMLElement) => {
@@ -226,13 +241,17 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   };
   const photoLabel = (place: Stop) => fill(data.route.photo, { name: whoOf(place) });
 
+  // The way back when the start is known, else the last work.
+  const lastStep = () => (route ? route.stops.length - (route.start ? 0 : 1) : 0);
+
   function drawCard() {
     if (!route) return;
     const { stops, back, minutes } = route;
     const stop = stops[step];
-    position.textContent = stop
-      ? fill(data.route.position, { n: step + 1, count: stops.length, minutes: Math.round(minutes) })
-      : data.route.end;
+    const numbers = { n: step + 1, count: stops.length };
+    position.textContent = !stop
+      ? data.route.end
+      : minutes === undefined ? fill(data.route.positionOnly, numbers) : fill(data.route.position, { ...numbers, minutes: Math.round(minutes) });
     name.textContent = stop ? whoOf(stop.place) : data.route.back;
     photoButton.hidden = !stop;
     if (stop) {
@@ -243,7 +262,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     // Disabled but still focusable, so that the focus stays on the button that
     // was just pressed.
     previous.setAttribute("aria-disabled", String(step === 0));
-    next.setAttribute("aria-disabled", String(!stop));
+    next.setAttribute("aria-disabled", String(step === lastStep()));
     // Q4: no directions to the start, the link would hold the position.
     directions.setAttribute("aria-disabled", String(!stop));
     if (stop) directions.href = directionsUrl(stop.place.at);
@@ -254,11 +273,10 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   function drawList() {
     if (!route) return;
     const { stops, back, metres, minutes } = route;
-    find(".route-summary").textContent = fill(data.route.summary, {
-      count: stops.length,
-      distance: formatDistance(metres, locale),
-      minutes: Math.round(minutes),
-    });
+    find(".route-summary").textContent =
+      metres === undefined || minutes === undefined
+        ? fill(data.route.summaryOnly, { count: stops.length })
+        : fill(data.route.summary, { count: stops.length, distance: formatDistance(metres, locale), minutes: Math.round(minutes) });
     find("#route .route-left-out").hidden = !someLeftOut();
     const row = (lead: Element | string, who: string, walked: string, link?: HTMLElement) => {
       const li = document.createElement("li");
@@ -300,17 +318,66 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     const dot = document.createElement("span");
     dot.className = "route-start";
     dot.setAttribute("aria-hidden", "true");
-    find(".route-list").replaceChildren(...rows, row(dot, data.route.back, legText(back)));
+    find(".route-list").replaceChildren(...rows, ...(route.start ? [row(dot, data.route.back, legText(back))] : []));
     toList.textContent = fill(data.route.all, { count: stops.length });
   }
 
-  // The start of the route being walked: for its line and its framing only.
-  let start: LngLat | undefined;
+  const photoId = (photo: PopupPhoto) => photo.url.split("/").filter(Boolean).at(-1) ?? "";
+  const save = () => {
+    if (route) writeSaved(route.stops.map(({ place }) => [place.category, photoId(place.photo)]), step);
+  };
 
-  function show(suggested: Route<Stop>, from: LngLat) {
-    route = suggested;
-    start = from;
-    step = 0;
+  // The route kept on the device, when the map has its filters (D13). With
+  // others, a link opens the map with those of the route.
+  function bringBack() {
+    const saved = readSaved();
+    if (!saved) return;
+    const search = searchOf(saved.filters);
+    if (search !== searchOf(filtersOf(location.search))) {
+      continued.href = location.pathname + search;
+      continuedItem.hidden = false;
+      return;
+    }
+    const all = (["streetart", "fonts"] as const).flatMap((category) =>
+      data[category].features.map(({ properties: { pin: index }, geometry }) => ({
+        category,
+        index,
+        at: geometry.coordinates as LngLat,
+        photos: (data.popups[category][index]?.photos ?? []).map((photo) => ({ ...photo, id: photoId(photo) })),
+      })),
+    );
+    const found = resume(saved, all);
+    if (!found) {
+      eraseSaved();
+      return;
+    }
+    show({ stops: found.stops.map(({ place: { category, index, at }, photo }) => ({ place: { category, index, at, photo } })) }, found.step);
+    void load();
+  }
+
+  // The distances of a route brought back: between its works once the file is
+  // there, and to its first work once the visitor is located, as a straight
+  // line (D4). Set once, so that the card does not change while walking.
+  function measure() {
+    if (!route || route.start) return;
+    const { stops } = route;
+    let changed = false;
+    stops.forEach((stop, i) => {
+      if (stop.metres !== undefined) return;
+      if (i === 0) stop.metres = here && estimate(here, stop.place.at);
+      else stop.metres = walk?.(stops[i - 1].place, stop.place);
+      changed ||= stop.metres !== undefined;
+    });
+    if (!changed) return;
+    drawCard();
+    drawList();
+  }
+
+  function show(walked: Walked, at = 0) {
+    route = walked;
+    step = at;
+    save();
+    continuedItem.hidden = true;
     notice.hidden = true;
     section.dataset.route = "on";
     card.hidden = false;
@@ -325,8 +392,8 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   // Once per route, clear of the buttons at the right and above the card, or
   // beside it on a phone held sideways, where nothing is left above.
   function frame() {
-    if (!route || !start) return;
-    const points = [start, ...route.stops.map(({ place }) => place.at)];
+    if (!route) return;
+    const points = [...(route.start ? [route.start] : []), ...route.stops.map(({ place }) => place.at)];
     const lngs = points.map((point) => point[0]);
     const lats = points.map((point) => point[1]);
     const margin = NUMBER_SIZE / 2 + 8;
@@ -354,7 +421,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   function stop() {
     const focusInside = card.contains(document.activeElement) || list.contains(document.activeElement);
     route = null;
-    start = undefined;
+    eraseSaved();
     delete section.dataset.route;
     card.hidden = true;
     list.hidden = true;
@@ -367,15 +434,16 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   }
 
   const goTo = (to: number) => {
-    if (!route || to < 0 || to > route.stops.length) return;
+    if (!route || to < 0 || to > lastStep()) return;
     step = to;
+    save();
     drawMap();
     drawCard();
   };
 
   suggest.addEventListener("click", () => {
     if (!suggestion || !here) return;
-    show(suggestion, here);
+    show({ ...suggestion, start: here });
     card.focus({ preventScroll: true });
   });
   photoButton.addEventListener("click", () => {
@@ -414,6 +482,8 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       .join(" ");
   });
 
+  bringBack();
+
   return {
     isOn: () => route !== null,
     load,
@@ -436,7 +506,8 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       places = shown;
       notice.hidden = true;
       void load();
-      if (!route) drawOffer();
+      if (route) measure();
+      else drawOffer();
     },
     /**
      * A check box or a filter changed what the map shows (D6): a new route from
@@ -448,7 +519,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       drawOffer();
       if (!route) return undefined;
       if (suggestion && here) {
-        show(suggestion, here);
+        show({ ...suggestion, start: here });
         return undefined;
       }
       stop();
