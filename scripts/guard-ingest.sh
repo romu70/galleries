@@ -4,7 +4,8 @@
 # @description Pre-commit guard for gallery-ingest Step 6.8. Checks every staged
 #              file before a commit and refuses the commit on any violation:
 #                1. staged files must live under src/content/fonts/ or
-#                   src/content/streetarts/ (never under inbox/)
+#                   src/content/streetarts/ (never under inbox/), or be
+#                   src/data/walk-distances.json (npm run walk-distances)
 #                2. every staged image must be a JPEG at most 1600px on its long side
 #                3. no staged file may share a SHA-256 with an original in the
 #                   galleries-inbox repo
@@ -34,7 +35,7 @@ fi
 
 for f in "${STAGED[@]}"; do
   case "$f" in
-    src/content/fonts/*|src/content/streetarts/*) ;;
+    src/content/fonts/*|src/content/streetarts/*|src/data/walk-distances.json) ;;
     *)
       echo "VIOLATION: staged file outside the content dirs: $f" >&2
       fail=1
