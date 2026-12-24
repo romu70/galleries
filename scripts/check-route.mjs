@@ -15,6 +15,10 @@
 // - a check box makes a new route among what is shown, or stops the route;
 // - a tap on the current number, over others, stays on it; other pins do not
 //   react during a route; a phone held sideways frames the route too;
+// - a photo of the card or of the list opens in a sheet (PR 4), with what the
+//   photo's page says; each of the four ways to close leaves the route, the
+//   focus and the history as they were; "forward" and a reload do not leave an
+//   empty step; the photo's page unreachable keeps the small photo and the name;
 // - fewer than 3 places, painted-over works (D14, D15) and unreachable
 //   distances, or those of another version of the map, disable the button, with the reason;
 // - no request holds the coordinates; no horizontal scroll; targets of 44 px;
@@ -22,7 +26,7 @@
 // The map's style and tiles are replaced by an empty style: these checks are
 // about the route, and need no other server.
 //
-// Usage: npm run build && node scripts/check-route.mjs
+// Usage: npm run build && node scripts/check-route.mjs [part of a check's name]
 // (CHROMIUM_PATH=<binary> uses another Chromium, as in smoke-i18n.mjs)
 
 import assert from "node:assert/strict";
@@ -128,7 +132,7 @@ const state = (page) =>
       card: shown(document.querySelector(".route-card")),
       step: document.querySelector(".route-card").dataset.step,
       position: text(".route-position"),
-      photo: shown(document.querySelector(".route-photo")) ? document.querySelector(".route-photo").getAttribute("src") : null,
+      photo: shown(document.querySelector(".route-photo")) ? document.querySelector(".route-photo img").getAttribute("src") : null,
       name: text(".route-name"),
       leg: text(".route-leg"),
       notice: text(".route-notice"),
@@ -218,7 +222,9 @@ async function open({ locale, prefix }, size, { query = "", at = NANTES, distanc
 // --- The checks
 
 const failures = [];
+const only = process.argv[2]; // a part of the names, to run some of the checks
 async function check(name, run) {
+  if (only && !name.includes(only)) return;
   try {
     await run();
     console.log(`ok   ${name}`);
@@ -264,7 +270,7 @@ for (const where of LOCALES) {
       const numbers = await clearNumbers(page, expected.stops.length);
 
       // Each step, then the way back.
-      const small = await page.locator(".route-card :is(button, a), .route-list a").evaluateAll((elements) => elements.map((e) => [e.className || e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44).map(([n, r]) => `${n} ${r.width}x${r.height}`));
+      const small = await page.locator(".route-card :is(button, a), .route-list :is(button, a)").evaluateAll((elements) => elements.map((e) => [e.className || e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44).map(([n, r]) => `${n} ${r.width}x${r.height}`));
       assert.deepEqual(small, [], "targets under 44 px");
       const legMinutes = (metres) => String(Math.max(1, Math.round(metres / METRES_PER_MINUTE)));
       for (const [i, { place, metres }] of expected.stops.entries()) {
@@ -365,6 +371,135 @@ for (const where of LOCALES) {
       }
       await close();
     }
+  });
+
+  await check(`${label}: the photo sheet`, async () => {
+    const { page, start, close } = await open(where, phone);
+    const sheet = () =>
+      page.evaluate(() => {
+        const layer = document.querySelector(".photo-sheet");
+        const text = (name) => layer.querySelector(`.photo-sheet-${name}`).textContent;
+        const image = layer.querySelector(".photo-sheet-image");
+        return { open: !layer.hidden, marked: Boolean(history.state?.photoSheet), url: location.href, focus: document.activeElement.className, inert: document.getElementById("content").inert && document.getElementById("header").inert, src: image.getAttribute("src"), wide: image.naturalWidth, place: text("place"), label: text("label"), who: text("who"), date: text("date") };
+      });
+    const until = (open) => page.waitForFunction((open) => document.querySelector(".photo-sheet").hidden !== open && Boolean(history.state?.photoSheet) === open, open, { timeout: 5000 });
+    const loaded = () => page.waitForFunction(() => document.querySelector(".photo-sheet-image").srcset !== "", null, { timeout: 10000 });
+    await start();
+    await page.locator(".route-next").click();
+    const { list } = await state(page);
+    const url = page.url();
+    const length = await page.evaluate(() => history.length);
+
+    const ways = {
+      Close: () => page.locator(".photo-sheet-close").click(),
+      "a double tap on Close": () => page.locator(".photo-sheet-close").evaluate((button) => (button.click(), button.click())),
+      Escape: () => page.keyboard.press("Escape"),
+      "Escape repeated": () => page.evaluate(() => [1, 2, 3].forEach(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })))),
+      "a tap above": () => page.mouse.click(200, 20),
+      Back: () => page.goBack(),
+    };
+    for (const [way, leave] of Object.entries(ways)) {
+      await page.locator(".route-photo").click();
+      await until(true);
+      let now = await sheet();
+      assert.deepEqual([now.inert, now.focus, now.url], [true, "photo-sheet-close", url], way);
+      await leave();
+      await until(false);
+      await page.waitForTimeout(150); // a second step back would show by now
+      now = await sheet();
+      assert.deepEqual([now.open, now.inert, now.focus, now.url], [false, false, "route-photo", url], way);
+      assert.deepEqual([(await state(page)).step, await page.evaluate(() => history.length)], ["1", length + 1], way);
+    }
+
+    // The same photo and words as the photo's own page, for each place.
+    for (const [i, id] of list.entries()) {
+      const [category, index] = id.split(":");
+      const place = all.find((place) => place.category === category && place.index === Number(index));
+      const html = fs.readFileSync(path.join(DIST, decodeURIComponent(new URL(place.photo.url, baseUrl).pathname), "index.html"), "utf8");
+      await page.locator(".route-list li button").nth(i).click();
+      await until(true);
+      await loaded();
+      const now = await sheet();
+      const who = await page.locator(".route-list .nearby-who").nth(i).textContent();
+      assert.ok(now.place && html.includes(`${now.place}</h1>`), `place "${now.place}"`);
+      assert.ok(now.date === place.photo.dateText && now.label && now.who, JSON.stringify(now));
+      assert.ok(html.includes(now.src) && now.wide > 160, "the large photo");
+      if (category === "streetart" && who !== data.nearby.unknownArtist) assert.equal(now.who, who);
+      await page.keyboard.press("Escape");
+      await until(false);
+      assert.equal(await page.evaluate((i) => document.activeElement === document.querySelectorAll(".route-list li button")[i], i), true, "focus on the photo of the list");
+    }
+
+    // "Forward" opens nothing and leaves no empty step.
+    const forward = async (when) => {
+      await page.evaluate(() => history.forward());
+      await page.waitForTimeout(400);
+      const now = await sheet();
+      assert.deepEqual([now.open, now.marked, now.url], [false, false, page.url()], when);
+      return now.url;
+    };
+    assert.equal(await forward("after closing"), url);
+    await page.locator('input[data-category="fonts"]').click();
+    const filtered = await page.evaluate(() => location.href);
+    assert.notEqual(filtered, url);
+    assert.equal(await forward("after a check box"), filtered);
+    await page.locator(".route-stop").click();
+    assert.equal(await forward("after Stop"), filtered);
+
+    // A reload with the sheet open.
+    await page.locator(".route-suggest").click();
+    await page.locator(".route-photo").click();
+    await until(true);
+    await page.reload();
+    await page.waitForFunction(() => document.getElementById("site-map").dataset.state === "ready", null, { timeout: 30000 });
+    const now = await sheet();
+    assert.deepEqual([now.open, now.marked, now.url], [false, false, filtered], "reload");
+    // One more "back" leaves the map.
+    await page.goBack();
+    assert.ok(!page.url().includes("/map"), page.url());
+    await close();
+  });
+
+  await check(`${label}: the photo sheet, two artists, and its page unreachable`, async () => {
+    // A place whose photos still there are by several artists: the sheet names
+    // the one of the photo shown, with a filter on an older one and without.
+    const names = (photo) => splitTag(photo.tag).map((tag) => data.artistLinks[tag]?.name ?? tag);
+    const several = placesOf(data, { categories: ["streetart"] }).filter(({ index }) => new Set(data.popups.streetart[index].photos.filter((photo) => !photo.gone).map((photo) => photo.tag)).size > 1);
+    let found;
+    for (const place of several) {
+      for (const photo of data.popups.streetart[place.index].photos) {
+        const [tag] = splitTag(photo.tag);
+        if (photo.gone || tag.toLowerCase() === "unknown" || splitTag(place.photo.tag).includes(tag)) continue;
+        const param = data.artistLinks[tag]?.slug ?? tag;
+        const route = expectedRoute(place.at, placesOf(data, { categories: ["streetart"], keep: byArtist(tagsOf(data, param)) }));
+        const step = route?.stops.findIndex((stop) => stop.place.index === place.index) ?? -1;
+        if (step >= 0) found ??= { param, place, step, photo: route.stops[step].place.photo };
+      }
+    }
+    if (!found) return console.log("     no such place on a route in the data");
+    for (const query of [`?artist=${encodeURIComponent(found.param)}`, "?show=streetart"]) {
+      const { page, start, close } = await open(where, phone, { query, at: found.place.at });
+      await start();
+      const button = page.locator(`.route-list li[data-place="${idOf(found.place)}"] button`);
+      if ((await button.count()) > 0) {
+        await button.click();
+        await page.waitForFunction(() => document.querySelector(".photo-sheet-place").textContent !== "", null, { timeout: 10000 });
+        const expected = query.startsWith("?artist") ? found.photo : found.place.photo;
+        const shown = await page.locator(".photo-sheet-who").textContent();
+        if (splitTag(expected.tag)[0].toLowerCase() !== "unknown") assert.equal(shown, names(expected).join(", "), query);
+      } else console.log(`     the place is not on the route with ${query}`);
+      await close();
+    }
+
+    const { page, start, close } = await open(where, phone);
+    await page.route(/\/(streetart|fonts)\/[^/]+\/$/, (route) => route.abort());
+    await start();
+    const before = await state(page);
+    await page.locator(".route-photo").click();
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => [document.querySelector(".photo-sheet-image").getAttribute("src"), document.querySelector(".photo-sheet-who").textContent]), [before.photo, before.name]);
+    await page.locator(".photo-sheet-close").click();
+    await close();
   });
 
   await check(`${label}: a check box makes a new route, or stops it`, async () => {
