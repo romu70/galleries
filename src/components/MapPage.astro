@@ -195,11 +195,12 @@ const data = {
           route-client.ts. Only the step is read when it changes. */}
       <div class="route-card" role="group" aria-label={t("map.route.title")} tabindex="-1" hidden>
         <button type="button" class="route-stop">{t("map.route.stop")}</button>
-        <div class="route-step" aria-live="polite" aria-atomic="true">
-          <p class="route-position"></p>
-          <div class="route-place">
-            <button type="button" class="route-photo"><img alt="" width="112" height="84" /></button>
-            <p>
+        <div class="route-now">
+          {/* Outside the step, whose text is read when it changes. */}
+          <button type="button" class="route-photo"><img alt="" width="112" height="84" /></button>
+          <div class="route-step" aria-live="polite" aria-atomic="true">
+            <p class="route-position"></p>
+            <p class="route-place">
               <span class="route-name"></span>
               <span class="route-leg"></span>
             </p>
@@ -585,6 +586,7 @@ const data = {
     position: absolute;
     top: 0;
     right: 0;
+    z-index: 1;
     min-width: 44px;
     min-height: 44px;
     padding: 0 12px;
@@ -598,12 +600,28 @@ const data = {
     cursor: pointer;
   }
 
-  .route-place {
+  .route-now {
+    position: relative;
+    margin-bottom: 12px;
+  }
+
+  .route-card .route-place {
     display: flex;
-    align-items: center;
-    gap: 12px;
+    flex-direction: column;
+    justify-content: center;
     min-height: 84px;
-    margin: 12px 0;
+    margin-top: 12px;
+    padding-left: 124px;
+  }
+
+  .route-photo[hidden] + .route-step .route-place {
+    padding-left: 0;
+  }
+
+  .route-now > .route-photo {
+    position: absolute;
+    bottom: 0;
+    left: 0;
   }
 
   .route-photo,

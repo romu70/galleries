@@ -4,6 +4,10 @@
 
 import type { PopupPhoto } from "./site-map-client";
 
+// How long after closing a tap is ignored: the second one of a double tap would
+// land on what was under the sheet, such as a link of the header.
+const QUIET_MS = 400;
+
 const marked = () => Boolean((history.state as { photoSheet?: boolean } | null)?.photoSheet);
 
 let hide: (() => void) | undefined; // set while the sheet is open
@@ -62,15 +66,46 @@ export function createPhotoSheet() {
     history.back();
   };
   close.addEventListener("click", requestClose);
-  // Above the sheet, or beside it on a wide screen.
-  layer.addEventListener("click", (event) => {
-    if (event.target === layer || event.target === strip) requestClose();
+  // Above the sheet, or beside it on a wide screen; not a drag that started in
+  // the sheet.
+  const outside = (event: Event) => event.target === layer || event.target === strip;
+  let pressedOutside = false;
+  layer.addEventListener("pointerdown", (event) => {
+    pressedOutside = outside(event);
   });
+  layer.addEventListener("click", (event) => {
+    if (pressedOutside && outside(event)) requestClose();
+  });
+  let quietUntil = 0;
+  // "mousedown" too: it would move the focus.
+  for (const type of ["mousedown", "click"]) {
+    document.addEventListener(
+      type,
+      (event) => {
+        if (performance.now() >= quietUntil) return;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      true,
+    );
+  }
+  // The screen behind does not scroll; ctrl + wheel is the browser's zoom.
+  layer.addEventListener(
+    "wheel",
+    (event) => {
+      if (!event.ctrlKey) event.preventDefault();
+    },
+    { passive: false },
+  );
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") requestClose();
   });
 
-  return (photo: PopupPhoto, name: string, opener: HTMLElement) => {
+  /**
+   * `name`: who made it, as the screen says it. It stays when `known`: a photo's
+   * page can spell an artist otherwise.
+   */
+  return (photo: PopupPhoto, { name, known }: { name: string; known: boolean }, opener: HTMLElement) => {
     if (hide) return;
     image.removeAttribute("srcset");
     image.src = photo.thumb;
@@ -83,12 +118,16 @@ export function createPhotoSheet() {
     for (const element of others) element.setAttribute("inert", "");
     layer.hidden = false;
     close.focus();
+    // With a "#…" in the address, the browser moves the focus and the scroll to
+    // it when the step is left.
+    history.replaceState(history.state, "", location.pathname + location.search);
     history.pushState({ photoSheet: true }, "");
 
     const reading = new AbortController();
     hide = () => {
       hide = undefined;
       closing = false;
+      quietUntil = performance.now() + QUIET_MS;
       reading.abort();
       layer.hidden = true;
       for (const element of others) element.removeAttribute("inert");
@@ -99,7 +138,7 @@ export function createPhotoSheet() {
       .then(async (page) => {
         place.textContent = page.place;
         label.textContent = page.label;
-        who.textContent = page.who;
+        if (!known) who.textContent = page.who;
         date.textContent = page.date;
         dated.hidden = false;
         image.alt = page.alt;

@@ -220,6 +220,10 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     fill(data.route.leg, { distance: formatDistance(metres, locale), minutes: Math.max(1, Math.round(metres / METRES_PER_MINUTE)) });
 
   const whoOf = ({ category, photo }: Stop) => whoMade(data, category, [photo]);
+  const showPhoto = (place: Stop, opener: HTMLElement) => {
+    const name = whoOf(place);
+    openPhoto(place.photo, { name, known: place.category === "streetart" && name !== data.nearby.unknownArtist }, opener);
+  };
   const photoLabel = (place: Stop) => fill(data.route.photo, { name: whoOf(place) });
 
   function drawCard() {
@@ -288,7 +292,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       photo.type = "button";
       photo.setAttribute("aria-label", photoLabel(place));
       photo.append(thumbnail(place.photo));
-      photo.addEventListener("click", () => openPhoto(place.photo, who, photo));
+      photo.addEventListener("click", () => showPhoto(place, photo));
       li.querySelector(".route-number")?.after(photo);
       li.querySelector(".nearby-count")?.prepend(categoryShape(place.category));
       return li;
@@ -376,7 +380,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   });
   photoButton.addEventListener("click", () => {
     const place = route?.stops[step]?.place;
-    if (place) openPhoto(place.photo, whoOf(place), photoButton);
+    if (place) showPhoto(place, photoButton);
   });
   previous.addEventListener("click", () => goTo(step - 1));
   next.addEventListener("click", () => goTo(step + 1));

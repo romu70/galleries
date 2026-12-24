@@ -390,9 +390,23 @@ for (const where of LOCALES) {
     const url = page.url();
     const length = await page.evaluate(() => history.length);
 
+    const doubleTap = async (x, y) => {
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(150);
+      await page.mouse.click(x, y);
+    };
+    const underneath = await page.locator("[data-switch-locale]").boundingBox();
     const ways = {
       Close: () => page.locator(".photo-sheet-close").click(),
-      "a double tap on Close": () => page.locator(".photo-sheet-close").evaluate((button) => (button.click(), button.click())),
+      "a double tap on Close": async () => {
+        const { x, y, width, height } = await page.locator(".photo-sheet-close").boundingBox();
+        await doubleTap(x + width / 2, y + height / 2);
+      },
+      // On the header's link to the other language, under the sheet.
+      "a double tap above": async () => {
+        const { x, y, width, height } = underneath;
+        await doubleTap(x + width / 2, y + height / 2);
+      },
       Escape: () => page.keyboard.press("Escape"),
       "Escape repeated": () => page.evaluate(() => [1, 2, 3].forEach(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })))),
       "a tap above": () => page.mouse.click(200, 20),
@@ -405,9 +419,10 @@ for (const where of LOCALES) {
       assert.deepEqual([now.inert, now.focus, now.url], [true, "photo-sheet-close", url], way);
       await leave();
       await until(false);
-      await page.waitForTimeout(150); // a second step back would show by now
+      await page.waitForTimeout(500); // a second step back would show by now, and taps count again
       now = await sheet();
       assert.deepEqual([now.open, now.inert, now.focus, now.url], [false, false, "route-photo", url], way);
+      // Still one step ahead, the one that was left: the map's own is current.
       assert.deepEqual([(await state(page)).step, await page.evaluate(() => history.length)], ["1", length + 1], way);
     }
 
@@ -425,10 +440,22 @@ for (const where of LOCALES) {
       assert.ok(now.date === place.photo.dateText && now.label && now.who, JSON.stringify(now));
       assert.ok(html.includes(now.src) && now.wide > 160, "the large photo");
       if (category === "streetart" && who !== data.nearby.unknownArtist) assert.equal(now.who, who);
-      await page.keyboard.press("Escape");
+      await (i % 2 === 0 ? page.keyboard.press("Escape") : page.locator(".photo-sheet-close").click());
       await until(false);
+      await page.waitForTimeout(450); // taps count again
       assert.equal(await page.evaluate((i) => document.activeElement === document.querySelectorAll(".route-list li button")[i], i), true, "focus on the photo of the list");
     }
+
+    // After "All places", and with "#…" in the address: the focus comes back.
+    await page.evaluate(() => history.replaceState(history.state, "", "#nearby"));
+    await page.locator(".route-to-list").click();
+    const first = page.locator(".route-list li button").first();
+    await first.click();
+    await until(true);
+    await page.locator(".photo-sheet-close").click();
+    await until(false);
+    await page.waitForTimeout(500);
+    assert.equal(await first.evaluate((button) => button === document.activeElement), true, "focus with #nearby in the address");
 
     // "Forward" opens nothing and leaves no empty step.
     const forward = async (when) => {
@@ -495,9 +522,11 @@ for (const where of LOCALES) {
     await page.route(/\/(streetart|fonts)\/[^/]+\/$/, (route) => route.abort());
     await start();
     const before = await state(page);
+    const failed = page.waitForEvent("requestfailed", { predicate: (request) => /\/(streetart|fonts)\//.test(request.url()), timeout: 5000 });
     await page.locator(".route-photo").click();
-    await page.waitForTimeout(300);
-    assert.deepEqual(await page.evaluate(() => [document.querySelector(".photo-sheet-image").getAttribute("src"), document.querySelector(".photo-sheet-who").textContent]), [before.photo, before.name]);
+    await failed;
+    await page.waitForTimeout(100);
+    assert.deepEqual(await page.evaluate(() => [document.querySelector(".photo-sheet-image").getAttribute("src"), ...["who", "place", "date"].map((name) => document.querySelector(`.photo-sheet-${name}`).textContent)]), [before.photo, before.name, "", ""]);
     await page.locator(".photo-sheet-close").click();
     await close();
   });
