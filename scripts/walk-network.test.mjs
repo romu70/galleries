@@ -69,8 +69,8 @@ test("a place joins the pavement as well as the road drawn next to it", () => {
 });
 
 test("a path that leads nowhere is not used, even if it is nearer", () => {
-  const island = street([[0, 52], [10, 52]]);
-  near(walkDistances([at(0, 0), at(0, 52)], [...quays, bridge, island])[0][2], 652);
+  const island = street([[0, 70], [10, 70]]);
+  near(walkDistances([at(0, 0), at(0, 70)], [...quays, bridge, island])[0][2], 670);
 });
 
 test("pairs too far apart are left out", () => {

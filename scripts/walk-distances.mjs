@@ -1,7 +1,7 @@
 // Writes src/data/walk-distances.json: the walking distances between the
 // places of the map (docs/route-plan.md, PR 1, D4, D9). Reads the content
-// files and the street data of Overture Maps; takes about a minute and needs
-// the network. On any failure the file is left as it was and the exit code is 1.
+// files and the street data of Overture Maps; takes one to two minutes and
+// needs the network. On any failure the file is left as it was and the exit code is 1.
 // Usage: npm run walk-distances
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
@@ -16,14 +16,29 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const OUTPUT = fileURLToPath(new URL("../src/data/walk-distances.json", import.meta.url));
 const BUCKET = "https://overturemaps-us-west-2.s3.amazonaws.com/";
 const FILES_AT_ONCE = 12;
+const ATTEMPTS = 3;
 
 // https://docs.overturemaps.org/attribution
 const ATTRIBUTION =
   "© OpenStreetMap contributors. Available under the Open Database License (https://www.openstreetmap.org/copyright). Data from TomTom. Through Overture Maps (https://overturemaps.org).";
 
+// A run makes hundreds of requests: one that fails is tried again.
+async function fetchAgain(url, options) {
+  for (let attempt = 1; ; attempt++) {
+    const last = attempt === ATTEMPTS;
+    try {
+      const response = await fetch(url, options);
+      if (response.ok) return response;
+      if (last || response.status < 500) throw new Error(`street data: HTTP ${response.status} for ${url}`);
+    } catch (error) {
+      if (last || error.message.startsWith("street data:")) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+  }
+}
+
 async function list(query) {
-  const response = await fetch(`${BUCKET}?list-type=2&${query}`);
-  if (!response.ok) throw new Error(`street data: HTTP ${response.status} for ${query}`);
+  const response = await fetchAgain(`${BUCKET}?list-type=2&${query}`);
   const xml = await response.text();
   if (xml.includes("<IsTruncated>true</IsTruncated>")) throw new Error(`street data: incomplete list for ${query}`);
   return xml;
@@ -49,21 +64,22 @@ async function readSegments(files, boxes) {
   const found = boxes.map(() => []);
   const queue = [...files];
   const readFile = async ({ url, byteLength }) => {
-    const file = await asyncBufferFromUrl({ url, byteLength });
+    const file = await asyncBufferFromUrl({ url, byteLength, fetch: fetchAgain });
     const metadata = await parquetMetadataAsync(file);
     let rowStart = 0;
     for (const group of metadata.row_groups) {
       const rowEnd = rowStart + Number(group.num_rows);
-      const statistics = (name) => {
+      const bound = (name, end) => {
         const column = group.columns.find((c) => c.meta_data.path_in_schema.join(".") === `bbox.${name}`);
-        if (!column?.meta_data.statistics) throw new Error(`street data: no bounds in ${url}`);
-        return column.meta_data.statistics;
+        const value = column?.meta_data.statistics?.[end];
+        if (value === undefined) throw new Error(`street data: no bounds in ${url}`);
+        return value;
       };
       const bounds = {
-        xmin: statistics("xmin").min_value,
-        xmax: statistics("xmax").max_value,
-        ymin: statistics("ymin").min_value,
-        ymax: statistics("ymax").max_value,
+        xmin: bound("xmin", "min_value"),
+        xmax: bound("xmax", "max_value"),
+        ymin: bound("ymin", "min_value"),
+        ymax: bound("ymax", "max_value"),
       };
       if (boxes.some((box) => overlaps(bounds, box))) {
         const rows = await parquetReadObjects({
@@ -150,5 +166,6 @@ async function main() {
 
 main().catch((error) => {
   console.error(`walk-distances: ${error.message}`);
-  process.exitCode = 1;
+  // Now, not when the other downloads end.
+  process.exit(1);
 });
