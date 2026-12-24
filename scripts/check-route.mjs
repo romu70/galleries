@@ -173,6 +173,8 @@ async function clearNumbers(page, count) {
     });
   });
   assert.equal(numbers.length, count);
+  const [xs, ys] = [0, 1].map((axis) => numbers.map((point) => point?.[axis] ?? 0));
+  assert.ok(Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) > 40, `the map is not framed on the route: ${numbers.join(" ")}`);
   numbers.forEach((point, i) => {
     assert.ok(point, `number ${i + 1} is not drawn`);
     const [x, y] = point;
@@ -355,9 +357,9 @@ for (const where of LOCALES) {
     await close();
   });
 
-  await check(`${label}: numbers over each other, and a phone held sideways`, async () => {
+  await check(`${label}: numbers over each other, and a small phone, or one held sideways`, async () => {
     const { stops } = expectedRoute(NANTES, all); // works a few metres apart
-    for (const size of [phone, { width: 844, height: 390 }, { width: 667, height: 375 }]) {
+    for (const size of [phone, { width: 375, height: 553 }, { width: 844, height: 390 }, { width: 667, height: 375 }]) {
       const { page, start, close } = await open(where, size);
       await start();
       const numbers = await clearNumbers(page, stops.length);

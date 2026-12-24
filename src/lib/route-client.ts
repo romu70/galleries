@@ -21,7 +21,7 @@ const FILL: Record<Category, string> = { streetart: "#f5c24c", fonts: "#c39bf5" 
 const OUTLINE = "#111111";
 const CURRENT = "#1a73e8";
 const NUMBER_SIZE = 44;
-const MIN_HEIGHT_ABOVE = 160; // px of map above the card for a route to be read
+const MIN_ROOM = 160; // px of map a route needs, above the card or beside it
 
 export interface RouteHooks {
   /** Dims the map's own pins and closes the open popup, or undoes the dimming. */
@@ -332,7 +332,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     const margin = NUMBER_SIZE / 2 + 8;
     const area = section.getBoundingClientRect();
     const covered = card.getBoundingClientRect();
-    const above = covered.top - area.top >= MIN_HEIGHT_ABOVE;
+    const above = covered.top - area.top >= MIN_ROOM || area.right - covered.right < MIN_ROOM;
     map.fitBounds(
       [
         [Math.min(...lngs), Math.min(...lats)],
