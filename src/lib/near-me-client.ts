@@ -266,7 +266,7 @@ export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapD
     const lats = points.map((p) => p[1]);
     // Clear of the zoom and locate buttons (right), the message and the
     // attribution (bottom); pins are drawn up to 18 px aside below zoom 16.
-    const bottom = attribution() + (message?.offsetHeight ?? 0) + 40;
+    const bottom = attribution() + (message?.offsetHeight ?? 0) + route.heightToCome() + 40;
     map.fitBounds(
       [
         [Math.min(...lngs), Math.min(...lats)],
@@ -307,6 +307,7 @@ export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapD
       return;
     }
     setState("waiting");
+    void route.load();
     watch = navigator.geolocation.watchPosition(onPosition, onError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   });
 

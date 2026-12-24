@@ -109,7 +109,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   const toList = find<HTMLAnchorElement>(".route-to-list");
   const list = find("#route");
 
-  // The distances, loaded at the first position.
+  // The distances, loaded when the visitor asks to be located.
   let walk: Walk | undefined;
   let loading = false;
   let failed = false;
@@ -394,6 +394,20 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
 
   return {
     isOn: () => route !== null,
+    load,
+    /**
+     * Pixels that the lines under the button can still add once the distances
+     * are there, so that the map can be framed clear of them.
+     */
+    heightToCome(): number {
+      if (!loading) return 0;
+      const before = offer.offsetHeight;
+      reason.textContent = data.route.tooFew;
+      reason.hidden = offerLeftOut.hidden = false;
+      const after = offer.offsetHeight;
+      drawOffer();
+      return after - before;
+    },
     /** The visitor has moved, or was just located. A route being walked stays as it is. */
     moved(at: LngLat, shown: ShownPlace[]) {
       here = at;
