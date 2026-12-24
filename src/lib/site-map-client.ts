@@ -104,7 +104,6 @@ function setShift(map: MapInstance, on: boolean): void {
   map.setPaintProperty("fonts-bubble", "text-translate", [fo, 0]);
 }
 
-
 // Coordinates of a point feature from a query or an event (both sources hold points only).
 function pointOf(feature: { geometry: unknown }): [number, number] {
   return (feature.geometry as { coordinates: [number, number] }).coordinates;

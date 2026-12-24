@@ -175,7 +175,7 @@ function createNearby(mapSection: HTMLElement, data: SiteMapData) {
 // D5: an own button and dot, not MapLibre's GeolocateControl (it re-centres on
 // every position and disables its button after a refusal). The dot follows
 // the position; the map is framed once, after the first position (D6).
-// Returns a function that updates the message when the pins shown change
+// Returns a function that updates the message and the list when the pins shown change
 // (toggle or filters, D15): the map does not move.
 export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapData, placesShown: () => ShownPlace[]): () => void {
   const locale = document.documentElement.lang || "en";

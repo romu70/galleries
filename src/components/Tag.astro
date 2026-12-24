@@ -1,8 +1,9 @@
 ---
 import { currentLocale, useTranslations } from "../lib/i18n";
+import { splitTag } from "../lib/artist-name.mjs";
 
 const { tag } = Astro.props;
-const artists = tag.split('+').map((a: string) => a.trim());
+const artists = splitTag(tag);
 // The "unknown" sentinel is data (plan F5): data-tag keeps it for the filter,
 // only the visible chip text follows the page language.
 const t = useTranslations(currentLocale(Astro.currentLocale));
