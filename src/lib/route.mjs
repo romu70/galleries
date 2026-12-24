@@ -99,8 +99,10 @@ export function estimate(a, b) {
  * minutes at each included, or null with fewer than 3 places. The same input
  * gives the same route.
  *
- * Adds the place that lengthens the loop least, uncrosses the loop, and
- * repeats while it fits.
+ * From a first place, adds the one that lengthens the loop least, uncrosses
+ * the loop, and repeats while it fits. The first place is the nearest; if that
+ * leads to fewer than 3, the next nearest is tried, and so on: the nearest can
+ * be cut off from the others by a river.
  * @template {import("./route.mjs").RoutePlace} P
  * @param {[number, number]} start [lon, lat]
  * @param {P[]} places
@@ -118,26 +120,35 @@ export function suggestRoute(start, places, walk) {
   const lengthOf = (loop) => loop.slice(1).reduce((sum, place, i) => sum + leg(loop[i], place), 0);
   const minutesOf = (loop) => lengthOf(loop) / METRES_PER_MINUTE + (loop.length - 2) * MINUTES_PER_PLACE;
 
-  let loop = [null, null];
-  const left = new Set(places);
-  for (;;) {
-    let best = null;
-    for (const place of left) {
-      for (let i = 1; i < loop.length; i++) {
-        const extra = leg(loop[i - 1], place) + leg(place, loop[i]) - leg(loop[i - 1], loop[i]);
-        if (best === null || extra < best.extra) best = { extra, place, i };
+  const loopFrom = (first) => {
+    let loop = [null, first, null];
+    const left = new Set(places);
+    left.delete(first);
+    for (;;) {
+      let best = null;
+      for (const place of left) {
+        for (let i = 1; i < loop.length; i++) {
+          const extra = leg(loop[i - 1], place) + leg(place, loop[i]) - leg(loop[i - 1], loop[i]);
+          if (best === null || extra < best.extra) best = { extra, place, i };
+        }
       }
+      if (best === null) return loop;
+      const longer = uncross([...loop.slice(0, best.i), best.place, ...loop.slice(best.i)], leg);
+      if (!(minutesOf(longer) <= ROUTE_MINUTES)) return loop;
+      loop = longer;
+      left.delete(best.place);
     }
-    if (best === null) break;
-    const longer = uncross([...loop.slice(0, best.i), best.place, ...loop.slice(best.i)], leg);
-    if (!(minutesOf(longer) <= ROUTE_MINUTES)) break;
-    loop = longer;
-    left.delete(best.place);
-  }
+  };
 
-  const stops = loop.slice(1, -1).map((place, i) => ({ place, metres: leg(loop[i], place) }));
-  if (stops.length < MIN_PLACES) return null;
-  return { stops, back: leg(loop.at(-2), null), metres: lengthOf(loop), minutes: minutesOf(loop) };
+  const nearestFirst = [...places].sort((a, b) => fromStart.get(a) - fromStart.get(b));
+  for (const first of nearestFirst) {
+    if (minutesOf([null, first, null]) > ROUTE_MINUTES) return null;
+    const loop = loopFrom(first);
+    if (loop.length - 2 < MIN_PLACES) continue;
+    const stops = loop.slice(1, -1).map((place, i) => ({ place, metres: leg(loop[i], place) }));
+    return { stops, back: leg(loop.at(-2), null), metres: lengthOf(loop), minutes: minutesOf(loop) };
+  }
+  return null;
 }
 
 // Reverses a part of the loop as long as that shortens it (2-opt).

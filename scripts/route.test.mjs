@@ -104,6 +104,12 @@ test("two places too far apart on foot are not walked one after the other", () =
   assert.ok(Number.isFinite(route.metres));
 });
 
+test("a nearest place cut off from the others does not prevent a route", () => {
+  const places = [place(0, 30, 0), place(1, -60, 0), place(2, -80, 0), place(3, -100, 0)];
+  const walk = (a, b) => (a.index === 0 || b.index === 0 ? Infinity : estimated(a, b));
+  assert.deepEqual(order(suggestRoute(lngLat(0, 0), places, walk)).sort(), [1, 2, 3]);
+});
+
 // Nantes and Rezé as they were on 2026-12-24, so that new photos do not change
 // the result.
 test("100 starts in Nantes: at most 30 minutes, no place twice, the same each time", () => {
@@ -112,7 +118,12 @@ test("100 starts in Nantes: at most 30 minutes, no place twice, the same each ti
   const shown = places.map(({ category, lat, lon }, row) => ({ category, index: recorded[category].push(row) - 1, at: [lon, lat] }));
   const walk = walkBetween({ recorded, distances });
 
+  const legsOf = (stops, start) => {
+    const metres = (a, b) => (a === null || b === null ? estimate(start, (a ?? b).at) : walk(a, b));
+    return stops.concat(null).reduce((sum, stop, i) => sum + metres(stops[i - 1] ?? null, stop), 0);
+  };
   let found = 0;
+  let stopsInAll = 0;
   for (let i = 0; i < 100; i++) {
     // Around each third place or so, up to 300 m away.
     const [lon, lat] = shown[(i * 3) % shown.length].at;
@@ -124,7 +135,18 @@ test("100 starts in Nantes: at most 30 minutes, no place twice, the same each ti
     found++;
     assert.ok(route.minutes <= ROUTE_MINUTES, `start ${i}: ${route.minutes} min`);
     assert.ok(route.stops.length >= MIN_PLACES);
-    assert.equal(new Set(route.stops.map((stop) => stop.place)).size, route.stops.length);
+    const stops = route.stops.map((stop) => stop.place);
+    assert.equal(new Set(stops).size, stops.length);
+    stopsInAll += stops.length;
+    assert.ok(Math.abs(legsOf(stops, start) - route.metres) < 0.01);
+    // The loop does not cross itself: no part of it is shorter reversed.
+    for (let from = 0; from < stops.length; from++) {
+      for (let to = from + 2; to <= stops.length; to++) {
+        const reversed = [...stops.slice(0, from), ...stops.slice(from, to).reverse(), ...stops.slice(to)];
+        assert.ok(legsOf(reversed, start) >= route.metres - 0.02, `start ${i}: shorter with ${from}-${to} reversed`);
+      }
+    }
   }
-  assert.ok(found >= 80, `${found} routes for 100 starts`);
+  // Exact, as the places are frozen: a lower number is a poorer route.
+  assert.deepEqual({ found, stopsInAll }, { found: 94, stopsInAll: 621 });
 });
