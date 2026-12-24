@@ -42,7 +42,7 @@ export interface SiteMapData {
   // Phase 2 PR 3: tag value → visible artist (Gallery.astro's map) and strings.
   artistLinks: Record<string, { slug: string; name: string }>;
   // Suggested route (docs/route-plan.md, Q2).
-  route: Record<"tooFew" | "failed" | "stopped" | "position" | "end" | "leg" | "directions" | "all" | "back" | "summary", string>;
+  route: Record<"tooFew" | "failed" | "stopped" | "position" | "end" | "leg" | "directions" | "all" | "back" | "summary" | "pins", string>;
   filter: {
     artist: string;
     search: string;

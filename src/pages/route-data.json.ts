@@ -3,6 +3,7 @@
 // of this build. Same pins in the same order as MapPage.astro.
 import { getCollection } from "astro:content";
 import walkDistances from "../data/walk-distances.json";
+import { pinsVersion } from "../lib/pins-version";
 import { matchPlaces, type RouteData } from "../lib/route.mjs";
 import { buildSiteMapPins } from "../lib/site-map.mjs";
 
@@ -15,6 +16,7 @@ export async function GET() {
   const { attribution, places, distances } = walkDistances;
   const data: RouteData = {
     attribution,
+    pins: pinsVersion(pins),
     recorded: {
       streetart: matchPlaces(pins.streetart, places, "streetart"),
       fonts: matchPlaces(pins.fonts, places, "fonts"),

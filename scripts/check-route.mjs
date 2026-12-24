@@ -13,8 +13,10 @@
 // - a move of 100 m, and the location turned off, keep the route; a refused
 //   location shows in the card; a filter then stops it with its message;
 // - a check box makes a new route among what is shown, or stops the route;
+// - a tap on the current number, over others, stays on it; other pins do not
+//   react during a route; a phone held sideways frames the route too;
 // - fewer than 3 places, painted-over works (D14, D15) and unreachable
-//   distances disable the button, with the reason;
+//   distances, or those of another version of the map, disable the button, with the reason;
 // - no request holds the coordinates; no horizontal scroll; targets of 44 px;
 //   /route-data.json is under 40 KB gzip.
 // The map's style and tiles are replaced by an empty style: these checks are
@@ -155,10 +157,30 @@ const idle = async (page) => {
 };
 const drawnNumbers = async (page) => (await page.evaluate(() => document.getElementById("site-map").dataset.routeDrawn)).split(" ").map((p) => (p === "-" ? null : p.split(",").map(Number)));
 
+// Where the numbers are drawn: all of them, in view, clear of the card and the
+// buttons.
+async function clearNumbers(page, count) {
+  const numbers = await drawnNumbers(page);
+  const boxes = await page.evaluate(() => {
+    const map = document.querySelector(".site-map-canvas").getBoundingClientRect();
+    return [".route-card", ".maplibregl-ctrl-top-right"].map((s) => {
+      const r = document.querySelector(s).getBoundingClientRect();
+      return { s, left: r.left - map.left, right: r.right - map.left, top: r.top - map.top, bottom: r.bottom - map.top };
+    });
+  });
+  assert.equal(numbers.length, count);
+  numbers.forEach((point, i) => {
+    assert.ok(point, `number ${i + 1} is not drawn`);
+    const [x, y] = point;
+    for (const box of boxes) assert.ok(!(x + 14 > box.left && x - 14 < box.right && y + 14 > box.top && y - 14 < box.bottom), `number ${i + 1} at ${x},${y} is under ${box.s}`);
+  });
+  return numbers;
+}
+
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 
 // One page on the map, located at `at` when it is given.
-async function open({ locale, prefix }, size, { query = "", at = NANTES, distances = true, userAgent } = {}) {
+async function open({ locale, prefix }, size, { query = "", at = NANTES, distances = true, stale = false, userAgent } = {}) {
   const [longitude, latitude] = at;
   const context = await browser.newContext({ viewport: size, permissions: ["geolocation"], geolocation: { longitude, latitude, accuracy: 20 }, locale, reducedMotion: "reduce", ...(userAgent ? { userAgent } : {}) });
   const requests = [];
@@ -167,7 +189,7 @@ async function open({ locale, prefix }, size, { query = "", at = NANTES, distanc
     route.request().url().includes("/styles/") ? route.fulfill({ json: EMPTY_STYLE }) : route.fulfill({ status: 200, body: "" }),
   );
   await context.route(/rsms\.me/, (route) => route.abort());
-  if (!distances) await context.route(/route-data\.json/, (route) => route.abort());
+  if (!distances) await context.route(/route-data\.json/, (route) => (stale ? route.fulfill({ json: { ...JSON.parse(routeData), pins: "other" } }) : route.abort()));
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -239,21 +261,7 @@ for (const where of LOCALES) {
       assert.equal(now.focus, "route-card");
       assert.equal(now.summary.includes(String(Math.round(expected.minutes))), true);
 
-      // Every number drawn, in view, clear of the card and the buttons.
-      const numbers = await drawnNumbers(page);
-      const boxes = await page.evaluate(() => {
-        const map = document.querySelector(".site-map-canvas").getBoundingClientRect();
-        return [".route-card", ".maplibregl-ctrl-top-right"].map((s) => {
-          const r = document.querySelector(s).getBoundingClientRect();
-          return { s, left: r.left - map.left, right: r.right - map.left, top: r.top - map.top, bottom: r.bottom - map.top };
-        });
-      });
-      assert.equal(numbers.length, expected.stops.length);
-      numbers.forEach((point, i) => {
-        assert.ok(point, `number ${i + 1} is not drawn`);
-        const [x, y] = point;
-        for (const box of boxes) assert.ok(!(x + 14 > box.left && x - 14 < box.right && y + 14 > box.top && y - 14 < box.bottom), `number ${i + 1} at ${x},${y} is under ${box.s}`);
-      });
+      const numbers = await clearNumbers(page, expected.stops.length);
 
       // Each step, then the way back.
       const small = await page.locator(".route-card :is(button, a), .route-list a").evaluateAll((elements) => elements.map((e) => [e.className || e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44).map(([n, r]) => `${n} ${r.width}x${r.height}`));
@@ -334,7 +342,29 @@ for (const where of LOCALES) {
     await page.locator(".site-map-popup").waitFor({ timeout: 5000 });
     await start();
     assert.equal((await state(page)).popup, false);
+    const [, x2, y2] = (await page.evaluate(() => document.getElementById("site-map").dataset.pinStreetart)).split(",").map(Number);
+    await page.mouse.click(map.x + x2, map.y + y2);
+    await idle(page);
+    assert.equal((await state(page)).popup, false, "a pin opens its popup during a route");
     await close();
+  });
+
+  await check(`${label}: numbers over each other, and a phone held sideways`, async () => {
+    const { stops } = expectedRoute(NANTES, all); // works a few metres apart
+    for (const size of [phone, { width: 844, height: 390 }, { width: 667, height: 375 }]) {
+      const { page, start, close } = await open(where, size);
+      await start();
+      const numbers = await clearNumbers(page, stops.length);
+      const map = await page.locator(".site-map-canvas").boundingBox();
+      for (const [i, [x, y]] of size === phone ? numbers.entries() : []) {
+        await page.waitForFunction((step) => document.getElementById("site-map").dataset.routeStep === step, String(i), { timeout: 10000 });
+        await page.mouse.click(map.x + x, map.y + y);
+        // MapLibre reports a tap in the same task; the step is then read.
+        assert.equal((await state(page)).step, String(i), `${size.width}px: a tap on the current number ${i + 1} leaves it`);
+        await page.locator(".route-next").click();
+      }
+      await close();
+    }
   });
 
   await check(`${label}: a check box makes a new route, or stops it`, async () => {
@@ -423,6 +453,9 @@ for (const where of LOCALES) {
     const now = await state(page);
     assert.deepEqual([now.suggest, now.reason], [false, words.failed]);
     await close();
+    const old = await open(where, phone, { distances: false, stale: true });
+    assert.equal((await state(old.page)).reason, words.failed, "distances of another version");
+    await old.close();
   });
 }
 

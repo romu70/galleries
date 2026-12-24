@@ -11,6 +11,7 @@ import Page from "../layouts/Page.astro";
 import Symbols from "./Symbols.astro";
 import { getArtistLinksByTag, getVisibleArtists } from "../lib/artists";
 import { buildHaystack } from "../lib/gallery-search.mjs";
+import { pinsVersion } from "../lib/pins-version";
 import { paintedOver } from "../lib/route.mjs";
 import { buildSiteMapPins, siteBounds, toFeatureCollection } from "../lib/site-map.mjs";
 import { currentLocale, useTranslations } from "../lib/i18n";
@@ -103,6 +104,7 @@ const data = {
   },
   // Suggested route (docs/route-plan.md, Q2): what the client fills in.
   route: {
+    pins: pinsVersion(pins),
     tooFew: t("map.route.tooFew"),
     failed: t("map.route.failed"),
     stopped: t("map.route.stopped"),
@@ -514,7 +516,7 @@ const data = {
   }
 
   .route-suggest,
-  .route-next {
+  .route-controls > .route-next {
     background: #fff;
     color: #1f1f1f;
   }

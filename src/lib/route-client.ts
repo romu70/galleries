@@ -20,6 +20,7 @@ const FILL: Record<Category, string> = { streetart: "#f5c24c", fonts: "#c39bf5" 
 const OUTLINE = "#111111";
 const CURRENT = "#1a73e8";
 const NUMBER_SIZE = 44;
+const MIN_HEIGHT_ABOVE = 160; // px of map above the card for a route to be read
 
 export interface RouteHooks {
   /** Dims the map's own pins and closes the open popup, or undoes the dimming. */
@@ -110,7 +111,8 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
 
   // The distances, loaded at the first position.
   let walk: Walk | undefined;
-  let loading: "no" | "yes" | "failed" = "no";
+  let loading = false;
+  let failed = false;
   // What the map last showed around the visitor.
   let here: LngLat | undefined;
   let places: ShownPlace[] = [];
@@ -149,17 +151,20 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   const source = (id: string) => map.getSource<import("maplibre-gl").GeoJSONSource>(id);
 
   const load = async () => {
-    if (walk || loading === "yes") return;
-    loading = "yes";
+    if (walk || loading) return;
+    loading = true;
     try {
-      const response = await fetch(DATA_URL);
+      const response = await fetch(`${DATA_URL}?pins=${data.route.pins}`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      walk = walkBetween((await response.json()) as RouteData);
-      loading = "no";
+      const distances = (await response.json()) as RouteData;
+      // The site was updated since this screen was opened: other pins.
+      if (distances.pins !== data.route.pins) throw new Error("distances of another version of the map");
+      walk = walkBetween(distances);
     } catch (error) {
       console.warn("[route] distances not loaded:", error);
-      loading = "failed";
+      failed = true;
     }
+    loading = false;
     if (!route) drawOffer();
   };
 
@@ -178,7 +183,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     suggestion = here && walk ? suggestRoute(here, stillThere(), walk) : null;
     offer.hidden = !here;
     suggest.disabled = !suggestion;
-    const why = suggestion || !here ? "" : loading === "failed" ? data.route.failed : walk ? data.route.tooFew : "";
+    const why = suggestion || !here ? "" : walk ? data.route.tooFew : failed ? data.route.failed : "";
     reason.textContent = why;
     reason.hidden = why === "";
     offerLeftOut.hidden = !walk || !someLeftOut();
@@ -190,6 +195,8 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     source("route-line")?.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } });
     source("route-places")?.setData({
       type: "FeatureCollection",
+      // In drawing order, the current place last: a tap answers with the last
+      // feature first, whatever the layer's sort key.
       features: stops.map(({ place }, i) => {
         const current = i === step;
         const icon = `route-${place.category}-${i + 1}${current ? "-current" : ""}`;
@@ -202,7 +209,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
           properties: { stop: i, icon, order: current ? stops.length : stops.length - 1 - i },
           geometry: { type: "Point" as const, coordinates: place.at },
         };
-      }),
+      }).sort((a, b) => a.properties.order - b.properties.order),
     });
   }
 
@@ -297,13 +304,17 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     frame();
   }
 
-  // Once per route, above the card and clear of the buttons at the right.
+  // Once per route, clear of the buttons at the right and above the card, or
+  // beside it on a phone held sideways, where nothing is left above.
   function frame() {
     if (!route || !start) return;
     const points = [start, ...route.stops.map(({ place }) => place.at)];
     const lngs = points.map((point) => point[0]);
     const lats = points.map((point) => point[1]);
-    const half = NUMBER_SIZE / 2;
+    const margin = NUMBER_SIZE / 2 + 8;
+    const area = section.getBoundingClientRect();
+    const covered = card.getBoundingClientRect();
+    const above = covered.top - area.top >= MIN_HEIGHT_ABOVE;
     map.fitBounds(
       [
         [Math.min(...lngs), Math.min(...lats)],
@@ -311,10 +322,10 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       ],
       {
         padding: {
-          top: half + 8,
-          right: half + 48,
-          bottom: section.getBoundingClientRect().bottom - card.getBoundingClientRect().top + half + 8,
-          left: half + 8,
+          top: margin,
+          right: margin + 40,
+          bottom: margin + (above ? area.bottom - covered.top : 0),
+          left: margin + (above ? 0 : covered.right - area.left),
         },
         maxZoom: MAX_ZOOM_ON_OPEN,
         duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 800,
@@ -369,8 +380,9 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     if (!route) return;
     map.getCanvas().style.cursor = map.queryRenderedFeatures(event.point, { layers: ["route-place"] }).length > 0 ? "pointer" : "";
   });
-  // For check-route.mjs, on each idle: where each number is drawn.
+  // For check-route.mjs, on each idle: the step drawn, where each number is.
   map.on("idle", () => {
+    section.dataset.routeStep = String(step);
     section.dataset.routeDrawn = (route?.stops ?? [])
       .map(({ place }, i) => {
         const { x, y } = map.project(place.at);
