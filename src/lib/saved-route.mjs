@@ -11,10 +11,13 @@ const FILTERS = ["artist", "q", "show"];
 const isText = (value) => typeof value === "string";
 const isWork = (work) => Array.isArray(work) && work.length === 2 && work.every(isText);
 
-/** The filters in the address of the map, as it writes them; null when off. */
+/** The filters in the address of the map; null when off. */
 export function filtersOf(search) {
   const params = new URLSearchParams(search);
-  return Object.fromEntries(FILTERS.map((name) => [name, params.get(name)]));
+  const filters = Object.fromEntries(FILTERS.map((name) => [name, params.get(name)]));
+  // The map ignores any other value, and takes it out of the address.
+  if (!["streetart", "fonts"].includes(filters.show)) filters.show = null;
+  return filters;
 }
 
 /** The address part that brings those filters back: "?artist=ador", or "". */

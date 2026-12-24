@@ -7,7 +7,7 @@ import { MAX_ZOOM_ON_OPEN, type MapInstance } from "./map-loader";
 import { createPhotoSheet } from "./photo-sheet";
 import { categoryShape, formatDistance, thumbnail, whoMade } from "./place-text";
 import { estimate, METRES_PER_MINUTE, suggestRoute, walkBetween, type Route, type RouteData, type RoutePlace } from "./route.mjs";
-import { eraseSaved, filtersOf, readSaved, resume, searchOf, writeSaved } from "./saved-route.mjs";
+import { eraseSaved, filtersOf, KEEP_MS, readSaved, resume, searchOf, writeSaved } from "./saved-route.mjs";
 import type { Category, PopupPhoto, ShownPlace, SiteMapData } from "./site-map-client";
 import type { LngLat } from "./site-map.mjs";
 
@@ -128,6 +128,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   let walk: Walk | undefined;
   let loading = false;
   let failed = false;
+  let filteredWhileLoading = false;
   // What the map last showed around the visitor.
   let here: LngLat | undefined;
   let places: ShownPlace[] = [];
@@ -180,6 +181,11 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       failed = true;
     }
     loading = false;
+    if (filteredWhileLoading) {
+      filteredWhileLoading = false;
+      filtered(places);
+      return;
+    }
     if (route) measure();
     else drawOffer();
   };
@@ -323,12 +329,16 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   }
 
   const photoId = (photo: PopupPhoto) => photo.url.split("/").filter(Boolean).at(-1) ?? "";
+  // The time of the last step: the route is kept 3 hours from it.
+  let steppedAt = 0;
   const save = () => {
+    steppedAt = Date.now();
     if (route) writeSaved(route.stops.map(({ place }) => [place.category, photoId(place.photo)]), step);
   };
 
   // The route kept on the device, when the map has its filters (D13). With
-  // others, a link opens the map with those of the route.
+  // others, a link opens the map with those of the route. Called once the card
+  // has its place on the map, as the framing goes around it.
   function bringBack() {
     const saved = readSaved();
     if (!saved) return;
@@ -351,6 +361,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       eraseSaved();
       return;
     }
+    steppedAt = saved.time;
     show({ stops: found.stops.map(({ place: { category, index, at }, photo }) => ({ place: { category, index, at, photo } })) }, found.step);
     void load();
   }
@@ -376,7 +387,6 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   function show(walked: Walked, at = 0) {
     route = walked;
     step = at;
-    save();
     continuedItem.hidden = true;
     notice.hidden = true;
     section.dataset.route = "on";
@@ -444,6 +454,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   suggest.addEventListener("click", () => {
     if (!suggestion || !here) return;
     show({ ...suggestion, start: here });
+    save();
     card.focus({ preventScroll: true });
   });
   photoButton.addEventListener("click", () => {
@@ -482,9 +493,38 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       .join(" ");
   });
 
-  bringBack();
+  /**
+   * A check box or a filter changed what the map shows (D6): a new route from
+   * where the visitor is, or none. Returns the message to show when a route
+   * stops because the position is not known.
+   */
+  function filtered(shown: ShownPlace[]): string | undefined {
+    places = shown;
+    drawOffer();
+    if (!route) return undefined;
+    if (suggestion && here) {
+      show({ ...suggestion, start: here });
+      save();
+      return undefined;
+    }
+    // A route brought back while its distances load: decided once they are here.
+    if (here && loading) {
+      filteredWhileLoading = true;
+      return undefined;
+    }
+    stop();
+    return here ? undefined : data.route.stopped;
+  }
+
+  // An app left open for hours: the route ends as it would on opening the map.
+  const expire = () => {
+    if (route && Date.now() - steppedAt >= KEEP_MS) stop();
+  };
+  document.addEventListener("visibilitychange", expire);
+  window.addEventListener("pageshow", expire);
 
   return {
+    bringBack,
     isOn: () => route !== null,
     load,
     /**
@@ -509,22 +549,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       if (route) measure();
       else drawOffer();
     },
-    /**
-     * A check box or a filter changed what the map shows (D6): a new route from
-     * where the visitor is, or none. Returns the message to show when a route
-     * stops because the position is not known.
-     */
-    filtered(shown: ShownPlace[]): string | undefined {
-      places = shown;
-      drawOffer();
-      if (!route) return undefined;
-      if (suggestion && here) {
-        show({ ...suggestion, start: here });
-        return undefined;
-      }
-      stop();
-      return here ? undefined : data.route.stopped;
-    },
+    filtered,
     /** The position is no longer known; `message` says why when it was refused. */
     lost(message?: string) {
       here = undefined;

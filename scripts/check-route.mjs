@@ -50,6 +50,8 @@ const NANTES = [-1.5536, 47.2184];
 const SIZES = [
   { width: 390, height: 800 },
   { width: 1440, height: 900 },
+  // A browser that refuses storage: nothing else changes.
+  { width: 390, height: 800, storage: false },
 ];
 const LOCALES = [
   { locale: "en", prefix: "" },
@@ -192,7 +194,7 @@ const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePa
 // One page on the map, located at `at` when it is given.
 async function open({ locale, prefix }, size, { query = "", at = NANTES, distances = true, stale = false, storage = true, userAgent } = {}) {
   const [longitude, latitude] = at;
-  const context = await browser.newContext({ viewport: size, permissions: ["geolocation"], geolocation: { longitude, latitude, accuracy: 20 }, locale, reducedMotion: "reduce", ...(userAgent ? { userAgent } : {}) });
+  const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, permissions: ["geolocation"], geolocation: { longitude, latitude, accuracy: 20 }, locale, reducedMotion: "reduce", ...(userAgent ? { userAgent } : {}) });
   const requests = [];
   context.on("request", (request) => requests.push(request.url()));
   await context.route(/tiles\.openfreemap\.org/, (route) =>
@@ -260,12 +262,13 @@ for (const where of LOCALES) {
   const words = data.route;
 
   for (const size of SIZES) {
-    const label = `${where.locale} ${size.width}px`;
+    const { storage = true } = size;
+    const label = `${where.locale} ${size.width}px${storage ? "" : " without storage"}`;
 
     await check(`${label}: the route, step by step`, async () => {
       const { at, expected, apart } = spreadRoute(all);
       const moved = [at[0], at[1] + 0.0009]; // 100 m north
-      const { page, moveTo, locate, start, close } = await open(where, size, { at });
+      const { page, moveTo, locate, start, close } = await open(where, size, { at, storage });
       let now = await state(page);
       assert.equal(now.suggest, true);
       assert.equal(now.reason, null);
@@ -387,8 +390,9 @@ for (const where of LOCALES) {
     }
   });
 
+  // In one of the languages, with a browser that refuses storage.
   await check(`${label}: the photo sheet`, async () => {
-    const { page, start, close } = await open(where, phone);
+    const { page, start, close } = await open(where, phone, { storage: where.locale === "en" });
     const sheet = () =>
       page.evaluate(() => {
         const layer = document.querySelector(".photo-sheet");
@@ -547,7 +551,7 @@ for (const where of LOCALES) {
 
   await check(`${label}: the route is continued`, async () => {
     const other = LOCALES.find((l) => l !== where);
-    const { page, context, moveTo, locate, start, close } = await open(where, phone);
+    const { page, locate, start, close } = await open(where, phone);
     const ready = async () => {
       await page.waitForFunction(() => document.getElementById("site-map")?.dataset.state === "ready", null, { timeout: 30000 });
       await idle(page);
@@ -573,7 +577,8 @@ for (const where of LOCALES) {
     assert.equal(now.position, words2.positionOnly.replace("{n}", 3).replace("{count}", now.list.length));
     assert.equal(now.summary, words2.summaryOnly.replace("{count}", now.list.length));
     await page.waitForFunction(() => document.querySelector(".route-leg").textContent !== "", null, { timeout: 5000 });
-    assert.equal((await drawnNumbers(page)).every(Boolean), true, "every number in view");
+    await clearNumbers(page, now.list.length);
+    assert.equal(await page.evaluate(() => localStorage.getItem("route")), text, "opening the map does not count as a step");
     // To the last work, which is the last step.
     for (let i = 3; i < now.list.length; i++) await page.locator(".route-next").click();
     now = await state(page);
@@ -645,6 +650,26 @@ for (const where of LOCALES) {
     await ready();
     assert.deepEqual([(await state(page)).card, await page.evaluate(() => localStorage.getItem("route"))], [false, null]);
 
+    // A map left open: checked when the app comes back into view.
+    await page.evaluate((text) => localStorage.setItem("route", JSON.stringify({ ...JSON.parse(text), time: Date.now() - 2.9 * 3600_000 })), text);
+    await page.setViewportSize({ width: 375, height: 553 });
+    await page.reload();
+    await ready();
+    assert.equal((await state(page)).card, true);
+    await clearNumbers(page, walked.list.length); // framed on a small phone too
+    const back = (minutes) =>
+      page.evaluate((minutes) => {
+        const now = Date.now;
+        Date.now = () => now() + minutes * 60_000;
+        document.dispatchEvent(new Event("visibilitychange"));
+        Date.now = now;
+      }, minutes);
+    await back(5);
+    assert.equal((await state(page)).card, true, "2 h 59");
+    await back(7);
+    assert.deepEqual([(await state(page)).card, await page.evaluate(() => localStorage.getItem("route"))], [false, null], "3 h 01");
+    await page.setViewportSize(phone);
+
     // Works no longer on the site: fewer than 3 left.
     await page.evaluate((text) => {
       const saved = JSON.parse(text);
@@ -656,18 +681,7 @@ for (const where of LOCALES) {
     await close();
   });
 
-  await check(`${label}: without storage, and without distances for a kept route`, async () => {
-    const { page, start, close } = await open(where, phone, { storage: false });
-    await start();
-    await page.locator(".route-next").click();
-    assert.equal((await state(page)).step, "1");
-    await page.locator(".route-photo").click();
-    await page.locator(".photo-sheet-close").click();
-    await page.waitForTimeout(450); // taps count again
-    await page.locator(".route-stop").click();
-    assert.equal((await state(page)).card, false);
-    await close();
-
+  await check(`${label}: a kept route without distances, and a filter while they load`, async () => {
     const kept = await open(where, phone);
     await kept.start();
     await kept.context.route(/route-data\.json/, (route) => route.abort());
@@ -678,6 +692,25 @@ for (const where of LOCALES) {
     await kept.page.locator(".route-next").click();
     const now = await state(kept.page);
     assert.deepEqual([now.card, now.list, now.leg], [true, list, ""]);
+
+    // The distances slow to come: the filter's route shows once they are here.
+    await kept.context.unroute(/route-data\.json/);
+    let arrive;
+    const wait = new Promise((resolve) => (arrive = resolve));
+    await kept.context.route(/route-data\.json/, async (route) => {
+      await wait;
+      await route.continue();
+    });
+    await kept.page.reload();
+    await kept.page.waitForFunction(() => document.getElementById("site-map").dataset.state === "ready", null, { timeout: 30000 });
+    await kept.locate.click();
+    await kept.page.waitForFunction(() => document.getElementById("site-map").dataset.locate === "on", null, { timeout: 20000 });
+    await kept.page.locator('input[data-category="fonts"]').click();
+    assert.equal((await state(kept.page)).card, true, "the route stays while the distances load");
+    arrive();
+    const streetart = idsOf(expectedRoute(NANTES, placesOf(data, { categories: ["streetart"] })));
+    await kept.page.waitForFunction((count) => document.querySelectorAll(".route-list li[data-place]").length === count, streetart.length, { timeout: 5000 });
+    assert.deepEqual((await state(kept.page)).list, streetart);
     await kept.close();
   });
 

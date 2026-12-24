@@ -179,6 +179,7 @@ test("an unreadable kept route is refused", () => {
 test("the filters go to the address and back", () => {
   for (const search of ["", "?artist=ador", "?q=a+b%26c", "?artist=ador&q=x&show=fonts"]) assert.equal(searchOf(filtersOf(search)), search);
   assert.equal(searchOf(filtersOf("?utm=1&show=fonts")), "?show=fonts");
+  assert.equal(searchOf(filtersOf("?show=bad")), "");
 });
 
 test("the kept works are found again, by category and id", () => {
