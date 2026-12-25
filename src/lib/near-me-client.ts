@@ -311,6 +311,9 @@ export function addNearMe(map: MapInstance, section: HTMLElement, data: SiteMapD
     watch = navigator.geolocation.watchPosition(onPosition, onError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
   });
 
+  place();
+  route.bringBack();
+
   return () => {
     if (framed) refresh();
     const stopped = route.filtered(placesShown());

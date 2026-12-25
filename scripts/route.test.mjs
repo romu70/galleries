@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { estimate, matchPlaces, METRES_PER_MINUTE, MIN_PLACES, MINUTES_PER_PLACE, paintedOver, ROUTE_MINUTES, suggestRoute, walkBetween } from "../src/lib/route.mjs";
+import { filtersOf, KEEP_MS, parseSaved, resume, searchOf } from "../src/lib/saved-route.mjs";
 
 // Metres east and north of (0, 0).
 const METRES_PER_DEGREE = 111_195;
@@ -149,4 +150,66 @@ test("100 starts in Nantes: at most 30 minutes, no place twice, the same each ti
   }
   // Exact, as the places are frozen: a lower number is a poorer route.
   assert.deepEqual({ found, stopsInAll }, { found: 94, stopsInAll: 621 });
+});
+
+// --- The route kept on the device (D12, PR 5)
+
+const NOW = Date.parse("2026-12-24T12:00:00Z");
+const kept = { works: [["streetart", "a"], ["fonts", "a"], ["streetart", "b"], ["streetart", "c"]], step: 1, filters: { artist: null, q: null, show: null }, time: NOW };
+// One place per list of photo ids; "!" marks a work painted over.
+const spots = (category, ...lists) => lists.map((ids) => ({ category, photos: ids.map((id) => (id.startsWith("!") ? { id: id.slice(1), gone: true } : { id })) }));
+const resumed = (places, saved = kept) => {
+  const found = resume(saved, places);
+  return found && [found.stops.map(({ place, photo }) => `${place.category} ${photo.id}`), found.step];
+};
+
+test("a kept route is read back for 3 hours after its last step", () => {
+  assert.deepEqual(parseSaved(JSON.stringify(kept), NOW), kept);
+  assert.deepEqual(parseSaved(JSON.stringify(kept), NOW + KEEP_MS - 1), kept);
+  assert.equal(parseSaved(JSON.stringify(kept), NOW + KEEP_MS), null);
+  assert.equal(parseSaved(JSON.stringify(kept), NOW - 1), null, "a time to come");
+});
+
+test("an unreadable kept route is refused", () => {
+  const without = (changes) => JSON.stringify({ ...kept, ...changes });
+  for (const text of ["", "{", "null", "[]", "3", without({ works: "a" }), without({ works: kept.works.slice(0, 2) }), without({ works: [...kept.works, ["streetart"]] }), without({ works: [...kept.works, ["streetart", 3]] }), without({ step: -1 }), without({ step: "1" }), without({ filters: undefined }), without({ filters: { artist: 3, q: null, show: null } }), without({ time: null })])
+    assert.equal(parseSaved(text, NOW), null, text);
+});
+
+test("the filters go to the address and back", () => {
+  for (const search of ["", "?artist=ador", "?q=a+b%26c", "?artist=ador&q=x&show=fonts"]) assert.equal(searchOf(filtersOf(search)), search);
+  assert.equal(searchOf(filtersOf("?utm=1&show=fonts")), "?show=fonts");
+  assert.equal(searchOf(filtersOf("?show=bad")), "");
+});
+
+test("the kept works are found again, by category and id", () => {
+  const all = [...spots("streetart", ["c"], ["b"], ["a"]), ...spots("fonts", ["b"], ["a"])];
+  assert.deepEqual(resumed(all), [["streetart a", "fonts a", "streetart b", "streetart c"], 1]);
+});
+
+test("a photo added to a place since does not replace the kept one", () => {
+  const all = [...spots("streetart", ["new", "a"], ["b"], ["c"]), ...spots("fonts", ["a"])];
+  assert.deepEqual(resumed(all), [["streetart a", "fonts a", "streetart b", "streetart c"], 1]);
+});
+
+test("a work gone or painted over is skipped, and the next one is current", () => {
+  assert.deepEqual(resumed(spots("streetart", ["a"], ["b"], ["c"])), [["streetart a", "streetart b", "streetart c"], 1]);
+  assert.deepEqual(resumed([...spots("streetart", ["!a"], ["b"], ["c"]), ...spots("fonts", ["a"])]), [["fonts a", "streetart b", "streetart c"], 0]);
+  const last = { ...kept, step: 3 };
+  assert.deepEqual(resumed([...spots("streetart", ["a"], ["b"]), ...spots("fonts", ["a"])], last), [["streetart a", "fonts a", "streetart b"], 2], "nothing after it: the last");
+});
+
+test("two works that share a place now count once", () => {
+  const all = [...spots("streetart", ["a"], ["b", "c"]), ...spots("fonts", ["a"])];
+  assert.deepEqual(resumed(all, { ...kept, step: 3 }), [["streetart a", "fonts a", "streetart b"], 2]);
+  assert.equal(resumed([...spots("streetart", ["a", "b", "c"]), ...spots("fonts", ["a"])]), null);
+});
+
+test("on the way back, the kept route opens on its last work", () => {
+  const all = [...spots("streetart", ["a"], ["b"], ["c"]), ...spots("fonts", ["a"])];
+  assert.equal(resumed(all, { ...kept, step: 4 })[1], 3);
+});
+
+test("fewer than 3 kept works left: no route", () => {
+  assert.equal(resumed(spots("streetart", ["a"], ["b"])), null);
 });

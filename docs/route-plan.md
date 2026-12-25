@@ -4,6 +4,7 @@ Revision 2 (2026-12-24): after two comments by Romu on revision 1: "in the conte
 Update after PR 1 (#197): re-baselined; the file measured, the method of PR 2 completed.
 Update after PR 2 (#198), in PR 3: re-baselined; PR 3 says when the distances are loaded, that they must be of the same version of the map, and how the route is framed on a phone held sideways.
 Update after PR 3 (#199), in PR 4: re-baselined; a small phone frames the route above the card; the second tap of a double tap is ignored after the sheet has closed; the card and the sheet name an artist the same way.
+Update after PR 4 (#200), in PR 5: re-baselined; a map left open for more than 3 hours ends the route when the app comes back into view; a filter used while the distances load is applied once they are here.
 Revision 1 (2026-12-24): initial plan, from the chat with Romu on 2026-12-24 (duration, layout B of three interactive mockups, and "go" on the assumptions listed with them), corrected after a separate review before the PR was opened. Questions and answers in section 4.
 
 ## 1. Goal
@@ -32,16 +33,16 @@ Acceptance criteria (each tagged with the PR that delivers it):
 
 ## 2. Baseline
 
-Verified against main @ dbc43c1 on 2026-12-24.
+Verified against main @ cd132bf on 2026-12-25.
 
 ## 3. Current state
 
 - Near me and the nearby list: `src/lib/near-me-client.ts`. `addNearMe` (`src/lib/near-me-client.ts:147`) watches the position and frames the map once, on the first position and the 3 nearest places (`src/lib/near-me-client.ts:270`). `refresh` (`src/lib/near-me-client.ts:231`) sorts the shown places and fills the message line and the list; it runs again each 25 m (`src/lib/near-me-client.ts:18`) and, through the function `addNearMe` returns (`src/lib/near-me-client.ts:314`), after each toggle or filter change.
 - A place: `ShownPlace` (`src/lib/site-map-client.ts:94`) holds its category, its index, its position and its popup (photos newest first, thumbnail 160 px wide, `src/components/MapPage.astro:69`). `shownPlaces` (`src/lib/site-map-client.ts:394`) lists those of the categories shown, filters applied. A filter shows street art only (`src/lib/site-map-client.ts:406`).
-- Message line: `src/components/MapPage.astro:178`, hidden until the visitor presses "Find my location". `check-map.mjs` fails when it takes more than two lines (`scripts/check-map.mjs:1163`, `scripts/check-map.mjs:1263`).
+- Message line: `src/components/MapPage.astro:179`, hidden until the visitor presses "Find my location". `check-map.mjs` fails when it takes more than two lines (`scripts/check-map.mjs:1163`, `scripts/check-map.mjs:1263`).
 - Map drawing: pins are map layers, grouped in bubbles up to zoom 15 (`src/lib/site-map-client.ts:78`), so a route's places can be hidden inside bubbles. The style is dark (`src/lib/map-loader.ts:24`) and its text font is Noto Sans Regular (`src/lib/site-map-client.ts:76`).
 - Pins are built at page build time by `buildSiteMapPins` (`src/components/MapPage.astro:47`). A pin's index and position can change when photos are added: a group of photos sits at its newest photo's position, a wall at the wall's own (`src/lib/artist-map.mjs`, `buildPins`).
-- Page size: 29,087 bytes gzip (`dist/map/index.html`) and 29,374 (`dist/fr/map/index.html`), level 9 as in `check-map.mjs`, built on 2026-12-24; the limit is 50,000 (`scripts/check-map.mjs:72`).
+- Page size: 29,266 bytes gzip (`dist/map/index.html`) and 29,565 (`dist/fr/map/index.html`), level 9 as in `check-map.mjs`, built on 2026-12-24; the limit is 50,000 (`scripts/check-map.mjs:72`).
 - Content: 226 street art and 107 fonts places (`node scripts/site-map-counts.mjs`).
 - Ingest: `scripts/guard-ingest.sh` refuses a staged file outside the two gallery folders, the distance file excepted (`scripts/guard-ingest.sh:39`).
 - Clicks on the map: one handler (`src/lib/site-map-client.ts:288`) looks for pins and bubbles and opens a popup, which takes the focus and can move the map. With both categories shown, pins are drawn 18 px aside below zoom 16.
@@ -53,7 +54,7 @@ Verified against main @ dbc43c1 on 2026-12-24.
 - What the data does not say: of the 55 places that hold several photos without a wall, 39 have photos with different tags. Those are works within 15 m of each other, side by side or one over the other: nothing records which.
 - Photo ids: 43 ids exist in both collections, so an id alone does not name a photo.
 - The site tells visitors that it "never sends or stores" their position (`src/i18n/ui.ts:126`, and the About page's privacy text).
-- Walking distances: `npm run walk-distances` writes `src/data/walk-distances.json` since PR 1 (#197): 333 places, 3,006 distances. Since PR 2 (#198), `src/lib/route.mjs` computes the route and `/route-data.json` (`src/pages/route-data.json.ts`) holds the distances of the map's pins. Since PR 3 (#199), `src/lib/route-client.ts` shows the route: button, card, list, numbers on the map. Nothing uses the browser's storage (Evidence log).
+- Walking distances: `npm run walk-distances` writes `src/data/walk-distances.json` since PR 1 (#197): 333 places, 3,006 distances. Since PR 2 (#198), `src/lib/route.mjs` computes the route and `/route-data.json` (`src/pages/route-data.json.ts`) holds the distances of the map's pins. Since PR 3 (#199), `src/lib/route-client.ts` shows the route: button, card, list, numbers on the map. Since PR 4 (#200), `src/lib/photo-sheet.ts` opens a photo of the route in a sheet. Nothing uses the browser's storage (Evidence log).
 
 What sources say about apps on a phone, read on 2026-12-24:
 
@@ -179,13 +180,14 @@ Closing: one way for all. Opening adds a history step marked as the sheet's; "Cl
 Check (`check-route.mjs`): from the card and from the list; each of the four ways to close leaves the card on the same place, the focus on the tapped photo and the history where it was, so that one more "back" leaves the map; a double tap on "Close" and a repeated Escape go back only once; forward after closing, after "Stop" and after a change of filter: no sheet, and the address still matches the map; reload with the sheet open; after a tap on "All places"; on a place that has photos by two artists, card and sheet name the same artist, with and without a filter; photo page unreachable. Must not break: `check-map.mjs`, the 50,000-byte limit.
 
 **PR 5 — Continuing the route.**
-Files: `src/lib/route-client.ts`, `src/lib/route.mjs` (what is saved, read back and refused, with its tests in `scripts/route.test.mjs`), `src/components/HomePage.astro` (the button), `src/components/MapPage.astro`, `src/components/AboutPage.astro` and `src/i18n/ui.ts` (texts, privacy, changelog), `scripts/check-route.mjs`, `scripts/smoke-i18n.mjs`.
+Files: `src/lib/route-client.ts`, `src/lib/saved-route.mjs` (new: what is saved, read back and refused, with its tests in `scripts/route.test.mjs`), `src/components/HomePage.astro` (the button), `src/components/MapPage.astro`, `src/components/AboutPage.astro` and `src/i18n/ui.ts` (texts, privacy, changelog), `scripts/check-route.mjs`, `scripts/smoke-i18n.mjs`.
 Behaviour:
 - Saved when the route starts and at each step. The map screen brings it back at the same place (D13), framed on the route, without asking for the position. "Find my location" brings the dot back, keeps the route and does not move the map.
 - Without the start, the line goes from the first work to the last, where "Next" is disabled. The first card shows no distance until the visitor is located, then the straight line × 1.5. No total time or distance is shown.
 - The home screen shows "Continue your route" only while a route younger than 3 hours is saved: there is nothing to continue otherwise. It opens the map with the route's filters. The button is checked again each time the home screen comes back into view.
 - After photos were added: each saved photo is looked for among all the photos of the places, two works that now share a place count once, a missing work is skipped, and if it was the current one the next one becomes current.
-- A route that a filter stops is erased, as with "Stop"; one that a filter computes again replaces the saved one. If the step reached was "Back to your start", the continued route opens on its last work. A saved work painted over since is skipped like a missing one.
+- Opening the map does not count as a step. A map left open is checked when the app comes back into view: more than 3 hours after the last step, the route ends.
+- A route that a filter stops is erased, as with "Stop"; a filter used while the distances of a continued route load is applied once they are here; one that a filter computes again replaces the saved one. If the step reached was "Back to your start", the continued route opens on its last work. A saved work painted over since is skipped like a missing one.
 - A route that is too old, unreadable, or left with fewer than 3 places is erased, and the map shows its usual message. If the distances cannot be loaded, the route is shown without its times. If the browser refuses to save, the route works without it.
 Check: unit tests for each case of reading back, one with a photo id that exists in both collections. `check-route.mjs`: start a route in English, go to the third place, change the language: same place in French; close the screen, open the home page in the same profile: the button leads to the third place; a route made with a filter, then the map opened without it: the map obeys, and the button brings both back; the saved text has only the fields of D12 and no coordinates; "Stop", and a clock moved by 3 hours, erase it and remove the button; with storage blocked, the checks of PRs 3 and 4 pass.
 The changelog line ships with this PR: the route is announced once it survives a real walk.
@@ -219,7 +221,7 @@ The changelog line ships with this PR: the route is announced once it survives a
 ## 10. Evidence log
 
 ```evidence
-rg -n 'pushState|popstate|showModal' src → 0
+rg -n 'pushState|popstate|showModal' src → 2
 rg -n 'ClientRouter|ViewTransitions' src → 0
 rg -n 'never sends or stores' src/i18n/ui.ts → 2
 rg -n '"display": "standalone"' public → 2
