@@ -39,7 +39,7 @@ External facts (checked on 2026-12-25 in a cloud session, not repo evidence):
 ## 4. Open questions
 
 - **Q1 — processed originals.** Keep them in `/StreetGalleries/done`, or delete them after each run? Proposed: keep them (D3). They use Dropbox space, about 2 MB per photo on the two seen so far, and Romu can empty the folder at any time.
-- **Q2 — photos already on the site.** Add a check that flags them in the approval table (D6)? Proposed: yes. Both waiting photos are in that case.
+- **Q2 — photos already on the site.** Add a check that flags them in the approval table (D6)? Proposed: yes. Both waiting photos are in that case. Limit: 50 of the 560 published images have no shooting time (`exiftool -r -if 'not $DateTimeOriginal'` on `src/content/*/images`, 2026-12-25), so a copy of those is not flagged.
 - **Q3 — the old repo.** Once one real batch has gone through, Romu archives `romu70/galleries-inbox` on GitHub (D7)? Proposed: yes, archive and not delete, so it can come back.
 
 ## 5. Decisions
