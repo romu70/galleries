@@ -4,6 +4,7 @@
 // computed by route.mjs. The position stays in the browser (phase 2 D4).
 
 import { MAX_ZOOM_ON_OPEN, type MapInstance } from "./map-loader";
+import { createPhotoSheet } from "./photo-sheet";
 import { categoryShape, formatDistance, thumbnail, whoMade } from "./place-text";
 import { METRES_PER_MINUTE, suggestRoute, walkBetween, type Route, type RouteData, type RoutePlace } from "./route.mjs";
 import type { Category, PopupPhoto, ShownPlace, SiteMapData } from "./site-map-client";
@@ -20,7 +21,7 @@ const FILL: Record<Category, string> = { streetart: "#f5c24c", fonts: "#c39bf5" 
 const OUTLINE = "#111111";
 const CURRENT = "#1a73e8";
 const NUMBER_SIZE = 44;
-const MIN_HEIGHT_ABOVE = 160; // px of map above the card for a route to be read
+const MIN_ROOM = 160; // px of map a route needs, above the card or beside it
 
 export interface RouteHooks {
   /** Dims the map's own pins and closes the open popup, or undoes the dimming. */
@@ -99,7 +100,9 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   const offerLeftOut = find(".route-offer .route-left-out");
   const card = find(".route-card");
   const position = find(".route-position");
-  const image = find<HTMLImageElement>(".route-photo");
+  const photoButton = find<HTMLButtonElement>(".route-photo");
+  const image = find<HTMLImageElement>(".route-photo img");
+  const openPhoto = createPhotoSheet();
   const name = find(".route-name");
   const leg = find(".route-leg");
   const notice = find(".route-notice");
@@ -216,6 +219,13 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
   const legText = (metres: number) =>
     fill(data.route.leg, { distance: formatDistance(metres, locale), minutes: Math.max(1, Math.round(metres / METRES_PER_MINUTE)) });
 
+  const whoOf = ({ category, photo }: Stop) => whoMade(data, category, [photo]);
+  const showPhoto = (place: Stop, opener: HTMLElement) => {
+    const name = whoOf(place);
+    openPhoto(place.photo, { name, known: place.category === "streetart" && name !== data.nearby.unknownArtist }, opener);
+  };
+  const photoLabel = (place: Stop) => fill(data.route.photo, { name: whoOf(place) });
+
   function drawCard() {
     if (!route) return;
     const { stops, back, minutes } = route;
@@ -223,9 +233,12 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     position.textContent = stop
       ? fill(data.route.position, { n: step + 1, count: stops.length, minutes: Math.round(minutes) })
       : data.route.end;
-    image.hidden = !stop;
-    if (stop) image.src = stop.place.photo.thumb;
-    name.textContent = stop ? whoMade(data, stop.place.category, [stop.place.photo]) : data.route.back;
+    name.textContent = stop ? whoOf(stop.place) : data.route.back;
+    photoButton.hidden = !stop;
+    if (stop) {
+      image.src = stop.place.photo.thumb;
+      photoButton.setAttribute("aria-label", photoLabel(stop.place));
+    }
     leg.textContent = legText(stop ? stop.metres : back);
     // Disabled but still focusable, so that the focus stays on the button that
     // was just pressed.
@@ -266,7 +279,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       return li;
     };
     const rows = stops.map(({ place, metres: walked }, i) => {
-      const who = whoMade(data, place.category, [place.photo]);
+      const who = whoOf(place);
       const link = document.createElement("a");
       link.href = directionsUrl(place.at);
       link.target = "_blank";
@@ -275,7 +288,12 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
       link.setAttribute("aria-label", `${data.route.directions}, ${i + 1}, ${who}`);
       const li = row(String(i + 1), who, legText(walked), link);
       li.dataset.place = `${place.category}:${place.index}`;
-      li.querySelector(".route-number")?.after(thumbnail(place.photo));
+      const photo = document.createElement("button");
+      photo.type = "button";
+      photo.setAttribute("aria-label", photoLabel(place));
+      photo.append(thumbnail(place.photo));
+      photo.addEventListener("click", () => showPhoto(place, photo));
+      li.querySelector(".route-number")?.after(photo);
       li.querySelector(".nearby-count")?.prepend(categoryShape(place.category));
       return li;
     });
@@ -314,7 +332,7 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     const margin = NUMBER_SIZE / 2 + 8;
     const area = section.getBoundingClientRect();
     const covered = card.getBoundingClientRect();
-    const above = covered.top - area.top >= MIN_HEIGHT_ABOVE;
+    const above = covered.top - area.top >= MIN_ROOM || area.right - covered.right < MIN_ROOM;
     map.fitBounds(
       [
         [Math.min(...lngs), Math.min(...lats)],
@@ -359,6 +377,10 @@ export function addRoute(map: MapInstance, section: HTMLElement, data: SiteMapDa
     if (!suggestion || !here) return;
     show(suggestion, here);
     card.focus({ preventScroll: true });
+  });
+  photoButton.addEventListener("click", () => {
+    const place = route?.stops[step]?.place;
+    if (place) showPhoto(place, photoButton);
   });
   previous.addEventListener("click", () => goTo(step - 1));
   next.addEventListener("click", () => goTo(step + 1));

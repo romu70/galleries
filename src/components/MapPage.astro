@@ -111,6 +111,7 @@ const data = {
     position: t("map.route.position"),
     end: t("map.route.end"),
     leg: t("map.route.leg"),
+    photo: t("map.route.photo"),
     directions: t("map.route.directions"),
     all: t("map.route.all"),
     back: t("map.route.back"),
@@ -194,11 +195,12 @@ const data = {
           route-client.ts. Only the step is read when it changes. */}
       <div class="route-card" role="group" aria-label={t("map.route.title")} tabindex="-1" hidden>
         <button type="button" class="route-stop">{t("map.route.stop")}</button>
-        <div class="route-step" aria-live="polite" aria-atomic="true">
-          <p class="route-position"></p>
-          <div class="route-place">
-            <img class="route-photo" alt="" width="112" height="84" />
-            <p>
+        <div class="route-now">
+          {/* Outside the step, whose text is read when it changes. */}
+          <button type="button" class="route-photo"><img alt="" width="112" height="84" /></button>
+          <div class="route-step" aria-live="polite" aria-atomic="true">
+            <p class="route-position"></p>
+            <p class="route-place">
               <span class="route-name"></span>
               <span class="route-leg"></span>
             </p>
@@ -258,6 +260,22 @@ const data = {
       <p>{t("map.locate.howTo")}</p>
       <p>{t("map.locate.privacy")}</p>
     </section>
+  </div>
+  {/* Route plan D11: a photo of the route, over the screen; filled by
+      photo-sheet.ts, which moves it beside the rest of the screen. */}
+  <div class="photo-sheet" hidden>
+    <div class="photo-sheet-strip"></div>
+    <div class="photo-sheet-panel" role="dialog" aria-modal="true" aria-label={t("detail.dialog")}>
+      <div class="photo-sheet-top">
+        <h2 class="photo-sheet-place"></h2>
+        <button type="button" class="photo-sheet-close">{t("detail.close")}</button>
+      </div>
+      <img class="photo-sheet-image" alt="" sizes="(min-width: 48rem) 46rem, calc(100vw - 2rem)" />
+      <dl>
+        <div><dt class="photo-sheet-label"></dt><dd class="photo-sheet-who"></dd></div>
+        <div class="photo-sheet-dated"><dt>{t("detail.date")}</dt><dd class="photo-sheet-date"></dd></div>
+      </dl>
+    </div>
   </div>
   <script type="application/json" id="site-map-data" set:html={JSON.stringify(data)}></script>
 </Page>
@@ -568,6 +586,7 @@ const data = {
     position: absolute;
     top: 0;
     right: 0;
+    z-index: 1;
     min-width: 44px;
     min-height: 44px;
     padding: 0 12px;
@@ -581,18 +600,159 @@ const data = {
     cursor: pointer;
   }
 
-  .route-place {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 84px;
-    margin: 12px 0;
+  .route-now {
+    position: relative;
+    margin-bottom: 12px;
   }
 
-  .route-photo {
+  .route-card .route-place {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 84px;
+    margin-top: 12px;
+    padding-left: 124px;
+  }
+
+  .route-photo[hidden] + .route-step .route-place {
+    padding-left: 0;
+  }
+
+  .route-now > .route-photo {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+  }
+
+  .route-photo,
+  .route-list :global(button) {
     flex: none;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    line-height: 0;
+    cursor: pointer;
+  }
+
+  .route-photo img {
     border-radius: 6px;
     object-fit: cover;
+  }
+
+  .route-photo:focus-visible,
+  .route-list :global(button:focus-visible),
+  .photo-sheet-close:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  /* Route plan D11: above the header (z-index 99). */
+  .photo-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+  }
+
+  .photo-sheet[hidden] {
+    display: none;
+  }
+
+  .photo-sheet-strip {
+    flex: none;
+    height: clamp(44px, 12vh, 96px);
+    touch-action: none;
+  }
+
+  .photo-sheet-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 48rem;
+    min-height: 0;
+    margin: 0 auto;
+    padding: 8px 16px max(20px, env(safe-area-inset-bottom));
+    border-radius: 16px 16px 0 0;
+    background: #303030;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5);
+    touch-action: pinch-zoom;
+  }
+
+  .photo-sheet-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .photo-sheet-place {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .photo-sheet-close {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+    cursor: pointer;
+  }
+
+  .photo-sheet-image {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    object-fit: contain;
+  }
+
+  .photo-sheet dl,
+  .photo-sheet dd {
+    margin: 0;
+  }
+
+  .photo-sheet dl {
+    display: grid;
+    gap: 8px;
+    min-height: 3.4em;
+    font-size: 15px;
+  }
+
+  .photo-sheet dl > div {
+    display: flex;
+    gap: 16px;
+  }
+
+  .photo-sheet dl > div[hidden] {
+    display: none;
+  }
+
+  .photo-sheet dt {
+    flex: none;
+    min-width: 4.5rem;
+    color: #c8c8c8;
+  }
+
+  .photo-sheet dt:empty {
+    display: none;
+  }
+
+  .photo-sheet dd {
+    overflow-wrap: anywhere;
   }
 
   .route-name,
