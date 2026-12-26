@@ -1,5 +1,8 @@
 # Implementation plan — Photo inbox in Dropbox instead of GitHub
 
+Status: done (PR #202)
+
+Revision 4 (2026-12-26): PR 1 merged as PR #202, and the first real batch went through as PR #203. Marked done (AGENTS.md rule 5). Still to do outside the repo: Romu deletes the old inbox repo (D7).
 Revision 3 (2026-12-26): Romu answered. Processed originals are deleted, as today, and there is no `done` folder (D3); no iPhone shortcut, the Dropbox share button is enough (D10); Romu deletes the old repo after the test (D7). PR 1, the skill's refactoring, ships with this plan in PR #202, with a new script `scripts/check-originals.mjs`. The guard also accepts `src/lib/countries.mjs`, which the skill stages when a country is new.
 Revision 2 (2026-12-25): answers to the separate review of PR #202. The skill calls the guard, each run has its own originals folder, a published copy may also move to `done` (D3), the shortcut is tested before PR 1, the old inbox is checked before it is archived, and nothing sensitive goes in a PR (D9). Q4 added; duplicate check and counts corrected.
 Revision 1 (2026-12-25): first version, after a test download of one original from Dropbox.
@@ -69,7 +72,7 @@ Limit of the check of D6: 50 of the 557 published images have no shooting time (
 
 ## 7. PR breakdown
 
-**PR 1 — `gallery-ingest` reads Dropbox.** Ships in PR #202, with this plan.
+**PR 1 — `gallery-ingest` reads Dropbox.** Done: PR #202, with this plan.
 Files:
 
 - `.claude/skills/gallery-ingest/SKILL.md`: Step 0 (Dropbox tools, network), Step 1 (list, download, check), Step 4 (what is deleted), Step 6 (runs the guard), Step 8 (deletes by file id, then lists the folder again), and the facts, guardrails and edge cases that mentioned the inbox repo.
@@ -87,6 +90,7 @@ Must not break: the approval before any write; originals never in the site repo;
 3. Runs one real batch with at least one photo that is not on the site yet: its entry must be published and its original gone from the inbox.
 
 **PR 2 — Close the plan.** `docs/dropbox-inbox-plan.md`: result of the real batch and the status line. Before Romu deletes the old repo (D7), a session lists its `inbox/` and compares each file with the site (D6): a photo that is not published goes to Dropbox first.
+Result, 2026-12-26: one photo shared from the iPhone, `IMG_8731.heic`. In a first run Romu skipped it: nothing was published and the file stayed in Dropbox. In the second run Romu approved it: published as `streetarts/2026-07-24-19` (PR #203, merged), and its original deleted from Dropbox once the branch was pushed. Before that, a copy already on the site, `IMG_8728.heic`, was flagged and deleted with Romu's yes. The old repo's `inbox/` held one photo, already published as `2026-07-24-14`: nothing to move.
 Check: `npm run check-plans -- docs/dropbox-inbox-plan.md`.
 
 ## 8. Verification
