@@ -5,24 +5,25 @@
 #              file before a commit and refuses the commit on any violation:
 #                1. staged files must live under src/content/fonts/ or
 #                   src/content/streetarts/ (never under inbox/), or be
-#                   src/data/walk-distances.json (npm run walk-distances)
+#                   src/data/walk-distances.json (npm run walk-distances) or
+#                   src/lib/countries.mjs (a country new to the site)
 #                2. every staged image must be a JPEG at most 1600px on its long side
-#                3. no staged file may share a SHA-256 with an original in the
-#                   galleries-inbox repo
+#                3. no staged file may share a SHA-256 with an original downloaded
+#                   from the Dropbox inbox; no original to compare with is a failure
 #
 # @usage
 #   scripts/guard-ingest.sh        # run from the site repo root before committing
 #   # or wire it as a hook:
 #   ln -sf ../../scripts/guard-ingest.sh .git/hooks/pre-commit
 #
-# @env GALLERIES_INBOX  path to the galleries-inbox clone
-#                       (default: sibling of the site repo)
+# @env GALLERIES_INBOX  folder of the originals downloaded for this run
+#                       (default: /tmp/gallery-ingest/originals)
 
 set -euo pipefail
 
 SITE="$(git rev-parse --show-toplevel)"
 cd "$SITE"
-INBOX="${GALLERIES_INBOX:-$(dirname "$SITE")/galleries-inbox}"
+INBOX="${GALLERIES_INBOX:-/tmp/gallery-ingest/originals}"
 
 fail=0
 
@@ -35,7 +36,7 @@ fi
 
 for f in "${STAGED[@]}"; do
   case "$f" in
-    src/content/fonts/*|src/content/streetarts/*|src/data/walk-distances.json) ;;
+    src/content/fonts/*|src/content/streetarts/*|src/data/walk-distances.json|src/lib/countries.mjs) ;;
     *)
       echo "VIOLATION: staged file outside the content dirs: $f" >&2
       fail=1
@@ -62,21 +63,23 @@ for f in "${STAGED[@]}"; do
   esac
 done
 
-if git -C "$INBOX" rev-parse --is-inside-work-tree >/dev/null 2>&1 && [ -d "$INBOX/inbox" ]; then
-  declare -A ORIGINALS
+declare -A ORIGINALS=()
+if [ -d "$INBOX" ]; then
   while IFS= read -r -d '' orig; do
     ORIGINALS["$(sha256sum "$orig" | cut -d' ' -f1)"]=1
-  done < <(find "$INBOX/inbox" -maxdepth 1 -type f ! -name '.*' -print0)
-  for f in "${STAGED[@]}"; do
-    sum="$(sha256sum "$f" | cut -d' ' -f1)"
-    if [ -n "${ORIGINALS[$sum]:-}" ]; then
-      echo "VIOLATION: staged file is byte-identical to an inbox original: $f" >&2
-      fail=1
-    fi
-  done
-else
-  echo "guard-ingest: inbox repo not found at $INBOX, SHA-256 check skipped" >&2
+  done < <(find "$INBOX" -maxdepth 1 -type f ! -name '.*' -print0)
 fi
+if [ "${#ORIGINALS[@]}" -eq 0 ]; then
+  echo "VIOLATION: no originals in $INBOX, cannot check that none is staged" >&2
+  fail=1
+fi
+for f in "${STAGED[@]}"; do
+  sum="$(sha256sum "$f" | cut -d' ' -f1)"
+  if [ -n "${ORIGINALS[$sum]:-}" ]; then
+    echo "VIOLATION: staged file is byte-identical to an inbox original: $f" >&2
+    fail=1
+  fi
+done
 
 if [ "$fail" -ne 0 ]; then
   echo "guard-ingest: FAILED" >&2

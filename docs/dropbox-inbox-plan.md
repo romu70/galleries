@@ -1,20 +1,21 @@
 # Implementation plan — Photo inbox in Dropbox instead of GitHub
 
+Revision 3 (2026-12-26): Romu answered. Processed originals are deleted, as today, and there is no `done` folder (D3); no iPhone shortcut, the Dropbox share button is enough (D10); Romu deletes the old repo after the test (D7). PR 1, the skill's refactoring, ships with this plan in PR #202, with a new script `scripts/check-originals.mjs`. The guard also accepts `src/lib/countries.mjs`, which the skill stages when a country is new.
 Revision 2 (2026-12-25): answers to the separate review of PR #202. The skill calls the guard, each run has its own originals folder, a published copy may also move to `done` (D3), the shortcut is tested before PR 1, the old inbox is checked before it is archived, and nothing sensitive goes in a PR (D9). Q4 added; duplicate check and counts corrected.
 Revision 1 (2026-12-25): first version, after a test download of one original from Dropbox.
 
 ## 1. Goal
 
-Romu's original photos arrive in a Dropbox folder instead of the private repo `romu70/galleries-inbox`, and `gallery-ingest` reads them there. The classification, Romu's approval, the 1600px images and the PR do not change. The end-of-run cleanup moves the processed originals to another Dropbox folder and no longer rewrites a Git history.
+Romu's original photos arrive in a Dropbox folder instead of the private repo `romu70/galleries-inbox`, and `gallery-ingest` reads them there. The classification, Romu's approval, the 1600px images and the PR do not change. The end-of-run cleanup deletes the processed originals from Dropbox and no longer rewrites a Git history.
 
 Acceptance criteria (each tagged with the PR that delivers it):
 
 - [PR 1] `gallery-ingest` lists `/StreetGalleries/inbox`, downloads each original and checks its size and its content hash against what Dropbox reports, before it reads anything from the file.
-- [PR 1] After the ingest PR is pushed, an original moves to `/StreetGalleries/done` in two cases only: its entry is in the pushed commit, or Romu approved it as a copy of a published photo or of another photo of the batch (D3). A skipped, rejected or failed photo, or one that arrived during the run, stays in `inbox`.
+- [PR 1] After the ingest PR is pushed, an original is deleted from Dropbox in two cases only: its entry is in the pushed commit, or Romu approved it as a copy of a published photo or of another photo of the batch (D3). A skipped, rejected or failed photo, or one that arrived during the run, stays in `inbox`.
 - [PR 1] `gallery-ingest` runs `scripts/guard-ingest.sh` before the commit, and the guard refuses the commit when the folder of downloaded originals is missing or empty (today it skips that check with a message).
 - [PR 1] Outside `docs/*-plan.md`, no file of the site repo refers to `galleries-inbox`.
 - [PR 1] A photo already on the site is flagged in the approval table (D6).
-- [PR 2] One real batch has gone from the iPhone to a merged ingest PR through Dropbox, and its originals are in `done`.
+- [PR 2] One real batch has gone from the iPhone to a merged ingest PR through Dropbox, and its originals are gone from the inbox.
 
 ## 2. Baseline
 
@@ -34,31 +35,31 @@ Verified against main @ c36ef13 on 2026-12-25.
 External facts (checked on 2026-12-25 in a cloud session, not repo evidence):
 
 - Dropbox test: `IMG_8727.heic`, put by Romu in `/StreetGalleries/inbox`, was downloaded through the Dropbox connector's `download_link`. 1,967,991 bytes, the size Dropbox reports; its Dropbox content hash, computed on the downloaded file, equals the one Dropbox reports. The file is a real HEIC, 2635 × 2091, with shooting date, time offset and GPS position (11.9 m accuracy).
-- The same file through `scripts/add-items.mjs streetarts`, in a throwaway copy of the repo: a JPEG of 1600 × 1270 with the right date and GPS position. The place name was not found, because that session could not reach Nominatim.
-- Download links are single-use, last 15 minutes at most, and `download_link` takes 25 files at most per call (the connector's tool description). Their host is a random subdomain of `dl.dropboxusercontent.com`, so the cloud environment must allow `*.dl.dropboxusercontent.com`. Romu added it to the "Default" environment. The "Galleries" environment does not have it. The import also needs `nominatim.openstreetmap.org` for the town (`scripts/add-items.mjs:139`), which "Galleries" allows and "Default" did not on 2026-12-25.
-- Both waiting photos are already on the site. The test photo has the same shooting time and GPS position as `2026-07-24-15`, and the one file in the GitHub inbox the same as `2026-07-24-14`.
+- The same file through `scripts/add-items.mjs streetarts`, in a throwaway copy of the repo: a JPEG of 1600 × 1270 with the right date and GPS position. The place name was found ("Sète, France") once the environment allowed Nominatim.
+- Download links are single-use, last 15 minutes at most, and `download_link` takes 25 files at most per call (the connector's tool description). Their host is a random subdomain of `dl.dropboxusercontent.com`, so the cloud environment must allow `*.dl.dropboxusercontent.com`. Romu added it to the "Default" environment. The "Galleries" environment does not have it. The import also needs `nominatim.openstreetmap.org` for the town (`scripts/add-items.mjs:139`), which both environments allow since 2026-12-25.
+- Second photo, 2026-12-26: `IMG_8728.heic`, shared by Romu from the iPhone. Same size and content hash as Dropbox reports, HEIC, 1602 × 1752, date and GPS position present. It is already on the site as `2026-07-24-16`.
+- Both photos waiting on 2026-12-25 are already on the site. The test photo has the same shooting time and GPS position as `2026-07-24-15`, and the one file in the GitHub inbox the same as `2026-07-24-14`.
 
 ## 4. Open questions
 
-- **Q1 — processed originals.** Keep them in `/StreetGalleries/done`, or delete them after each run? Proposed: keep them (D3). They use Dropbox space, about 2 MB per photo on the two seen so far, and Romu can empty the folder at any time.
-- **Q2 — photos already on the site.** Add a check that flags them in the approval table (D6)? Proposed: yes. Both waiting photos are in that case. Limit: 50 of the 557 published images have no shooting time (`exiftool -r -if 'not $DateTimeOriginal'` on `src/content/*/images`, 2026-12-25), so a copy of those is not flagged.
-- **Q3 — the old repo.** Once one real batch has gone through, Romu archives `romu70/galleries-inbox` on GitHub (D7)? Proposed: yes, archive and not delete, so it can come back.
+None. Romu answered in chat on 2026-12-26: "let's run the same process as of today : we delete the originals once processed" (Q1: D3); "ok, we test everything runs the same with the new dropbox inbox, and i'll delete the inbox repo" (Q3: D7, and the go-ahead for Q2 and Q4 as proposed: D2, D4, D6, D8).
 
-- **Q4 — the cleanup and the access.** Is it fine that approving a batch also approves moving its originals to `done`, with no second question (D4), and that sessions use the Dropbox connector (D8)? Proposed: yes to both. The import uses only the `inbox` and `done` folders (D2).
+Limit of the check of D6: 50 of the 557 published images have no shooting time (`exiftool -r -if 'not $DateTimeOriginal'` on `src/content/*/images`, 2026-12-25), so a copy of those is not flagged.
 
 ## 5. Decisions
 
 | # | Decision | Decided by | Date | Alternatives rejected and why |
 |---|---|---|---|---|
 | 1 | Dropbox replaces the GitHub inbox; one system only | Romu — chat Claude 2026-12-25 ("Only one system would be enough", "Use Dropbox for this") | 2026-12-25 | Keep GitHub for Romu's photos and Dropbox for visitors: two systems to maintain |
-| 2 | The import reads `/StreetGalleries/inbox` and no other Dropbox folder. A later visitors' folder will sit beside it | PROPOSED (needs Romu) — Q4. The folder name is the one Romu created | 2026-12-25 | One folder for everyone: a visitor's photo could be published without Romu processing it first |
-| 3 | Originals move to `/StreetGalleries/done`, matched by Dropbox file id, when their entry is in the pushed commit, or when Romu approved them in Step 4 as a copy (already published, or identical to a photo of the batch). When the name is taken there, Dropbox renames the file | PROPOSED (needs Romu) — Q1 | 2026-12-25 | Delete them: harder to undo when an entry is wrong |
-| 4 | The approval question of Step 4 also names the files that will move and the folder they go to. No second question at cleanup | PROPOSED (needs Romu) — Q4 | 2026-12-25 | Confirm the cleanup separately, as `docs/running-the-skills-here.md` asks today: the reason was the history rewrite, and a move can be undone |
+| 2 | The import reads `/StreetGalleries/inbox` and no other Dropbox folder. A later visitors' folder will sit beside it | Romu — chat Claude 2026-12-26 (go-ahead on the proposals); the folder name is the one Romu created | 2026-12-26 | One folder for everyone: a visitor's photo could be published without Romu processing it first |
+| 3 | Originals are deleted from Dropbox, by file id, when their entry is in the pushed commit, or when Romu agreed in Step 4 to delete a copy (already published, or identical to a photo of the batch) | Romu — chat Claude 2026-12-26 ("we delete the originals once processed") | 2026-12-26 | Move them to a `done` folder, as revision 2 proposed: Romu keeps today's process |
+| 4 | The approval question of Step 4 also says that the originals of approved photos will be deleted, and names the copies. No second question at cleanup | Romu — chat Claude 2026-12-26 (go-ahead on the proposals) | 2026-12-26 | Confirm the cleanup separately, as `docs/running-the-skills-here.md` asked: the reason was the history rewrite, and Dropbox keeps deleted files for a while |
 | 5 | Originals are downloaded to a folder outside the repo, `/tmp/gallery-ingest/originals` by default, emptied by Step 1 at the start of a run. Local files are named after the Dropbox file id. `GALLERIES_INBOX` keeps its name and now points to that folder. The guard fails when the folder is missing or empty | Repo convention — `.claude/skills/gallery-ingest/SKILL.md` ("Originals never go into the site repo") | 2026-12-25 | Download into the site repo's `inbox/`: that is where `add-items` reads, so unapproved photos would be one command away from being processed |
-| 6 | Step 1 compares each photo's shooting time (`DateTimeOriginal`) and GPS position with the published images. Same time and position: `⚠ already on the site: <ids>`. Same time, and one of the two has no position: `⚠ maybe already on the site: <ids>`. All the matching ids are listed; Romu decides | PROPOSED (needs Romu) — Q2 | 2026-12-25 | Skip matches silently: two photos can share a second and a place |
-| 7 | After the first real batch, Romu archives `romu70/galleries-inbox` | PROPOSED (needs Romu) — Q3 | 2026-12-25 | Delete it: cannot be undone as easily |
-| 8 | Sessions reach Dropbox through the connector on Romu's account. Without it, the skill stops and says so | PROPOSED (needs Romu) — Q4 | 2026-12-25 | A Dropbox API key in the environment: one more secret to create, store and renew |
+| 6 | Step 1 compares each photo's shooting time (`DateTimeOriginal`) and GPS position with the published images. Same time and position: `⚠ already on the site: <ids>`. Same time, and one of the two has no position: `⚠ maybe already on the site: <ids>`. All the matching ids are listed; Romu decides | Romu — chat Claude 2026-12-26 (go-ahead on the proposals) | 2026-12-26 | Skip matches silently: two photos can share a second and a place |
+| 7 | After the first real batch, Romu deletes `romu70/galleries-inbox` | Romu — chat Claude 2026-12-26 ("i'll delete the inbox repo") | 2026-12-26 | Archive it, as revision 2 proposed: Romu prefers to delete it |
+| 8 | Sessions reach Dropbox through the connector on Romu's account. Without it, the skill stops and says so | Romu — chat Claude 2026-12-26 (go-ahead on the proposals) | 2026-12-26 | A Dropbox API key in the environment: one more secret to create, store and renew |
 | 9 | Download URLs, Dropbox ids and the exact position of an original never go in a commit, a PR or a report. The skill creates no shared link and deletes nothing in Dropbox | Repo convention — `.claude/skills/gallery-ingest/SKILL.md` (the site repo is public) | 2026-12-25 | Paste the raw output as proof: an unused download URL gives the original to anyone who has it |
+| 10 | No iPhone shortcut: Romu shares the photos to `/StreetGalleries/inbox` with the iPhone's Dropbox share button | Romu — chat Claude 2026-12-26 ("the share to dropbox feature is provided out of the box") | 2026-12-26 | A new shortcut with "Save to Dropbox", as revision 2 proposed: one more thing to set up |
 
 ## 6. Out of scope
 
@@ -68,25 +69,24 @@ External facts (checked on 2026-12-25 in a cloud session, not repo evidence):
 
 ## 7. PR breakdown
 
-**PR 1 — `gallery-ingest` reads Dropbox.** Starts once Q1 to Q4 are answered and Romu's new shortcut has sent one photo that keeps its location (a second shortcut; the current one keeps working). UNVERIFIED: how Dropbox's "Save to Dropbox" action behaves on Romu's iOS version; that photo is the test. Uploading from the Dropbox app is the fallback.
+**PR 1 — `gallery-ingest` reads Dropbox.** Ships in PR #202, with this plan.
 Files:
 
-- `.claude/skills/gallery-ingest/SKILL.md`: project facts and description; Step 0 (the Dropbox connector answers, the download host and Nominatim are reachable, the site clone is up to date; no inbox clone); Step 1 (empty the local folder, list `inbox` with `recursive=false` until the last page, download in groups of 25 at most, check each size and content hash, keep the map file id → name → local file, D6); Steps 4 to 6 (paths, D4, and Step 6 runs `scripts/guard-ingest.sh`); Step 7; Step 8 (move by file id with `autorename`, wait for a move in progress, read the result of each file, then make a new listing of both folders; a failed move stays in `inbox` and is reported); Step 9; the guardrails and edge cases that mention the inbox repo or its reset; D9.
-- `scripts/guard-ingest.sh`: the originals folder of D5, default path included; missing or empty is a failure.
-- `scripts/guard-ingest.test.mjs` (new) and `package.json` (added to `test:scripts`): in a temporary Git repo with one staged JSON entry, the guard passes with an originals folder holding a different file, and fails with a missing folder, an empty folder, and a folder holding an identical file. One case uses the default path.
-- `scripts/setup-env.sh`, `.devcontainer/devcontainer.json`: no more inbox clone.
-- `docs/running-the-skills-here.md`, `.claude/skills/gallery-walls/SKILL.md`: the new inbox. For an agent without the connector, Romu downloads the photos and the agent reads them from `GALLERIES_INBOX`; Romu moves them to `done`.
+- `.claude/skills/gallery-ingest/SKILL.md`: Step 0 (Dropbox tools, network), Step 1 (list, download, check), Step 4 (what is deleted), Step 6 (runs the guard), Step 8 (deletes by file id, then lists the folder again), and the facts, guardrails and edge cases that mentioned the inbox repo.
+- `scripts/check-originals.mjs` and its test (new): sizes and Dropbox content hashes against the manifest, real type, shooting time, copies (D6).
+- `scripts/guard-ingest.sh` and its test (new): the originals folder of D5; missing or empty is a failure.
+- `package.json` (both tests in `test:scripts`), `scripts/setup-env.sh` and `.devcontainer/devcontainer.json` (no inbox clone), `docs/running-the-skills-here.md`, `.claude/skills/gallery-walls/SKILL.md`.
 
-Check: `npm run test:scripts`; the command of Verification 4 returns nothing, and `rg -n -i "inbox repo|private repo|reset" .claude/skills/gallery-ingest docs/running-the-skills-here.md` leaves no mention of the old repo; Steps 0 to 4 run on `IMG_8727.heic`, which must be flagged as `2026-07-24-15`; then, with Romu's go-ahead, that file moves to `done` as a copy (D3) and both folders are listed. The normal case (entry in the pushed commit) is checked on the real batch, before PR 2.
+Check: `npm run test:scripts`; the command of Verification 4; Steps 0 to 4 on the real inbox; Steps 6.3 to 6.8 in a throwaway copy of the repo.
 Must not break: the approval before any write; originals never in the site repo; `npm run build`.
 
 **Between PR 1 and PR 2, Romu:**
 
-1. Starts using the new shortcut when PR 1 is merged, and stops using the GitHub one.
+1. Shares photos to Dropbox only, and no longer to the GitHub inbox.
 2. If imports run in the "Galleries" cloud environment, adds `*.dl.dropboxusercontent.com` to its allowed domains.
-3. Runs one real batch, with at least one photo published and one skipped: the first must end in `done`, the second must stay in `inbox`.
+3. Runs one real batch with at least one photo that is not on the site yet: its entry must be published and its original gone from the inbox.
 
-**PR 2 — Close the plan.** `docs/dropbox-inbox-plan.md`: result of the real batch and the status line. Before Romu archives the old repo (D7), a session lists its `inbox/` and compares each file with the site (D6): a photo that is not published goes to Dropbox first.
+**PR 2 — Close the plan.** `docs/dropbox-inbox-plan.md`: result of the real batch and the status line. Before Romu deletes the old repo (D7), a session lists its `inbox/` and compares each file with the site (D6): a photo that is not published goes to Dropbox first.
 Check: `npm run check-plans -- docs/dropbox-inbox-plan.md`.
 
 ## 8. Verification
@@ -95,15 +95,16 @@ Check: `npm run check-plans -- docs/dropbox-inbox-plan.md`.
 2. `npm run test:scripts` → all pass, the guard's test included from PR 1 (CI: same workflow).
 3. `npm run build` → exit 0 (CI: same workflow).
 4. `rg -l --hidden -g '!.git' -g '!docs/*-plan.md' galleries-inbox .` → no output after PR 1. Not enforced by CI.
-5. The Dropbox steps (list, download, move) are run by hand in PR 1 on the test photo, and the PR gives file names, sizes and results only (D9). CI has no access to Dropbox.
+5. The Dropbox steps (list, download, delete) are run by hand in PR 1 on the test photo, and the PR gives file names, sizes and results only (D9). CI has no access to Dropbox.
 
 ## 9. Risks
 
-- **The shortcut strips the location or converts the photo.** Shows as `place?` in the approval table (existing rule, `.claude/skills/gallery-ingest/SKILL.md:106`). Fallback: upload from the Dropbox app.
+- **Sharing strips the location or converts the photo.** Shows as `place?` in the approval table (existing rule, `.claude/skills/gallery-ingest/SKILL.md:106`). Both photos shared so far kept date and location.
+- **A wrong deletion.** Dropbox keeps deleted files for a limited time (https://help.dropbox.com/delete-restore/recover-deleted-files-folders), and the iPhone library has the original.
 - **A truncated download.** The size and hash checks of Step 1 stop that file before it is read (from PR 1).
 - **The connector is signed out or missing.** Step 0 stops before anything is written (from PR 1). Romu reconnects it.
-- **The connector covers more than this folder.** The test session could list the root of Romu's Dropbox. The skill names the only two folders it may use, but that is an instruction and not a technical limit.
-- **Rollback.** Revert PR 1 and put the GitHub upload back in the shortcut. This works until the old repo is archived, and after it is unarchived. Photos waiting in Dropbox at that moment stay there: Romu sends them again with the old shortcut, from the iPhone library.
+- **The connector covers more than this folder.** The test session could list the root of Romu's Dropbox. The skill names the only folder it may use, but that is an instruction and not a technical limit.
+- **Rollback.** Revert PR 1 and share the photos to the GitHub inbox again. This works until Romu deletes the old repo; after that, the repo has to be created again.
 
 ## 10. Evidence log
 
