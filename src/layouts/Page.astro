@@ -52,7 +52,13 @@ const scriptStrings = {
     <link rel="manifest" href={manifest} />
     <meta name="theme-color" content="#303030" />
     <meta name="apple-mobile-web-app-title" content="Street Galleries" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script is:inline>
+      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      if (ios && standalone) document.documentElement.classList.add('standalone');
+    </script>
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
     {preview && (

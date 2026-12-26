@@ -57,7 +57,7 @@ const path = pathWithoutLocale(Astro.url.pathname);
 <style>
   .language-switcher {
     position: absolute;
-    top: 0;
+    top: var(--top-inset, 0px);
     right: 0.5rem;
     z-index: 99;
     display: flex;
