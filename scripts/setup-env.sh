@@ -14,8 +14,6 @@
 # @checks
 #   - exiftool, convert, heif-convert, curl on PATH (installed via apt if missing)
 #   - node_modules present in the site repo (npm ci if missing)
-#   - a galleries-inbox clone next to the site repo (warns only; ingest Step 0
-#     does the real discovery)
 
 set -euo pipefail
 
@@ -51,13 +49,6 @@ if [ ! -d node_modules ]; then
   npm ci
 else
   echo "node_modules present"
-fi
-
-INBOX="${GALLERIES_INBOX:-$(dirname "$SITE")/galleries-inbox}"
-if git -C "$INBOX" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  echo "Inbox repo found: $INBOX"
-else
-  echo "WARNING: no galleries-inbox clone at $INBOX (set GALLERIES_INBOX to override); gallery-ingest needs it"
 fi
 
 echo "Setup complete."

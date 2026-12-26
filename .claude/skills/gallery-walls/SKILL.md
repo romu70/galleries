@@ -205,4 +205,4 @@ Short:
 - **A wall with 2 faces in one photo** (corner): the photo goes on the wall that is its main subject; mention it in the report.
 - **A wall across two towns** (`place` differs, e.g. Nantes vs Rezé on a boundary street): the new wall takes the town of its oldest photo; joining an existing wall keeps that wall's id whatever the photo's town.
 - **An entry with `place: "City, Country"`** (EXIF fallback from ingest): `apply` refuses to create a wall from it. Leave it without a wall and flag it.
-- **Inbox, ingest**: this skill never reads `galleries-inbox` and never runs `add-items`.
+- **Inbox, ingest**: this skill never reads the Dropbox inbox and never runs `add-items`.

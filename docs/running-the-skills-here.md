@@ -9,8 +9,9 @@ plumbing around them.
 ## Prerequisites
 
 - Linux session with **network access** (apt, npm, OpenStreetMap Nominatim, GitHub API).
-- Both repos cloned side by side: `galleries` (this repo) and `galleries-inbox`.
-  Override the inbox location with `GALLERIES_INBOX=/path/to/galleries-inbox`.
+- A clone of `galleries` (this repo).
+- For `gallery-ingest`, the user's Dropbox connector. Without it, the skill
+  cannot run.
 - The agent can read images (for classification and contact-sheet review) and the
   user can approve in chat — that chat approval is the mandatory human checkpoint
   from the skills.
@@ -22,14 +23,14 @@ scripts/setup-env.sh
 ```
 
 Idempotent: installs `exiftool`, ImageMagick (`convert`), `heif-convert`, `curl`
-via apt (needs root or sudo), runs `npm ci` if `node_modules` is missing, and
-reports whether the inbox repo was found.
+via apt (needs root or sudo), runs `npm ci` if `node_modules` is missing.
 
 ## Running gallery-ingest
 
 Say "process the inbox" (or equivalent). The agent follows `SKILL.md`:
 
-1. Detects and previews the inbox photos, classifies each one. There are no
+1. Downloads the photos of the Dropbox folder `/StreetGalleries/inbox`, checks
+   them with `scripts/check-originals.mjs`, previews them, classifies each one. There are no
    spawned sub-agents here — the agent reads the preview JPGs itself using the
    exact output contract in
    [`.claude/skills/gallery-ingest/classify-prompt.md`](../.claude/skills/gallery-ingest/classify-prompt.md).
@@ -39,16 +40,17 @@ Say "process the inbox" (or equivalent). The agent follows `SKILL.md`:
    `inbox/`, run `npm run add-items -- <collection>` per collection, patch the
    `tag` fields, `npx astro build`, then `npm run walk-distances` (walking
    distances between the places of the map; if it fails, carry on without it).
-4. Before committing, run the guard:
+4. After staging and before committing, run the guard:
 
    ```bash
    scripts/guard-ingest.sh
    ```
 
    It refuses the commit if any staged file is outside
-   `src/content/{fonts,streetarts}/` (`src/data/walk-distances.json` excepted),
+   `src/content/{fonts,streetarts}/` (`src/data/walk-distances.json` and
+   `src/lib/countries.mjs` excepted),
    is not a ≤1600px JPEG, or is byte-identical
-   (SHA-256) to an inbox original. `.gitignore` already blocks image files
+   (SHA-256) to an inbox original, or if there is no original to compare with. `.gitignore` already blocks image files
    everywhere else as a second layer.
 5. Commit only the new entries and images (never `git add -A`), push, open the PR
    via the REST API:
@@ -58,9 +60,8 @@ Say "process the inbox" (or equivalent). The agent follows `SKILL.md`:
      -f title="<commit subject>" -F body=@/tmp/gallery-ingest/pr-body.md --jq .html_url
    ```
 
-6. Only after the branch is confirmed pushed: empty the inbox repo with the
-   single-commit reset (`--force-with-lease`). This rewrites the private repo's
-   history — the user confirms it explicitly for each run.
+6. Only after the branch is confirmed pushed: delete the processed originals from
+   the Dropbox inbox, by file id. The batch approval covers it.
 
 ## Running gallery-walls
 
@@ -87,7 +88,9 @@ never `git add -A`.
 - Originals never enter the public site repo — enforced by `guard-ingest.sh` and `.gitignore`.
 - Never `git add -A` / `git add -f`; stage explicit paths only.
 - Never guess artist names; `unknown` beats a wrong attribution.
-- One run, one PR; the inbox history reset is confirmed per run.
+- One run, one PR. Only originals whose entry is pushed, or copies the user agreed
+  to delete, are deleted from Dropbox.
+- No Dropbox link or file id in a commit, a PR or a comment.
 
 ## Note on sandboxed environments
 
