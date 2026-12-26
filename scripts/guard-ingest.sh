@@ -16,14 +16,14 @@
 #   # or wire it as a hook:
 #   ln -sf ../../scripts/guard-ingest.sh .git/hooks/pre-commit
 #
-# @env GALLERIES_INBOX  folder of the originals downloaded for this run
-#                       (default: /tmp/gallery-ingest/originals)
+# @env INGEST_ORIGINALS  folder of the originals downloaded for this run
+#                       (default: /tmp/gallery-ingest/originals; the tests set another)
 
 set -euo pipefail
 
 SITE="$(git rev-parse --show-toplevel)"
 cd "$SITE"
-INBOX="${GALLERIES_INBOX:-/tmp/gallery-ingest/originals}"
+ORIGINALS_DIR="${INGEST_ORIGINALS:-/tmp/gallery-ingest/originals}"
 
 fail=0
 
@@ -64,13 +64,13 @@ for f in "${STAGED[@]}"; do
 done
 
 declare -A ORIGINALS=()
-if [ -d "$INBOX" ]; then
+if [ -d "$ORIGINALS_DIR" ]; then
   while IFS= read -r -d '' orig; do
     ORIGINALS["$(sha256sum "$orig" | cut -d' ' -f1)"]=1
-  done < <(find "$INBOX" -maxdepth 1 -type f ! -name '.*' -print0)
+  done < <(find "$ORIGINALS_DIR" -maxdepth 1 -type f ! -name '.*' -print0)
 fi
 if [ "${#ORIGINALS[@]}" -eq 0 ]; then
-  echo "VIOLATION: no originals in $INBOX, cannot check that none is staged" >&2
+  echo "VIOLATION: no originals in $ORIGINALS_DIR, cannot check that none is staged" >&2
   fail=1
 fi
 for f in "${STAGED[@]}"; do

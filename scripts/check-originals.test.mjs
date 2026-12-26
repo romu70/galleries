@@ -1,8 +1,12 @@
 // Unit tests for scripts/check-originals.mjs (docs/dropbox-inbox-plan.md, PR 1).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { checkFiles, dropboxHash, findPublished } from "./check-originals.mjs";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { checkFiles, dropboxHash, findPublished, runExiftool } from "./check-originals.mjs";
 
 const sha = (b) => createHash("sha256").update(b).digest();
 const entry = (file, data) => ({ file, name: file, id: `id:${file}`, size: data.length, content_hash: dropboxHash(data) });
@@ -42,4 +46,17 @@ test("findPublished: same time and place, same time without a place, same time e
   });
   assert.deepEqual(findPublished({ time }, published).maybePublished, ["here", "no-place", "elsewhere"]);
   assert.deepEqual(findPublished({ time: null }, [{ id: "x", time: null }]), { published: [], maybePublished: [] });
+});
+
+test("an unreadable photo does not hide the others", { skip: spawnSync("exiftool", ["-ver"]).error && "exiftool is not installed" }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "originals-"));
+  try {
+    // The smallest valid GIF, and an empty file.
+    fs.writeFileSync(path.join(dir, "good.gif"), Buffer.from("R0lGODlhAQABAAAAACw=", "base64"));
+    fs.writeFileSync(path.join(dir, "empty.jpg"), "");
+    const out = JSON.parse(runExiftool(["-json", "-q", "-r", "-FileType", dir]));
+    assert.equal(out.find((x) => x.SourceFile.endsWith("good.gif")).FileType, "GIF");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

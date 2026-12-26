@@ -11,7 +11,7 @@ End-to-end pipeline for turning photos uploaded from the iPhone into approved ga
 
 - **Site repo** (`romu70/galleries`, **public**): the Astro project. Contains `package.json` with the `add-items` script. Its `inbox/` folder is git-ignored scratch space.
 - **Dropbox inbox** (`/StreetGalleries/inbox`, private): the user shares the original photos there from the iPhone (Share → Dropbox). The skill reads and deletes files in this folder only. It never opens another Dropbox folder, and never creates a shared link.
-- **Local originals** (`/tmp/gallery-ingest/originals`, called `$ORIGINALS` below): the downloads of the current run, outside the site repo. `GALLERIES_INBOX` overrides the path for the scripts.
+- **Local originals** (`/tmp/gallery-ingest/originals`, called `$ORIGINALS` below): the downloads of the current run, outside the site repo.
 - **Originals never go into the site repo.** They carry full-resolution pixels and exact GPS, and the site repo is public. Only the 1600px JPGs the script produces are committed there. Dropbox download links and file ids, and the coordinates of a photo that is not published, never go in a commit, a PR or a comment: an unused link gives the original to anyone.
 - **File names do not prove the type.** Depending on how it was shared, a file named `.heic` can hold a JPEG. Always read the real type with `exiftool -FileType`; never trust the extension.
 - **Collections**: `fonts` (Markdown `.md` entries) and `streetarts` (JSON `.json` entries). Both share the fields `{ place, pubDate, geo, image: { file }, tag }` (`src/content.config.ts`). A streetarts `place` must be `"City, Country"` with a country listed in `src/lib/countries.mjs` (`France`, `Italia`, `España`), and never the placeholder `"City, Country"`: the build fails otherwise. Fonts keep a free `place`. There is no `artist` field — for streetarts, the artist goes in `tag`.
@@ -46,12 +46,12 @@ End-to-end pipeline for turning photos uploaded from the iPhone into approved ga
    ```bash
    curl -sS --fail -o "/tmp/gallery-ingest/originals/01-IMG_8728.heic" "<download_url>"
    ```
-4. **Write `/tmp/gallery-ingest/manifest.json`** from the `download_link` answers, without the URLs: `[{ "file": "01-IMG_8728.heic", "name": "IMG_8728.heic", "id": "id:…", "size": 1196940, "content_hash": "…" }]`.
+4. **Write `/tmp/gallery-ingest/manifest.json`** from the `download_link` answers, without the URLs: `[{ "file": "01-IMG_8728.heic", "name": "IMG_8728.heic", "id": "id:…", "size": 1196940, "content_hash": "…", "modified_time": "…" }]`. `modified_time` comes from the listing of point 1.
 5. **Check** the downloads, then read the photos' data:
    ```bash
    node "$SITE/scripts/check-originals.mjs"
    ```
-   If `ok` is false, download the files it names again, once. If it still fails, leave those files out: remove them from the folder and the manifest, and list them as "not downloaded" in the report. They stay in Dropbox.
+   If `ok` is false, download the files it names again, once. If it still fails, leave those files out: remove them from the folder and the manifest, and list them as "not downloaded" in the report. They stay in Dropbox. A photo whose `type` is `null` cannot be read: list it under "skipped" and leave it in the inbox.
 
 For each photo the check prints the real `type`, the shooting `time`, whether it has a `gps` position, and copies:
 
@@ -123,7 +123,9 @@ Then ask the user:
 
 When a row shows `place?`, add to the question: "Row 5 has no GPS: which town, and which country (e.g. `5 place=Rezé, France`)?"
 
-The question also says what happens to the originals: "Once the PR is open, I delete the originals of the approved photos from the Dropbox inbox (they stay in Dropbox's deleted files for a while, and in your iPhone library)." List by name the copies (`already on the site`, `copy of [n]`) that you propose to delete without publishing: they are deleted only if the user says yes to that.
+The question also says what happens to the originals, with the file names: "Once the PR is open, I delete the originals of the approved photos from the Dropbox inbox: IMG_1.heic, IMG_2.heic (they stay in Dropbox's deleted files for a while, and in your iPhone library)."
+
+**Copies** (rows marked `already on the site`, `maybe already on the site` or `copy of [n]`) are never part of "approve all". Ask about them separately, by file name: "IMG_3.heic is already on the site (2026-07-24-15). Delete it from the inbox without publishing it?" Without an explicit yes for that file, it is neither published nor deleted. Publish one only if the user says it is a different photo.
 
 An item marked `place?` is approved only once the user has given its place; if they approve it without one, ask again for that row only.
 
@@ -131,7 +133,7 @@ Accept: `ok` / `approve`, `skip` / `reject`, or `edit <field>=<value>[, <field>=
 
 If you disagree with a sub-agent's call, say so with your reasoning **before** the question and offer the corrected version as an option — don't pass a doubtful attribution through silently just because it came back `high`.
 
-The user may answer with something other than the options offered ("all are streetarts, even 10", "put 5 in fonts"). Apply what they actually said. If their answer leaves a sub-question unresolved, pick the option most consistent with existing data, proceed, and state the assumption in the report rather than asking again.
+The user may answer with something other than the options offered ("all are streetarts, even 10", "put 5 in fonts"). Apply what they actually said. If their answer leaves a sub-question unresolved, pick the option most consistent with existing data, proceed, and state the assumption in the report rather than asking again. This never applies to a deletion: without a clear yes, the file stays.
 
 **Do not write anything in the site repo yet.** No copies into `$SITE/inbox/`, no script invocation, no branch.
 
@@ -151,7 +153,7 @@ Then group approved items by collection (`fonts` vs `streetarts`). For **each gr
    ```bash
    ls "$SITE/src/content/<collection>/" > /tmp/gallery-ingest/before-<collection>.txt
    ```
-3. **Stage** each approved file into `$SITE/inbox/` (create it if missing; it is git-ignored). Before the first group, check that it holds no image from an earlier run, `processed/` included: the script would publish it. Use `cp`, not `mv` — the guard needs the files in `$ORIGINALS`. Give the copy an extension that matches its real type (`.jpg` for JPEG, `.heic` for HEIC). Keep a mapping `{ staged_name → manifest entry }`.
+3. **Stage** each approved file into `$SITE/inbox/` (create it if missing; it is git-ignored). Before **each** group, `$SITE/inbox/` must hold only that group's files: the script publishes everything it finds there, in the collection of the group. Move what an earlier group or run left (a file that failed, for example) to `/tmp/gallery-ingest/leftovers/`; `processed/` keeps this run's files only. Use `cp`, not `mv` — the guard needs the files in `$ORIGINALS`. Give the copy an extension that matches its real type (`.jpg` for JPEG, `.heic` for HEIC). Keep a mapping `{ staged_name → manifest entry }`.
 4. **Run the script** from `$SITE`:
    ```bash
    npm run add-items -- <collection>
@@ -216,19 +218,22 @@ After all groups:
     Title as the commit subject. Body: the review table as approved, any flagged entries, and any EXIF repair. The user reviews and merges it from the GitHub app; merging deploys the site.
 
 ### Step 7 — Confirm before cleanup
-Cleanup is only allowed once the PR exists and its branch is pushed. Check `git -C "$SITE" ls-remote origin ingest/...` returns the commit you pushed. If the push or PR failed, **skip Step 8**: the originals in Dropbox are then the only copy outside the iPhone.
+If no photo is approved for publication, there is no branch, commit or PR: skip Step 6 and this check. Step 8 may then delete only the copies the user agreed to delete.
+
+Otherwise, cleanup is only allowed once the PR exists and its branch is pushed. Check `git -C "$SITE" ls-remote origin ingest/...` returns the commit you pushed. If the push or PR failed, **skip Step 8**: the originals in Dropbox are then the only copy outside the iPhone.
 
 ### Step 8 — Delete the processed originals from Dropbox
 Approval in Step 4 covers this step: no second question.
 
 1. **Decide what goes.** A file is deleted in two cases only:
-   - its staged copy is in `$SITE/inbox/processed/` **and** its entry is in the pushed commit (`git -C "$SITE" show --stat --name-only <pushed commit>`);
+   - the script's stdout mapped it to an entry (Step 6, point 5), its staged copy is in `$SITE/inbox/processed/`, **and** that entry is in the pushed commit (`git -C "$SITE" show --stat --name-only <pushed commit>`);
    - it is a copy the user agreed to delete in Step 4.
 
    Everything else stays: skipped, rejected, unsupported type, not downloaded, failed in the script, or arrived after Step 1.
-2. **Delete by file id**, taken from the manifest, never by folder and never by a path you typed: call `delete` with those ids. If the answer is `in_progress`, poll `check_job_status`. Read the result of each file: a file that failed stays in the inbox and is reported, without a second try on the whole batch.
-3. **Verify** with a new `list_folder` of `/StreetGalleries/inbox` (not an old cursor): the deleted files are gone, the files that stay are there.
-4. **Clean up locally**: `rm -rf /tmp/gallery-ingest/originals` and the images in `$SITE/inbox/`.
+2. **List `/StreetGalleries/inbox` again**, with a new `list_folder` call. If a file to delete has another size or `modified_time` than in the manifest, it was replaced during the run: keep it and report it.
+3. **Delete by file id**, taken from the manifest, never by folder and never by a path you typed: call `delete` with those ids. If the answer is `in_progress`, poll `check_job_status`. Read the result of each file: a file that failed stays in the inbox and is reported, without a second try on the whole batch.
+4. **Verify** with one more `list_folder` call (not an old cursor): the deleted files are gone, the files that stay are there.
+5. **Clean up locally**: `rm -rf /tmp/gallery-ingest/originals` and the images in `$SITE/inbox/`.
 
 Scope: Dropbox keeps deleted files for a limited time, and the user can restore them from there (https://help.dropbox.com/delete-restore/recover-deleted-files-folders). The originals also stay in the iPhone Photos library, unless the user removed them.
 
@@ -239,7 +244,7 @@ End with a short summary:
 - Items flagged for manual follow-up (e.g. streetarts with `artist=unknown` and medium/low confidence — list their entry filenames so the user can revisit).
 - **Any EXIF fallback**: which entries, what the script wrote, and what you did about it.
 - Skipped files (with reason), and confirmation they are still in the inbox.
-- Inbox cleanup: files deleted, files kept, and any deletion that failed, by name.
+- Inbox cleanup: files deleted, files kept, and any deletion that failed, by name. Add how to restore a deleted file: https://help.dropbox.com/delete-restore/recover-deleted-files-folders.
 - Any assumption you made because the user's approval didn't cover it.
 - Any errors (script failure, patching failure, parse failure, build, push, PR or cleanup failure).
 
@@ -249,7 +254,7 @@ End with a short summary:
 - **Look at the image yourself when a call is doubtful.** Sub-agents see one photo with no context and do misread things — an abstract "mosaic pattern" that is actually a word in tiles, a "light fixture" that is actually a welded sculpture. Before presenting the batch, open any item that is `medium` confidence, that you intend to flag, or that the user pushes back on. One `Read` of the preview JPG settles it.
 - **Vision sub-agents output YAML only.** No prose, no fences, no "here is the result". If a sub-agent breaks this, retry once, then surface the raw output to the user.
 - **Human checkpoint is mandatory before any write.** No branch, no copy into `$SITE/inbox/`, no `npm run`, no file edits before the user has responded to the review prompt.
-- **Originals never reach the site repo**, and are never deleted from Dropbox before the PR's branch is confirmed pushed.
+- **Originals never reach the site repo**, and are never deleted from Dropbox before the PR's branch is confirmed pushed. Only the copies the user agreed to delete do not need a PR.
 - **Failed group is isolated.** If the streetarts group fails mid-script, the fonts group (if processed first) stays in the branch; surface what succeeded vs failed. Files that failed stay in the Dropbox inbox.
 - **Never touch inbox files this run did not classify.** If new files arrive in the inbox during the run, they are not part of this batch and must survive the cleanup.
 - **Changing `scripts/add-items.mjs` is out of scope for an ingest run.** If you find a case the script can't handle, surface it in the report; fix it in a separate change, not silently mid-run.

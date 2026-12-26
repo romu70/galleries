@@ -4,12 +4,12 @@
 // Usage: node scripts/check-originals.mjs [manifest.json]
 //   manifest   default /tmp/gallery-ingest/manifest.json, written by the ingest from the Dropbox
 //              answers: [{ "file", "name", "id", "size", "content_hash" }], file = local name
-//   originals  GALLERIES_INBOX, default /tmp/gallery-ingest/originals
+//   originals  /tmp/gallery-ingest/originals (INGEST_ORIGINALS sets another folder)
 //
 // Prints one JSON object: { ok, problems, photos }.
 //   problems   a file that is missing, not in the manifest, or whose size or Dropbox content
 //              hash differs from the manifest. ok is false and the exit code is 1.
-//   photos     per file: real type, shooting time, whether it has a GPS position, sameAs (an
+//   photos     per file: real type (null when exiftool cannot read the file), shooting time, whether it has a GPS position, sameAs (an
 //              identical file earlier in the batch), published ("same time and place") and
 //              maybePublished ("same time", one of the two has no position), as photo ids.
 //              A photo published without a shooting time cannot be found this way.
@@ -60,9 +60,19 @@ export function findPublished(photo, published) {
   };
 }
 
+/** exiftool exits 1 when one file is unreadable, but still prints the others: keep them. */
+export function runExiftool(args) {
+  try {
+    return execFileSync("exiftool", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+  } catch (e) {
+    if (e.status === 1 && e.stdout) return e.stdout;
+    throw e;
+  }
+}
+
 function readExif(target) {
   const args = ["-json", "-n", "-q", "-r", "-FileType", "-DateTimeOriginal", "-GPSLatitude", "-GPSLongitude", target];
-  return JSON.parse(execFileSync("exiftool", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }) || "[]")
+  return JSON.parse(runExiftool(args) || "[]")
     .map((x) => ({
       file: path.basename(x.SourceFile),
       id: path.parse(x.SourceFile).name,
@@ -75,7 +85,7 @@ function readExif(target) {
 
 function main() {
   const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const dir = process.env.GALLERIES_INBOX || "/tmp/gallery-ingest/originals";
+  const dir = process.env.INGEST_ORIGINALS || "/tmp/gallery-ingest/originals";
   const manifest = JSON.parse(fs.readFileSync(process.argv[2] ?? "/tmp/gallery-ingest/manifest.json", "utf8"));
   const files = Object.fromEntries(fs.readdirSync(dir).map((f) => [f, fs.readFileSync(path.join(dir, f))]));
   const problems = checkFiles(manifest, files);

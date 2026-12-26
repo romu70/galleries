@@ -23,7 +23,7 @@ function originals(name, files) {
   for (const [f, data] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), data);
   return dir;
 }
-const guard = (dir) => spawnSync("bash", [GUARD], { cwd: repo, encoding: "utf8", env: { ...process.env, GALLERIES_INBOX: dir } });
+const guard = (dir) => spawnSync("bash", [GUARD], { cwd: repo, encoding: "utf8", env: { ...process.env, INGEST_ORIGINALS: dir } });
 
 test("passes when the originals are there and none is staged", () => {
   const r = guard(originals("ok", { "IMG 1.heic": "original" }));
@@ -49,5 +49,5 @@ test("fails when a staged file is identical to an original", () => {
 });
 
 test("reads /tmp/gallery-ingest/originals by default", () => {
-  assert.match(fs.readFileSync(GUARD, "utf8"), /GALLERIES_INBOX:-\/tmp\/gallery-ingest\/originals\}/);
+  assert.match(fs.readFileSync(GUARD, "utf8"), /INGEST_ORIGINALS:-\/tmp\/gallery-ingest\/originals\}/);
 });

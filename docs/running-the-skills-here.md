@@ -10,11 +10,8 @@ plumbing around them.
 
 - Linux session with **network access** (apt, npm, OpenStreetMap Nominatim, GitHub API).
 - A clone of `galleries` (this repo).
-- For `gallery-ingest`, the user's Dropbox connector. An agent without it cannot
-  list or delete the inbox: the user downloads the photos into
-  `/tmp/gallery-ingest/originals` (or the folder named by `GALLERIES_INBOX`), and
-  deletes the processed ones from Dropbox afterwards. The download check of
-  Step 1 needs Dropbox's sizes and hashes, so it is skipped in that case.
+- For `gallery-ingest`, the user's Dropbox connector. Without it, the skill
+  cannot run.
 - The agent can read images (for classification and contact-sheet review) and the
   user can approve in chat — that chat approval is the mandatory human checkpoint
   from the skills.
