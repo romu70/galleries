@@ -12,6 +12,11 @@
   --active-background-color: #464646;
   --mobile-view-breakpoint: 768; /* px */
   --detail-pane-height: 22rem;
+  --top-inset: env(safe-area-inset-top, 0px);
+}
+
+:root.standalone {
+  --top-inset: max(env(safe-area-inset-top, 0px), 24px);
 }
 
 @supports (font-variation-settings: normal) {
@@ -26,7 +31,7 @@
 }
 
 body {
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--top-inset);
   font-size: 1rem;
   line-height: var(--line-height);
   background-color: #303030;
