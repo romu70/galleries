@@ -55,8 +55,11 @@ const scriptStrings = {
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <script is:inline>
-      const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
-      const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+      const ua = navigator.userAgent;
+      const ios = /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
+      const standalone = navigator.standalone === true
+        || window.matchMedia('(display-mode: standalone)').matches
+        || window.matchMedia('(display-mode: fullscreen)').matches;
       if (ios && standalone) document.documentElement.classList.add('standalone');
     </script>
     <meta name="generator" content={Astro.generator} />
