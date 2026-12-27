@@ -202,8 +202,9 @@ const shareUrl = new URL(getRelativeLocaleUrl(locale, `/${isFonts ? "fonts" : "s
   .detail {
     display: none;
     flex-direction: column;
-    /* Extra top padding to clear the hamburger menu */
-    padding: 3.5rem 1rem 1.5rem;
+    /* Extra top padding to clear the hamburger menu, which --top-inset
+       moves down in the installed app */
+    padding: calc(3.5rem + var(--top-inset, 0px)) 1rem 1.5rem;
     gap: 1.5rem;
     background-color: var(--active-background-color);
     color: var(--main-color);
