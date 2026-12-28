@@ -10,7 +10,9 @@
 // - without a connection, or on an error, the screen stays and a message shows;
 // - the ring hides no link of the header; nothing exists without `standalone`.
 // The server writes its version in each page, so a check reads which one shows.
-// The map gets an empty style: a map that failed to start would have no filters.
+// Outside hosts are out of reach. Only the map checks replace answers (an empty
+// style: a map that failed to start would have no filters), as Playwright turns
+// the device's cache off when it does.
 // What Chromium cannot tell (the bounce of iOS, the feel): on a real device.
 //
 // Usage: npm run build && node scripts/check-pull-refresh.mjs
@@ -34,11 +36,14 @@ if (!fs.existsSync(path.join(DIST, "index.html"))) {
   process.exit(1);
 }
 
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+const browser = await chromium.launch({
+  args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"],
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+});
 
 /** An app of its own, with its server, so that checks can run side by side. */
-async function open(url, { size = PHONE, standalone = true, locale = "en", before } = {}) {
-  const host = { version: 1, delay: 0, status: 200 };
+async function open(url, { size = PHONE, standalone = true, locale = "en", map = false } = {}) {
+  const host = { version: 1, delay: 0, delays: [], status: 200 };
   const server = http.createServer((req, res) => {
     let file = path.join(DIST, decodeURIComponent(new URL(req.url, "http://x").pathname));
     if (!file.startsWith(DIST)) return res.writeHead(403).end();
@@ -48,16 +53,15 @@ async function open(url, { size = PHONE, standalone = true, locale = "en", befor
     const headers = { "Content-Type": MIME[path.extname(file)] ?? "application/octet-stream", "Cache-Control": "max-age=600" };
     if (!html) return fs.createReadStream(file).pipe(res.writeHead(200, headers));
     const { version, status } = host;
-    setTimeout(() => res.writeHead(status, headers).end(fs.readFileSync(file, "utf8").replace("<html", `<html data-version="${version}"`)), host.delay);
+    setTimeout(() => res.writeHead(status, headers).end(fs.readFileSync(file, "utf8").replace("<html", `<html data-version="${version}"`)), host.delays.shift() ?? host.delay);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const context = await browser.newContext({ viewport: size, userAgent: IPHONE_UA, hasTouch: true, isMobile: true, locale });
-  await context.route((target) => target.origin !== baseUrl, (route) =>
+  if (map) await context.route((target) => target.origin !== baseUrl, (route) =>
     route.request().url().includes("/styles/") ? route.fulfill({ json: EMPTY_STYLE }) : route.fulfill({ status: 200, body: "" }),
   );
   if (standalone) await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
-  if (before) await context.addInitScript(before);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -148,7 +152,7 @@ check("street art keeps its search and artist", async () => {
 });
 
 check("the map keeps its filters", async () => {
-  const app = await open("/map/?artist=ador");
+  const app = await open("/map/?artist=ador", { map: true });
   await mapReady(app.page);
   const shown = () => app.page.evaluate(() => [location.search, document.getElementById("site-map").dataset.streetartPins, document.getElementById("site-map").dataset.filter]);
   const before = await shown();
@@ -200,6 +204,34 @@ check("other gestures leave the screen", async () => {
   await app.close();
 });
 
+check("a zoomed-in screen stays", async () => {
+  const app = await open("/streetart/");
+  const cdp = await app.context.newCDPSession(app.page);
+  await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1.5 });
+  await app.page.waitForFunction(() => visualViewport.scale > 1);
+  await app.pull(195, 300);
+  await app.stayed("zoomed in");
+  await app.close();
+});
+
+check("a pull from an artist's map leaves the screen", async () => {
+  const app = await open("/artists/ador/", { size: IPAD, map: true });
+  const { y, height } = await app.page.locator("#artist-map").boundingBox();
+  assert.ok(y + 30 < IPAD.height, "the map is on the first screen");
+  await app.pull(417, y + Math.min(30, height / 2));
+  await app.stayed("artist's map");
+  await app.close();
+});
+
+check("a menu left open does not count once it is a row", async () => {
+  const app = await open("/streetart/");
+  await app.page.locator("#hamburger").click();
+  await app.page.setViewportSize({ width: 844, height: 390 });
+  await app.pull(422, 200);
+  await app.refreshed("sideways phone");
+  await app.close();
+});
+
 check("a photo open on a phone stays, one opened inside the page on an iPad refreshes", async () => {
   for (const [size, x, stays] of [[PHONE, 195, true], [IPAD, 417, false]]) {
     const app = await open("/streetart/", { size });
@@ -225,7 +257,7 @@ check("a sheet stays open", async () => {
 });
 
 check("the map moves, and its card stays", async () => {
-  const app = await open("/map/");
+  const app = await open("/map/", { map: true });
   await mapReady(app.page);
   const center = () => app.page.evaluate(() => document.getElementById("site-map").dataset.center);
   const before = await center();
@@ -248,10 +280,10 @@ check("a touch or a key during the fetch cancels it", async () => {
     await page.waitForFunction(() => document.querySelector(".pull-refresh").dataset.state === "fetch");
   };
   const later = async (why) => {
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(2200);
     await app.stayed(why);
   };
-  host.delay = 1000;
+  host.delay = 2000;
   await start();
   await page.keyboard.press("Shift");
   await later("a key");
@@ -270,6 +302,24 @@ check("a touch or a key during the fetch cancels it", async () => {
   await app.close();
 });
 
+check("a photo tapped while the new page is on its way stays open", async () => {
+  const app = await open("/streetart/");
+  const { page, host } = app;
+  const asked = page.waitForRequest((request) => request.isNavigationRequest());
+  // The fetch is answered at once, the reload is not.
+  host.delays = [0, 2000];
+  const photo = await page.locator(".thumbnail").first().locator("> *").first().boundingBox();
+  await app.pull(195, 330);
+  await asked;
+  // Not Playwright's tap, which waits for the new page.
+  await app.touch("touchStart", { x: photo.x + 50, y: photo.y + 50 });
+  await app.touch("touchEnd");
+  await page.waitForTimeout(2500);
+  await app.stayed("photo");
+  assert.equal(await page.evaluate(() => document.body.classList.contains("detail-open")), true);
+  await app.close();
+});
+
 // --- Without the page (D5, D7) ---
 for (const [locale, url, message] of [["en", "/streetart/", "No connection"], ["fr", "/fr/streetart/", "Pas de connexion"]]) {
   check(`${locale}: offline, then an error of the host`, async () => {
@@ -283,21 +333,45 @@ for (const [locale, url, message] of [["en", "/streetart/", "No connection"], ["
       const right = await app.page.evaluate(() => document.querySelector(".language-switcher").getBoundingClientRect().left);
       const left = await app.page.evaluate(() => document.getElementById("hamburger").getBoundingClientRect().right);
       assert.ok(x >= left && x + width <= right, `${why}: the message covers the header`);
-      await app.page.waitForFunction(() => document.querySelector(".pull-refresh").hidden, null, { timeout: 6000 });
     };
+    const gone = () => app.page.waitForFunction(() => document.querySelector(".pull-refresh").hidden, null, { timeout: 6000 });
     await app.context.setOffline(true);
     await app.pull(195, 300);
     await says("offline");
+    await app.page.waitForTimeout(2500);
+    // Again: the first message's end does not cut the second one short.
+    await app.pull(195, 300);
+    await says("offline again");
+    await app.page.waitForTimeout(3000);
+    assert.equal(await app.ring(), "offline", "shown for 4 s");
+    await gone();
     await app.context.setOffline(false);
     app.host.status = 503;
     await app.pull(195, 300);
     await says("503");
     app.host.status = 200;
+    // A tap while the message shows does its own work only.
+    await app.page.locator(".thumbnail").first().locator("> *").first().tap();
+    await gone();
+    await app.stayed("a tap during the message");
+    assert.equal(await app.page.evaluate(() => document.body.classList.contains("detail-open")), true, "the photo opened");
+    await app.page.locator(".detail.open .close-button").click();
+    await app.page.evaluate(() => scrollTo(0, 0));
     await app.pull(195, 300);
     await app.refreshed("back");
     await app.close();
   });
 }
+
+check("a host too slow: the message after 10 s", async () => {
+  const app = await open("/about/");
+  app.host.delay = 20_000;
+  await app.pull(195, 300);
+  await app.page.waitForTimeout(8000);
+  assert.equal(await app.ring(), "fetch");
+  await app.page.waitForFunction(() => document.querySelector(".pull-refresh").dataset.state === "offline", null, { timeout: 5000 });
+  await app.close();
+});
 
 // --- The ring (D6) ---
 check("the ring hides no link of the header", async () => {

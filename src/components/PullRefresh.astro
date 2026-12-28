@@ -29,9 +29,9 @@ const t = useTranslations(currentLocale(Astro.currentLocale));
     /** `state`: "pull", "fetch" or "offline"; none when nothing shows. */
     const show = (state?: "pull" | "fetch" | "offline", part = 1) => {
       clearTimeout(messageTimer);
-      pulled = state ? part : 0;
+      pulled = state === "pull" ? part : 0;
       box.dataset.state = state ?? "";
-      box.style.setProperty("--pulled", String(pulled));
+      box.style.setProperty("--pulled", String(state ? part : 0));
       text.textContent = state === "offline" ? (box.dataset.offline ?? "") : "";
       box.hidden = !state;
     };
@@ -43,9 +43,8 @@ const t = useTranslations(currentLocale(Astro.currentLocale));
       (window.visualViewport?.scale ?? 1) > 1 ||
       touches[0].clientY < parseFloat(getComputedStyle(document.body).paddingTop) || // the status bar's strip
       box.inert || // a sheet is open (sheet.ts)
-      document.querySelector("#menu.expanded") !== null ||
-      // From 768 px the photo opens inside the page (Gallery.astro).
-      (document.body.classList.contains("detail-open") && window.innerWidth < 768) ||
+      // From 768 px the menu is a row, and the photo opens inside the page.
+      (window.innerWidth < 768 && document.querySelector("#menu.expanded, body.detail-open") !== null) ||
       (target as Element).closest(".site-map, .artist-map, input, textarea, select") !== null;
 
     const giveUp = () => {
@@ -85,14 +84,17 @@ const t = useTranslations(currentLocale(Astro.currentLocale));
       const request = new AbortController();
       const listening = new AbortController();
       let cancelled = false;
-      // D10: the visitor does something else meanwhile.
-      for (const type of ["touchstart", "keydown", "pagehide"]) {
-        window.addEventListener(type, () => {
-          cancelled = true;
-          listening.abort();
-          request.abort();
-          show();
-        }, { capture: true, passive: true, signal: listening.signal });
+      let reloading = false;
+      // D10: the visitor does something else meanwhile, until the new page is here.
+      const cancel = () => {
+        cancelled = true;
+        listening.abort();
+        request.abort();
+        if (reloading) window.stop();
+        show();
+      };
+      for (const type of ["touchstart", "keydown"]) {
+        window.addEventListener(type, cancel, { capture: true, passive: true, signal: listening.signal });
       }
       const timer = setTimeout(() => request.abort(), LONGEST_MS);
       try {
@@ -100,15 +102,17 @@ const t = useTranslations(currentLocale(Astro.currentLocale));
         const response = await fetch(location.pathname, { cache: "no-cache", signal: request.signal });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         await response.text();
-        if (!cancelled) location.reload();
+        if (cancelled) return;
+        reloading = true;
+        location.reload();
       } catch (error) {
         if (cancelled) return;
+        listening.abort();
         console.warn("[pull to refresh] page not fetched:", error);
         show("offline");
         messageTimer = setTimeout(show, MESSAGE_MS);
       } finally {
         clearTimeout(timer);
-        listening.abort();
       }
     }
   }

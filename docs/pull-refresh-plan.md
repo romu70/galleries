@@ -83,7 +83,7 @@ None. Answered by Romu in chat on 2026-12-28 ("Ok, so you can start coding"), in
 | 7 | Offline message as in Q2, read by screen readers (`role="status"`) | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | No message: the pull would seem broken. A page that takes over 10 seconds, or an error of the host, shows the same message: a second text for rare cases |
 | 8 | The touch listeners are passive: the page keeps its own movement under the finger | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | Blocking the page's movement: it can slow down scrolling |
 | 9 | A browser check, `scripts/check-pull-refresh.mjs`, in CI | Repo convention — `AGENTS.md` rule 6 | 2026-12-28 | A manual test only: another change could break it unseen |
-| 10 | While the screen is fetched, a touch or a key cancels the refresh | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | Refreshing anyway: it cancelled a tapped link and closed a photo just opened, as the review showed |
+| 10 | While the screen is fetched, a touch or a key cancels the refresh | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | Refreshing anyway, also once the reload itself is on its way: it cancelled a tapped link and closed a photo just opened, as the review showed |
 
 ## 6. Out of scope
 
@@ -97,7 +97,7 @@ None. Answered by Romu in chat on 2026-12-28 ("Ok, so you can start coding"), in
 **PR 1 — Pull down to refresh.**
 Files: `src/components/PullRefresh.astro` (new: the ring, its style and its script, which does nothing without the class `standalone`), `src/layouts/Page.astro` (includes it), `src/i18n/ui.ts` (the offline message and the changelog line, EN and FR), `scripts/check-pull-refresh.mjs` (new), `.github/workflows/pr-checks.yml` (one step in the smoke job), `scripts/smoke-i18n.mjs` (the changelog line in both languages).
 Check: `node scripts/check-pull-refresh.mjs` on the built site, served on 127.0.0.1 with `max-age=600`, on an emulated iPhone and iPad with `navigator.standalone` set, replays each acceptance criterion with touch events: the server changes its page between the load and the pull, and the script reads which version is shown. It also checks that a route kept on the device survives, and that the gesture is absent without `standalone`. Run once without the call to `location.reload()`, it must fail.
-How the pull is ignored: at the top means `scrollY <= 0`, as iOS can give negative values while the page bounces; a sheet is open when the component's own element is `inert`; a photo covers the screen when `detail-open` is set and the width is under 768 px; the map is the whole `.site-map` or `.artist-map` section, route card included.
+How the pull is ignored: at the top means `scrollY <= 0`, as iOS can give negative values while the page bounces; a sheet is open when the component's own element is `inert`; the menu counts, and a photo covers the screen, only under 768 px wide; the map is the whole `.site-map` or `.artist-map` section, route card included.
 The check also covers: a link and a photo tapped during a slow fetch, a photo opened inside the page on an iPad, a start on the route card, and the ring clear of the header's links at 390, 768 and 834 px. It gives the map an empty style, so that it does not measure a map that failed to start.
 Must not break: the other browser checks; scrolling, the map's gestures, the closing of sheets.
 
@@ -108,7 +108,7 @@ Must not break: the other browser checks; scrolling, the map's gestures, the clo
 3. `npm run check-plans -- docs/pull-refresh-plan.md` → 0 errors (CI: plans job).
 4. `node scripts/check-pull-refresh.mjs` → OK (CI: smoke job, from PR 1).
 5. `node scripts/smoke-i18n.mjs`, `node scripts/check-map.mjs`, `node scripts/check-route.mjs`, `node scripts/check-send-photos.mjs` and the other browser checks of the smoke job → OK (CI: smoke job).
-6. Not enforced by CI: on Romu's iPhone and iPad, after the deploy, the app closed and opened once to get the new code. Pull on Street Art, above the map and on the map; swipe the notifications down from the top edge; pull in airplane mode.
+6. Not enforced by CI: on Romu's iPhone and iPad, after the deploy, the app closed and opened once to get the new code. Pull on Street Art, above the map and on the map; swipe the notifications down from the top edge; pull in airplane mode. Also: whether the pull feels longer than 80 px while iOS bounces the page (`screenY` would then replace `clientY`), and whether selecting text on the About page, by a long press then a move down, refreshes.
 
 ## 9. Risks
 
