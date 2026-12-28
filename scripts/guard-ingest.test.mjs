@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cleanPhotos } from "./photo-metadata.mjs";
 
 const GUARD = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "guard-ingest.sh");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "guard-"));
@@ -46,6 +47,31 @@ test("fails when a staged file is identical to an original", () => {
   const r = guard(originals("same", { "x.heic": "{}" }));
   assert.equal(r.status, 1);
   assert.match(r.stderr, /byte-identical/);
+});
+
+test("fails when a staged photo carries the phone model, passes once cleaned", { skip: spawnSync("exiftool", ["-ver"]).error && "exiftool is not installed" }, () => {
+  const photo = path.join(repo, "src/content/streetarts/images/p.jpg");
+  const dir = originals("photo", { "IMG 1.heic": "original" });
+  fs.mkdirSync(path.dirname(photo), { recursive: true });
+  fs.copyFileSync(path.resolve(path.dirname(GUARD), "../src/content/streetarts/images/2025-07-13-09.jpg"), photo);
+  execFileSync("exiftool", ["-q", "-overwrite_original", "-Model=iPhone", photo]);
+  execFileSync("git", ["add", "-f", photo], { cwd: repo });
+  const r = guard(dir);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /IFD0:Model/);
+  cleanPhotos([photo]);
+  assert.equal(guard(dir).status, 1, "cleaned on disk but not staged again");
+  execFileSync("git", ["add", "-f", photo], { cwd: repo });
+  const cleaned = guard(dir);
+  assert.equal(cleaned.status, 0, cleaned.stderr);
+  execFileSync("git", ["rm", "-q", "-f", "--cached", photo], { cwd: repo });
+
+  const upper = path.join(path.dirname(photo), "q r.JPG");
+  fs.copyFileSync(photo, upper);
+  execFileSync("exiftool", ["-q", "-overwrite_original", "-Model=iPhone", upper]);
+  execFileSync("git", ["add", "-f", upper], { cwd: repo });
+  assert.match(guard(dir).stderr, /IFD0:Model/, "an upper-case extension is checked too");
+  execFileSync("git", ["rm", "-q", "-f", "--cached", upper], { cwd: repo });
 });
 
 test("reads /tmp/gallery-ingest/originals by default", () => {

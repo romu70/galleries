@@ -8,7 +8,9 @@
 #                   src/data/walk-distances.json (npm run walk-distances) or
 #                   src/lib/countries.mjs (a country new to the site)
 #                2. every staged image must be a JPEG at most 1600px on its long side
-#                3. no staged file may share a SHA-256 with an original downloaded
+#                3. a staged image carries no metadata but dates and location
+#                   (scripts/photo-metadata.mjs)
+#                4. no staged file may share a SHA-256 with an original downloaded
 #                   from the Dropbox inbox; no original to compare with is a failure
 #
 # @usage
@@ -21,11 +23,13 @@
 
 set -euo pipefail
 
+SCRIPTS="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 SITE="$(git rev-parse --show-toplevel)"
 cd "$SITE"
 ORIGINALS_DIR="${INGEST_ORIGINALS:-/tmp/gallery-ingest/originals}"
 
 fail=0
+shopt -s nocasematch # .JPG is an image too
 
 mapfile -d '' STAGED < <(git diff --cached --name-only --diff-filter=ACMR -z)
 
@@ -62,6 +66,21 @@ for f in "${STAGED[@]}"; do
       ;;
   esac
 done
+
+images=()
+for f in "${STAGED[@]}"; do
+  case "$f" in *.jpg|*.jpeg|*.png|*.webp|*.heic|*.heif) images+=("$f") ;; esac
+done
+if [ "${#images[@]}" -gt 0 ]; then
+  # Check what will be committed, which can differ from the file on disk.
+  STAGED_COPY="$(mktemp -d)"
+  trap 'rm -rf "$STAGED_COPY"' EXIT
+  git checkout-index --prefix="$STAGED_COPY/" -- "${images[@]}"
+  if ! node "$SCRIPTS/photo-metadata.mjs" "${images[@]/#/$STAGED_COPY/}" >&2; then
+    echo "VIOLATION: a staged image carries more than dates and location (clean it, then git add it again)" >&2
+    fail=1
+  fi
+fi
 
 declare -A ORIGINALS=()
 if [ -d "$ORIGINALS_DIR" ]; then
