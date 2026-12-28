@@ -27,7 +27,7 @@
  * @features
  *   - Detects the real file type from content (an iPhone share may send a JPEG named .heic).
  *   - Converts HEIC/PNG/etc. to JPG and resizes to a maximum dimension of 1600px (never upscales).
- *   - Keeps the source EXIF (date, GPS) in the output JPG, as the previous macOS pipeline did.
+ *   - Keeps only the dates and the location of the source in the output JPG (scripts/photo-metadata.mjs).
  *   - Extracts the shooting date (local time of capture) for filenames (YYYY-MM-DD-II) and 'pubDate'.
  *   - Extracts GPS coordinates for the 'geo' field (mlat=<lat>&mlon=<lon>#map=19/<lat>/<lon>).
  *   - Reverse geocodes with OpenStreetMap Nominatim to set 'place' (Town, Country), max 1 request/second.
@@ -48,6 +48,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { execFileSync } from "child_process";
+import { cleanPhotos } from "./photo-metadata.mjs";
 
 // --- CONFIGURATION ---
 const MAX_DIMENSION = 1600;
@@ -159,7 +160,7 @@ function reverseGeocode(lat, lon) {
   return town && country ? `${town}, ${country}` : null;
 }
 
-/** Convert + resize to a JPEG, keeping EXIF. Handles real HEIC via heif-convert. */
+/** Convert + resize to a JPEG, keeping only dates and location. Handles real HEIC via heif-convert. */
 function writeWebImage(sourcePath, fileType, destPath) {
   let input = sourcePath;
   let tmpDir = null;
@@ -189,6 +190,11 @@ function writeWebImage(sourcePath, fileType, destPath) {
         { stdio: "ignore" },
       );
     }
+    cleanPhotos([destPath]);
+  } catch (error) {
+    // Never leave a photo that still carries its hidden information.
+    fs.rmSync(destPath, { force: true });
+    throw error;
   } finally {
     if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
   }

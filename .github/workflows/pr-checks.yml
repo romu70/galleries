@@ -5,6 +5,8 @@ name: PR checks
 #   2. unit tests for repo scripts
 #   3. mechanical checks on plans changed in the PR (scripts/check-plan.mjs),
 #      and no photo entry deleted or renamed (scripts/check-photo-ids.mjs)
+#      and no new photo with metadata other than dates and location
+#      (scripts/photo-metadata.mjs)
 #   4. i18n smoke test and artist pages checks on the built site, in Chromium
 #      (scripts/smoke-i18n.mjs, scripts/check-artist-pages.mjs,
 #      scripts/check-artist-map.mjs, scripts/check-search.mjs,
@@ -45,10 +47,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Install ripgrep (evidence commands may use rg)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+      - name: Install ripgrep (evidence commands may use rg) and exiftool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep libimage-exiftool-perl
       - name: Test repo scripts
         run: npm run test:scripts
+      - name: Check new photos carry only dates and location
+        run: node scripts/photo-metadata.mjs --changed "origin/${{ github.base_ref }}"
       - name: Check plans changed in this PR
         run: node scripts/check-plan.mjs --changed "origin/${{ github.base_ref }}"
       # Photo ids are published URLs: no photo entry deleted or renamed
