@@ -1,5 +1,6 @@
 # Implementation plan — Visitors send photos from the app, through a Dropbox file request
 
+Revision 9 (2026-12-28): Q3 is answered. Romu wants the hidden information removed from new photos and from those already published; that work has its own thread, "Remove hidden photo information", and is a prerequisite of PR 1.
 Revision 8 (2026-12-28): "Send a photo" becomes a modal over the current screen, on Romu's idea ("perhaps this could be a kind of modal"), instead of a page. No menu entry, so the menu does not change (Q4).
 Revision 7 (2026-12-28): Romu closed the two earlier file requests and opened a new one, with a description in both languages. Q2 is answered; a photo without a location can carry its street and town in the file's name.
 Revision 6 (2026-12-28): corrected after a separate review: the import removes the hidden information of photos (Q3), the menu row is too narrow for one more entry (Q4), and the test also covers the date.
@@ -29,7 +30,6 @@ Acceptance criteria (each tagged with the PR that delivers it):
 - [PR 1] The privacy text says that the photo goes through Dropbox and what Romu receives.
 - [PR 1] The address of the file request is written in one place in the code.
 - [PR 2] The modal also opens from a photo, in the gallery and on its page, and from the route's card, without ending the route.
-- [PR 1] A photo published from then on holds only its date, orientation, position and colour profile: no name, no phone model, no serial number.
 - [every PR] `gallery-ingest` does not read the visitors' folder.
 
 ## 2. Baseline
@@ -81,7 +81,7 @@ Mockup, drawn over the built site: `upload/send-photo-modal.png` in the project'
 | The position is lost on both | The file request alone gives photos that cannot be placed on the map. Romu chooses: accept it and place them by hand, or go back to a version where the app knows the place |
 
 - **Q2. The older file requests.** Answered: Romu closed them on 2026-12-28.
-- **Q3. Hidden information.** `PROPOSED (needs Romu)`: the import removes everything but date, orientation, position and colour profile, from visitors' photos and from Romu's own, so there is one rule. Photos already published do not change.
+- **Q3. Hidden information.** Answered by Romu on 2026-12-28: "we need to remove all metadata but dates and locations. And this needs to be done for all images already published." Done in its own thread, not in this plan; PR 1 waits for the import part (section 7).
 - **Q4. Where the modal opens from.** `PROPOSED (needs Romu)`: a button under the introduction of the home screen (PR 1), then on each photo and on the route's card (PR 2). No menu entry: it would not fit on an upright tablet (section 3), and the modal belongs to no page. The cost: from the galleries' lists and the map, a visitor who has no photo open goes through the home screen.
 - **Q5. Texts of the app.**
 
@@ -124,7 +124,7 @@ The About page's privacy paragraph, in full; only its end is new:
 | 3 | The tips and the conditions show in a modal over the current screen, before the Dropbox page | Romu — chat Claude 2026-12-28 ("perhaps this could be a kind of modal") | 2026-12-28 | A page of its own: needs a place in the menu, and leaves the map during a route. A direct link to Dropbox: the tips and the conditions would come too late |
 | 4 | No position asked in the app: it comes with the photo (Q1) | PROPOSED (needs Romu) | 2026-12-28 | "Find my location" and a pin, as in revision 3: the Dropbox page cannot receive them |
 | 5 | Sending counts as agreeing, said in the modal and on the Dropbox page (Q5) | PROPOSED (needs Romu) | 2026-12-28 | A box to tick: leaves no trace, as the app sends nothing |
-| 6 | The import removes a photo's hidden information, except date, orientation, position and colour profile (Q3) | PROPOSED (needs Romu) | 2026-12-28 | Leaving it: a visitor's name or phone could be published without their knowing |
+| 6 | Published photos keep only their date and position (Q3). Done outside this plan, before PR 1 | Romu — chat Claude 2026-12-28 | 2026-12-28 | Leaving it: a visitor's name or phone could be published without their knowing |
 | 7 | The modal opens from the home screen, a photo and the route's card, not from the menu (Q4) | PROPOSED (needs Romu) | 2026-12-28 | A menu entry, with the hamburger menu up to about 900 px: changes the whole site's menu for one entry |
 | 8 | The address enters the repo with PR 1 only | Repo convention — `AGENTS.md` (the repo is public) | 2026-12-28 | Writing it in this plan: anyone could send photos before the conditions are online |
 | 9 | On a phone, a sheet rising from the bottom, as for the route's photos; from 768 px wide, a centred panel. The conditions and the button stay in view (Q4) | PROPOSED (needs Romu) | 2026-12-28 | Full screen on phones: looks like a page, and hides where closing leads |
@@ -133,6 +133,7 @@ The About page's privacy paragraph, in full; only its end is new:
 
 - Uploading inside the app; a map or a GPS button in the modal; saying which work a photo is about.
 - Showing credits in the gallery.
+- Removing the hidden information of photos, new or already published: thread "Remove hidden photo information" (D6).
 - "This work is gone" without a photo (route plan, phase 2).
 - Any change to `gallery-ingest`, unless the test shows that the position or the date is lost (Q1).
 
@@ -142,8 +143,10 @@ Outline only: both PRs depend on section 4, and are detailed in the next revisio
 
 **Before any code — Romu.** The test of Q1, and the two additions to the description (Q5).
 
-**PR 1 — The modal, from the home screen.** The modal (one component, its text in the page, no request to load it) and the button; the four ways to close, taken out of `src/lib/photo-sheet.ts` into a shared module that both use, with one state and one Escape listener, so that one press never goes back twice. Unlike the photo sheet, which blocks wheel and finger scrolling, the tips scroll while the screen behind does not. The link opens with `target="_blank"`, as the route's "Directions" does. Without JavaScript the button is not shown, and a line sends to GitHub, as today; the home text, the privacy paragraph, the changelog, the address in one constant; and the cleaning of photos in `scripts/add-items.mjs` (Q3), first as a commit of its own.
-Check: in both languages at 390 × 800, 375 × 667, 800 × 375, 820 × 1180 and 1440 × 900, the conditions and the button are in view, nothing scrolls sideways, the whole modal shows at 375 × 667, the tips scroll by wheel and by finger at 800 × 375, and the link leads to the file request; each way to close brings back the focus and the history as they were; forward does not leave an empty step; the screen behind is inert. `scripts/check-route.mjs` still passes, since the route's photos use the shared module. A photo with a name, a serial number and a position goes through the import: only the information of D6 is left, the colours are the same, and `scripts/check-originals.mjs` still recognises it as published.
+**Prerequisite, in its own thread.** The import removes the hidden information of new photos (D6). PR 1 is not merged before it: a visitor's name or phone model could be published.
+
+**PR 1 — The modal, from the home screen.** The modal (one component, its text in the page, no request to load it) and the button; the four ways to close, taken out of `src/lib/photo-sheet.ts` into a shared module that both use, with one state and one Escape listener, so that one press never goes back twice. Unlike the photo sheet, which blocks wheel and finger scrolling, the tips scroll while the screen behind does not. The link opens with `target="_blank"`, as the route's "Directions" does. Without JavaScript the button is not shown, and a line sends to GitHub, as today; the home text, the privacy paragraph, the changelog, and the address in one constant.
+Check: in both languages at 390 × 800, 375 × 667, 800 × 375, 820 × 1180 and 1440 × 900, the conditions and the button are in view, nothing scrolls sideways, the whole modal shows at 375 × 667, the tips scroll by wheel and by finger at 800 × 375, and the link leads to the file request; each way to close brings back the focus and the history as they were; forward does not leave an empty step; the screen behind is inert. `scripts/check-route.mjs` still passes, since the route's photos use the shared module.
 After the merge, Romu sends one photo from the installed app on an iPhone, and looks at what the app shows on coming back.
 
 **PR 2 — From a photo and the route.** "Send a new photo" beside "Share" on a photo, and on the route's card.
@@ -164,7 +167,7 @@ Check: over the gallery's photo view, Escape and the arrow keys act on the modal
 - **Anyone with the address can send files**, and it is public. They count in Romu's Dropbox space, up to 2 GB each or more depending on the plan, and nothing limits their number. A full Dropbox would also stop Romu's own inbox. A password exists, but it would have to be shown in the app, so it stops nobody. Romu opens only image files. Romu gets an email each time and closes the request in Dropbox at once, without a PR. The import cannot read them.
 - **Someone else's photo, or a face.** The conditions and tip 1 reduce it; Romu's look is the real filter. A published photo is removed on request.
 - **The request is closed, deleted or replaced.** The app still shows its button, and the visitor finds a closed page. A deleted request cannot be reopened: a new address then needs a small PR. The address changed twice before the start: PR 1 takes the one open that day.
-- **Personal data.** Names and email addresses stay in Dropbox and in its emails to Romu. The import's cleaning removes a name written inside the photo (D6); one written in the file's name is looked at in the test (section 3).
+- **Personal data.** Names and email addresses stay in Dropbox and in its emails to Romu. The prerequisite of PR 1 removes a name written inside the photo (D6); one written in the file's name is looked at in the test (section 3).
 - **The modal breaks the route's photo sheet**, as they share their closing code. `scripts/check-route.mjs` covers the sheet's four ways to close in CI.
 - **The button is not noticed** on the home screen, as it is not in the menu. PR 2 puts it where a visitor thinks of it; the menu stays possible later.
 - **Rollback.** Close the request, then revert PR 2 and PR 1.
