@@ -15,7 +15,8 @@ const t = useTranslations(currentLocale(Astro.currentLocale));
       <h2 id="send-photos-title">{t("send.title")}</h2>
       <button type="button" class="send-photos-close">{t("detail.close")}</button>
     </div>
-    <div class="send-photos-tips">
+    {/* Focusable, so that the arrow keys scroll it where it does not fit. */}
+    <div class="send-photos-tips" role="group" aria-labelledby="send-photos-title" tabindex="0">
       <p>{t("send.intro")}</p>
       <ol>
         <li>{t("send.tip.frame")}</li>
@@ -163,6 +164,11 @@ const t = useTranslations(currentLocale(Astro.currentLocale));
   .send-photos :is(button, a):focus-visible {
     outline: 2px solid #fff;
     outline-offset: 2px;
+  }
+
+  .send-photos-tips:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
   }
 
   @media (min-width: 768px) {

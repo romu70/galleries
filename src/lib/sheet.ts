@@ -5,6 +5,7 @@
 // How long after closing a tap is ignored: the second one of a double tap would
 // land on what was under the sheet, such as a link of the header.
 const QUIET_MS = 400;
+const SCROLL_KEYS = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"];
 
 const marked = () => Boolean((history.state as { sheet?: boolean } | null)?.sheet);
 
@@ -72,14 +73,18 @@ export function createSheet(layer: HTMLElement, { close, around, scroller }: She
     if (pressedOutside && outside(event)) requestClose();
   });
 
-  // The screen behind does not scroll.
+  // The screen behind does not scroll, by wheel, finger or key.
   const hold = (event: Event) => {
     const scrolls = scroller?.contains(event.target as Node) && scroller.scrollHeight > scroller.clientHeight;
     if (!scrolls && event.cancelable) event.preventDefault();
   };
-  // Ctrl + wheel, and two fingers, are the browser's zoom.
+  // Ctrl + wheel, and two fingers, are the browser's zoom; once zoomed in, one
+  // finger moves the view.
   layer.addEventListener("wheel", (event) => { if (!event.ctrlKey) hold(event); }, { passive: false });
-  layer.addEventListener("touchmove", (event) => { if (event.touches.length === 1) hold(event); }, { passive: false });
+  layer.addEventListener("touchmove", (event) => { if (event.touches.length === 1 && (visualViewport?.scale ?? 1) <= 1) hold(event); }, { passive: false });
+  layer.addEventListener("keydown", (event) => {
+    if (SCROLL_KEYS.includes(event.key) || (event.key === " " && !(event.target instanceof HTMLButtonElement))) hold(event);
+  });
 
   return (opener: HTMLElement, onHide?: () => void): boolean => {
     if (hide) return false;

@@ -3,7 +3,7 @@
 // on dist/ served on loopback, in Chromium, in both locales:
 // - at each size, the conditions and the button are in view, nothing scrolls
 //   sideways, targets are 44 px high; the whole modal shows from 375 x 667;
-//   where the tips do not fit, they scroll by wheel and by finger; the screen
+//   where the tips do not fit, they scroll by wheel, finger and keys; the screen
 //   behind stays where it was;
 // - the link goes to the file request, in a new page, and the modal is still
 //   open in the first one;
@@ -161,6 +161,16 @@ for (const where of LOCALES) {
         assert.ok(Math.abs(tips - now.hidden) <= 1, `${way}: the tips scrolled by ${tips} of ${now.hidden} px`);
         assert.equal(screen, behind, `${way}: the screen behind moved`);
       }
+      // By keys: nothing from "Close", the tips once they have the focus.
+      await page.evaluate(() => { document.querySelector(".send-photos-tips").scrollTop = 0; });
+      for (const [part, expected] of [[".send-photos-close", 0], [".send-photos-tips", now.hidden]]) {
+        await page.locator(part).focus();
+        for (const key of ["ArrowDown", "PageDown", "End"]) await page.keyboard.press(key);
+        await page.waitForTimeout(300);
+        const [tips, screen] = await scrolled(page);
+        assert.ok(Math.abs(tips - expected) <= 1, `keys on ${part}: the tips scrolled by ${tips} of ${expected} px`);
+        assert.equal(screen, behind, `keys on ${part}: the screen behind moved`);
+      }
       await close();
     });
   }
@@ -238,12 +248,21 @@ for (const where of LOCALES) {
 
   await check(`${where.locale}: with a route kept`, async () => {
     const { page, close } = await open(where, SIZES[0]);
-    // What the home page shows once a route is kept (saved-route.mjs, tested in check-route.mjs).
-    await page.evaluate(() => { document.getElementById("continue-route").hidden = false; });
+    // As saved-route.mjs keeps it; the works do not matter here.
+    await page.evaluate(() => {
+      const works = ["a", "b", "c"].map((id) => ["streetart", id]);
+      localStorage.setItem("route", JSON.stringify({ works, step: 0, filters: { artist: null, q: null, show: null }, time: Date.now() }));
+    });
+    await page.reload();
     const send = await page.locator("#send-photos-open").boundingBox();
     const go = await page.locator("#continue-route a").boundingBox();
     assert.ok(send.y + send.height + 8 <= go.y, "one under the other");
     await openModal(page);
+    await page.locator(".send-photos-close").click();
+    await until(page, false);
+    await page.waitForTimeout(500); // taps count again
+    await page.locator("#continue-route a").click();
+    await page.waitForURL(`${baseUrl}${where.url}map/`);
     await close();
   });
 
