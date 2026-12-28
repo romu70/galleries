@@ -1,0 +1,189 @@
+---
+// "Send photos" (docs/visitor-upload-plan.md, PR 1): tips and conditions, then
+// Romu's Dropbox file request. Once per page; any element with
+// `data-send-photos` opens it, rendered `hidden` until the script runs.
+import { currentLocale, useTranslations } from "../lib/i18n";
+
+// To replace it, or after the request is closed in Dropbox: this line only.
+const FILE_REQUEST = "https://www.dropbox.com/request/3cz7d4i84z90fxmurowt";
+const t = useTranslations(currentLocale(Astro.currentLocale));
+---
+
+<div class="send-photos" hidden>
+  <div class="send-photos-panel" role="dialog" aria-modal="true" aria-labelledby="send-photos-title">
+    <div class="send-photos-top">
+      <h2 id="send-photos-title">{t("send.title")}</h2>
+      <button type="button" class="send-photos-close">{t("detail.close")}</button>
+    </div>
+    <div class="send-photos-tips">
+      <p>{t("send.intro")}</p>
+      <ol>
+        <li>{t("send.tip.frame")}</li>
+        <li>{t("send.tip.library")}</li>
+        <li>{t("send.tip.location")}</li>
+      </ol>
+    </div>
+    <div class="send-photos-bottom">
+      <p>{t("send.conditions")}</p>
+      <a class="send-photos-choose" href={FILE_REQUEST} target="_blank" rel="noopener noreferrer">{t("send.choose")}</a>
+      <p class="send-photos-note">{t("send.note")}</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { createSheet } from "../lib/sheet";
+
+  const layer = document.querySelector<HTMLElement>(".send-photos");
+  if (layer) {
+    const open = createSheet(layer, {
+      close: layer.querySelector<HTMLButtonElement>(".send-photos-close")!,
+      around: [layer],
+      scroller: layer.querySelector<HTMLElement>(".send-photos-tips")!,
+    });
+    document.addEventListener("click", (event) => {
+      const opener = (event.target as Element | null)?.closest<HTMLElement>("[data-send-photos]");
+      if (opener) open(opener);
+    });
+    for (const opener of document.querySelectorAll<HTMLElement>("[data-send-photos]")) opener.hidden = false;
+  }
+</script>
+
+<style>
+  /* Above the header (z-index 99), as the route's photo sheet. */
+  .send-photos {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.45;
+  }
+
+  .send-photos[hidden] {
+    display: none;
+  }
+
+  .send-photos-panel {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    /* What is left above closes the modal; under the status bar in the
+       installed app. */
+    max-height: calc(100% - 60px - var(--top-inset, 0px));
+    border-radius: 16px 16px 0 0;
+    background: #303030;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .send-photos-top {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 18px 2px;
+  }
+
+  .send-photos-top h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .send-photos-close {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+    cursor: pointer;
+  }
+
+  /* Only the tips scroll, on a small height. */
+  .send-photos-tips {
+    display: grid;
+    gap: 11px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 18px 12px;
+  }
+
+  .send-photos-tips ol {
+    display: grid;
+    gap: 9px;
+    margin: 0;
+    padding-left: 1.2em;
+  }
+
+  .send-photos p {
+    margin: 0;
+  }
+
+  .send-photos-bottom {
+    display: grid;
+    flex: none;
+    gap: 9px;
+    padding: 12px 18px max(20px, env(safe-area-inset-bottom));
+    border-top: 1px solid #555;
+    color: #ddd;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .send-photos-choose {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    border-radius: 23px;
+    background: #fff;
+    color: #1f1f1f;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .send-photos-note {
+    text-align: center;
+  }
+
+  .send-photos :is(button, a):focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  @media (min-width: 768px) {
+    .send-photos {
+      align-items: center;
+      justify-content: center;
+    }
+
+    .send-photos-panel {
+      width: 32rem;
+      border-radius: 16px;
+    }
+
+    .send-photos-top {
+      padding: 16px 26px 2px;
+    }
+
+    .send-photos-tips,
+    .send-photos-bottom {
+      padding-right: 26px;
+      padding-left: 26px;
+    }
+  }
+</style>
