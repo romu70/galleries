@@ -1,5 +1,6 @@
 # Implementation plan — Visitors send photos from the app, through a Dropbox file request
 
+Revision 12 (2026-12-28): Romu wants the button on the site's pages, About excepted, and the home page first. This plan now builds the home page only; the other pages are designed with Romu afterwards (Q4).
 Revision 11 (2026-12-28): Romu approved the mockup, where the modal opens from and its texts. The PRs are detailed. The phone test becomes a check to pass before the code, and no longer holds this plan.
 Revision 10 (2026-12-28): the texts speak of photos in the plural, as Romu asked: the Dropbox page takes several files at once.
 Revision 9 (2026-12-28): Q3 is answered. Romu wants the hidden information removed from new photos and from those already published; that work has its own thread, "Remove hidden photo information", and is a prerequisite of PR 1.
@@ -27,11 +28,11 @@ Acceptance criteria (each tagged with the PR that delivers it):
 - [PR 1] From the home screen, two taps lead to the Dropbox page, in the installed app and in a browser.
 - [PR 1] The modal closes by "Close", a tap outside, Escape and the phone's back gesture, and leaves the screen as it was.
 - [PR 1] On a phone held upright, with 375 × 667 or more of visible page, the whole modal shows without scrolling. On a smaller height, the tips scroll, and the conditions and the button stay in view.
-- [PR 1] The Dropbox page opens over the app or in a new tab, never in place of the app: on coming back, the modal is still open and the screen, or the route, is as it was. A route more than 3 hours old ends, as today.
+- [PR 1] The Dropbox page opens over the app or in a new tab, never in place of the app: on coming back, the modal is still open and the screen is as it was.
 - [PR 1] The visitor reads the conditions, publication included, before leaving the app.
 - [PR 1] The privacy text says that the photo goes through Dropbox and what Romu receives.
 - [PR 1] The address of the file request is written in one place in the code.
-- [PR 2] The modal also opens from a photo, in the gallery and on its page, and from the route's card, without ending the route.
+- [later] The button shows on the other pages too, except About. How it fits on each is not decided (Q4).
 - [every PR] `gallery-ingest` does not read the visitors' folder.
 
 ## 2. Baseline
@@ -86,13 +87,12 @@ No question holds the PRs below. Q1 is a check to pass before the code; if it fa
 
 - **Q2. The older file requests.** Answered: Romu closed them on 2026-12-28.
 - **Q3. Hidden information.** Answered by Romu on 2026-12-28: "we need to remove all metadata but dates and locations. And this needs to be done for all images already published." Done in its own thread, not in this plan; PR 1 waits for the import part (section 7).
-- **Q4. Where the modal opens from.** Answered by Romu on 2026-12-28 ("ok with the mockups"): a button under the introduction of the home screen (PR 1), then on each photo and on the route's card (PR 2). No menu entry: it would not fit on an upright tablet (section 3), and the modal belongs to no page. The cost: from the galleries' lists and the map, a visitor who has no photo open goes through the home screen.
-- **Q5. Texts of the app.** Answered by Romu on 2026-12-28 ("ok with the mockups") for the texts of the mockup: the home button and sentence, and the whole modal. The others were not in it: "Send new photos", the line without JavaScript, the changelog, the privacy paragraph. `PROPOSED (needs Romu)`: they are pointed out to Romu when this plan is ready, and merging it approves them.
+- **Q4. Where the modal opens from.** Answered by Romu on 2026-12-28: "the button should be visible on all pages except the about one. Let’s start with the home page in a first iteration, and we’ll see how to integrate the feature in the other pages afterwards." PR 1 puts it under the introduction of the home screen, as in the approved mockup. Its place and its label on the other pages stay open, on purpose: they are designed with Romu once PR 1 is live, and no PR of this plan depends on them. A menu entry is not a way to do it as the menu stands: it would not fit on an upright tablet (section 3).
+- **Q5. Texts of the app.** Answered by Romu on 2026-12-28 ("ok with the mockups") for the texts of the mockup: the home button and sentence, and the whole modal. The others were not in it: the line without JavaScript, the changelog, the privacy paragraph. `PROPOSED (needs Romu)`: they are pointed out to Romu when this plan is ready, and merging it approves them.
 
 | Where | EN | FR |
 |---|---|---|
 | Home button, title of the modal | Send photos | Envoyer des photos |
-| Button on a photo and on the route card | Send new photos | Envoyer de nouvelles photos |
 | Intro | Seen a work or some lettering that is missing here, or that has changed? Send me your photos: I pick the ones that join the gallery. | Une œuvre ou un lettrage manque ici, ou a changé ? Envoyez-moi vos photos : je choisis celles qui rejoignent la galerie. |
 | Tip 1 | Take them straight on, with the whole work in the frame and nobody recognisable. | Prenez-les bien en face, avec l'œuvre entière et personne de reconnaissable. |
 | Tip 2 | Take them first with your camera, with location on, then choose them from your library. | Prenez-les d'abord avec votre appareil photo, localisation activée, puis choisissez-les dans votre photothèque. |
@@ -129,14 +129,15 @@ The About page's privacy paragraph, in full; only its end is new:
 | 4 | No position asked in the app: it comes with the photo (Q1) | Romu — chat Claude 2026-12-28 ("ok with the mockups") | 2026-12-28 | "Find my location" and a pin, as in revision 3: the Dropbox page cannot receive them |
 | 5 | Sending counts as agreeing, said in the modal and on the Dropbox page (Q5) | Romu — chat Claude 2026-12-28 ("ok with the mockups") | 2026-12-28 | A box to tick: leaves no trace, as the app sends nothing |
 | 6 | Published photos keep only their date and position (Q3). Done outside this plan, before PR 1 | Romu — chat Claude 2026-12-28 | 2026-12-28 | Leaving it: a visitor's name or phone could be published without their knowing |
-| 7 | The modal opens from the home screen, a photo and the route's card, not from the menu (Q4) | Romu — chat Claude 2026-12-28 ("ok with the mockups") | 2026-12-28 | A menu entry, with the hamburger menu up to about 900 px: changes the whole site's menu for one entry |
+| 7 | The button is meant for the site's pages, About excepted. The home page comes first; the others are designed afterwards (Q4) | Romu — chat Claude 2026-12-28 ("Let’s start with the home page in a first iteration") | 2026-12-28 | Photos and the route's card next, as in revision 11: decided before seeing the first iteration |
 | 8 | The address enters the repo with PR 1 only | Repo convention — `AGENTS.md` (the repo is public) | 2026-12-28 | Writing it in this plan: anyone could send photos before the conditions are online |
 | 9 | On a phone, a sheet rising from the bottom, as for the route's photos; from 768 px wide, a centred panel. The conditions and the button stay in view (Q4) | Romu — chat Claude 2026-12-28 ("ok with the mockups") | 2026-12-28 | Full screen on phones: looks like a page, and hides where closing leads |
-| 10 | The texts that the mockup does not show: "Send new photos", without JavaScript, changelog, privacy (Q5) | PROPOSED (needs Romu) | 2026-12-28 | Leaving the privacy text as it is: it would say nothing of Dropbox |
+| 10 | The texts that the mockup does not show: without JavaScript, changelog, privacy (Q5) | PROPOSED (needs Romu) | 2026-12-28 | Leaving the privacy text as it is: it would say nothing of Dropbox |
 
 ## 6. Out of scope
 
 - Uploading inside the app; a map or a GPS button in the modal; saying which work a photo is about.
+- The button on pages other than the home page: a later iteration, with its own revision of this plan (Q4).
 - Showing credits in the gallery.
 - Removing the hidden information of photos, new or already published: thread "Remove hidden photo information" (D6).
 - "This work is gone" without a photo (route plan, phase 2).
@@ -144,14 +145,14 @@ The About page's privacy paragraph, in full; only its end is new:
 
 ## 7. PR breakdown
 
-Two PRs, in this order, each merged by Romu.
+One PR for the first iteration, merged by Romu.
 
 **Before any code.**
 - Romu: the test of Q1, and, if wanted, the two additions to the description (Q5).
 - The thread "Remove hidden photo information": the import removes the hidden information of new photos (D6). PR 1 is not merged before it: a visitor's name or phone model could be published.
 
 **PR 1 — The modal, from the home screen.**
-Files: `src/lib/sheet.ts` (new: opening and closing, taken out of `src/lib/photo-sheet.ts`), `src/lib/photo-sheet.ts` (keeps the photo's content only), `src/components/SendPhotos.astro` (new: the modal, its styles, its script, and the address of the file request, in one constant), `src/components/HomePage.astro` (the button, the line without JavaScript, the modal), `src/i18n/ui.ts` (Q5, except "Send new photos"), `src/components/AboutPage.astro` (only if the month of the merge is not yet in its list, line 8), `scripts/check-send-photos.mjs` (new) and its step in `.github/workflows/pr-checks.yml`, `scripts/smoke-i18n.mjs`, `scripts/check-route.mjs` (reads the name of the history mark).
+Files: `src/lib/sheet.ts` (new: opening and closing, taken out of `src/lib/photo-sheet.ts`), `src/lib/photo-sheet.ts` (keeps the photo's content only), `src/components/SendPhotos.astro` (new: the modal, its styles, its script, and the address of the file request, in one constant), `src/components/HomePage.astro` (the button, the line without JavaScript, the modal), `src/i18n/ui.ts` (Q5), `src/components/AboutPage.astro` (only if the month of the merge is not yet in its list, line 8), `scripts/check-send-photos.mjs` (new) and its step in `.github/workflows/pr-checks.yml`, `scripts/smoke-i18n.mjs`, `scripts/check-route.mjs` (reads the name of the history mark).
 Two commits: first the shared closing code with no visible change, then the modal.
 Behaviour:
 - `sheet.ts` holds what `photo-sheet.ts` does today: one history step, marked, left by each of the ways to close; the rest of the screen made inert; the focus given back; taps ignored for 0.4 s after closing; a marked step with nothing open, reached by "forward" or a reload, left at once. One sheet is open at a time, for the whole page, so there is one state and one Escape listener. The mark in the history is renamed from `photoSheet` to `sheet`.
@@ -164,16 +165,11 @@ Check (`check-send-photos.mjs`, both locales, at 390 × 800, 375 × 667, 375 × 
 Must not break: `check-route.mjs`, whose photo sheet uses the shared code; `check-pwa.mjs`.
 After the merge, Romu sends one photo from the installed app on an iPhone, and looks at what the app shows on coming back.
 
-**PR 2 — From a photo and the route.**
-Files: `src/components/Detail.astro` (the button, after "Share" and its status), `src/components/Gallery.astro` and `src/components/PhotoPage.astro` (the modal, once per page), `src/components/MapPage.astro` (the modal, and the button on the route's card), `src/lib/sheet.ts` (the keys), `src/i18n/ui.ts` ("Send new photos"), `scripts/check-send-photos.mjs`, `scripts/check-photo-pages.mjs`, `scripts/check-route.mjs`, `scripts/smoke-i18n.mjs`.
-Behaviour:
-- On a photo, the button is outlined like "Share", and the row wraps when it is too narrow. "Share" and its status stay next to each other: `src/lib/share-client.ts` relies on it.
-- On the route's card, it is a text link in the look of "All places", on the same line if it fits, so that the card grows as little as possible.
-- Keys: the gallery listens to the release of a key (`src/components/Gallery.astro:419`), the sheet to its press. While a sheet is open, and for the release of the key that closed it, the releases of Escape and of the arrows do not reach the gallery.
-- If the route ends while the visitor is on Dropbox (3 hours after its last step), its card is hidden: closing the modal then gives the focus to the map, not to a hidden button.
-- The PR shows screenshots of the photo and of the card on a phone, in both languages: the mockup did not show them.
-Check: `check-send-photos.mjs`, in the gallery's photo view: the button opens the modal; Escape closes the modal and leaves the photo open; the arrows do not change the photo behind; closing gives the focus back to the button; a second Escape then closes the photo, as today. On a photo's page: the modal opens and closes, the focus comes back to the button and the address does not change. `check-route.mjs`: during a route, opening then closing leaves the same step and the same route; the card still covers no numbered place when the route opens, phone held sideways included. The same with a route that ends while the modal is open: the focus goes to the map. `check-photo-pages.mjs`: "Share" works as before. Two of its checks look for `role="dialog"` anywhere in the page (`scripts/check-photo-pages.mjs:109`, `scripts/check-photo-pages.mjs:154`), where the modal now has one: they are narrowed to the photo's own element, which has no such role on its page and keeps it in the gallery.
-Must not break: `check-map.mjs` and its limit of 50,000 bytes for the map page, compressed (29,654 today); `check-search.mjs`; `check-artist-pages.mjs`.
+**Later — The other pages, except About.** Not detailed: the place, the look and the label of the button are designed with Romu first, page by page, with mockups. The pages concerned: the two galleries, a photo's page, the artist pages and the map. What the code already imposes, found while preparing revision 11:
+- The gallery's photo view listens to the release of a key (`src/components/Gallery.astro:419`), the sheet to its press. The Escape that closes the modal must not also close the photo behind.
+- "Share" and its status stay next to each other, as `src/lib/share-client.ts` relies on it.
+- Two checks look for `role="dialog"` anywhere in a page (`scripts/check-photo-pages.mjs:109`, `scripts/check-photo-pages.mjs:154`). They are narrowed to the photo's own element before the modal enters these pages.
+- On the map, the button must not cover the route's numbered places (`scripts/check-route.mjs`), and a route that ends while the modal is open must leave the focus on something visible.
 
 ## 8. Verification
 
@@ -193,8 +189,8 @@ Must not break: `check-map.mjs` and its limit of 50,000 bytes for the map page, 
 - **The request is closed, deleted or replaced.** The app still shows its button, and the visitor finds a closed page. A deleted request cannot be reopened: a new address then needs a small PR. The address changed twice before the start: PR 1 takes the one open that day.
 - **Personal data.** Names and email addresses stay in Dropbox and in its emails to Romu. The prerequisite of PR 1 removes a name written inside the photo (D6); one written in the file's name is looked at in the test (section 3).
 - **The modal breaks the route's photo sheet**, as they share their closing code. `scripts/check-route.mjs` covers the sheet's four ways to close in CI.
-- **The button is not noticed** on the home screen, as it is not in the menu. PR 2 puts it where a visitor thinks of it; the menu stays possible later.
-- **Rollback.** Close the request, then revert PR 2 and PR 1.
+- **The button is not noticed** on the home screen, as it is not in the menu. The later iteration brings it to the other pages.
+- **Rollback.** Close the request, then revert PR 1.
 
 ## 10. Evidence log
 
@@ -210,6 +206,6 @@ rg -n '"about.privacy"' src/i18n/ui.ts → 2
 rg -n 'StreetGalleries/visitors' .claude/skills → 0
 ```
 
-Keys: of the 7 lines, two listeners can meet a sheet: `src/lib/photo-sheet.ts:100` and `src/components/Gallery.astro:419`. The others belong to the search field (`src/components/Gallery.astro:303`) and to the popups of the two maps. An open popup closes when a route opens (route plan, PR 3), and the artist page's map has no button for the modal.
+Keys: of the 7 lines, two listeners can meet a sheet: `src/lib/photo-sheet.ts:100` and `src/components/Gallery.astro:419`. The others belong to the search field (`src/components/Gallery.astro:303`) and to the popups of the two maps. An open popup closes when a route opens (route plan, PR 3), and in PR 1 the modal is on the home page only, which has neither.
 
 The three "contact me on GitHub" lines: two are the home text (English and French), which PR 1 changes; the third is the About page's line on improving the site, which stays.
