@@ -1,5 +1,6 @@
 # Implementation plan — Visitors send photos from the app, through a Dropbox file request
 
+Revision 10 (2026-12-28): the texts speak of photos in the plural, as Romu asked: the Dropbox page takes several files at once.
 Revision 9 (2026-12-28): Q3 is answered. Romu wants the hidden information removed from new photos and from those already published; that work has its own thread, "Remove hidden photo information", and is a prerequisite of PR 1.
 Revision 8 (2026-12-28): "Send a photo" becomes a modal over the current screen, on Romu's idea ("perhaps this could be a kind of modal"), instead of a page. No menu entry, so the menu does not change (Q4).
 Revision 7 (2026-12-28): Romu closed the two earlier file requests and opened a new one, with a description in both languages. Q2 is answered; a photo without a location can carry its street and town in the file's name.
@@ -14,7 +15,7 @@ A visitor sends a photo of a work or of lettering from the app, without creating
 
 The path of a photo:
 
-1. App: a "Send a photo" button opens a modal over the current screen: three short tips, the conditions, and a button. Closing it leads back to the same place.
+1. App: a "Send photos" button opens a modal over the current screen: three short tips, the conditions, and a button. Closing it leads back to the same place.
 2. The button opens the Dropbox page. The visitor picks one or several photos and sends them.
 3. The photos arrive in `/StreetGalleries/visitors`, and Dropbox tells Romu by email.
 4. Romu crops a good photo and shares it to `/StreetGalleries/inbox`. Once looked at, each photo is deleted from the visitors' folder, chosen or not.
@@ -87,33 +88,33 @@ Mockup, drawn over the built site: `upload/send-photo-modal.png` in the project'
 
 | Where | EN | FR |
 |---|---|---|
-| Home button, title of the modal | Send a photo | Envoyer une photo |
-| Button on a photo and on the route card | Send a new photo | Envoyer une nouvelle photo |
-| Intro | Seen a work or some lettering that is missing here, or that has changed? Send me your photo: I pick the ones that join the gallery. | Une œuvre ou un lettrage manque ici, ou a changé ? Envoyez-moi votre photo : je choisis celles qui rejoignent la galerie. |
-| Tip 1 | Take it straight on, with the whole work in the frame and nobody recognisable. | Prenez-la bien en face, avec l'œuvre entière et personne de reconnaissable. |
-| Tip 2 | Take it first with your camera, with location on, then choose it from your library. | Prenez-la d'abord avec votre appareil photo, localisation activée, puis choisissez-la dans votre photothèque. |
-| Tip 3 | On iPhone, when choosing it, tap “Options” and keep “Location” on. | Sur iPhone, au moment de la choisir, touchez « Options » et laissez « Localisation » activé. |
-| Conditions | By sending a photo, you confirm that you took it and agree to its publication on Street Galleries, with its date and location. | En envoyant une photo, vous confirmez en être l'auteur et acceptez sa publication sur Street Galleries, avec sa date et sa localisation. |
+| Home button, title of the modal | Send photos | Envoyer des photos |
+| Button on a photo and on the route card | Send new photos | Envoyer de nouvelles photos |
+| Intro | Seen a work or some lettering that is missing here, or that has changed? Send me your photos: I pick the ones that join the gallery. | Une œuvre ou un lettrage manque ici, ou a changé ? Envoyez-moi vos photos : je choisis celles qui rejoignent la galerie. |
+| Tip 1 | Take them straight on, with the whole work in the frame and nobody recognisable. | Prenez-les bien en face, avec l'œuvre entière et personne de reconnaissable. |
+| Tip 2 | Take them first with your camera, with location on, then choose them from your library. | Prenez-les d'abord avec votre appareil photo, localisation activée, puis choisissez-les dans votre photothèque. |
+| Tip 3 | On iPhone, when choosing them, tap “Options” and keep “Location” on. | Sur iPhone, au moment de les choisir, touchez « Options » et laissez « Localisation » activé. |
+| Conditions | By sending photos, you confirm that you took them and agree to their publication on Street Galleries, with their dates and locations. | En envoyant des photos, vous confirmez en être l'auteur et acceptez leur publication sur Street Galleries, avec leur date et leur localisation. |
 | Button | Choose my photos | Choisir mes photos |
 | Under it | Opens a Dropbox page. No account needed. | Ouvre une page Dropbox. Aucun compte nécessaire. |
 | Closing | Close (existing) | Fermer (existing) |
-| Without JavaScript, in place of the button | To send a photo, contact me on GitHub. | Pour envoyer une photo, contactez-moi sur GitHub. |
-| Home, last sentences | To share your own font or street art photos here, use “Send a photo”. Thanks for visiting! | Pour partager ici vos propres photos de typographie ou de street art, utilisez « Envoyer une photo ». Merci de votre visite ! |
+| Without JavaScript, in place of the button | To send photos, contact me on GitHub. | Pour envoyer des photos, contactez-moi sur GitHub. |
+| Home, last sentences | To share your own font or street art photos here, use “Send photos”. Thanks for visiting! | Pour partager ici vos propres photos de typographie ou de street art, utilisez « Envoyer des photos ». Merci de votre visite ! |
 | Changelog | You can send your own photos | Vous pouvez envoyer vos photos |
 
 The words "Options" and "Location" of tip 3 are checked on an iPhone in each language during the test.
 
 Description of the file request. `PROPOSED (needs Romu)`: add to the current one that the sender took the photo and that nobody is recognisable. In full:
 
-> Street art and lettering for streetgalleries.art. Full-size photos, with their location, and nobody recognisable. If the location is missing, put the street and the town in the file's name. By sending a photo, you confirm that you took it and agree to its publication on the site, with its date and location.
+> Street art and lettering for streetgalleries.art. Full-size photos, with their location, and nobody recognisable. If the location is missing, put the street and the town in the file's name. By sending photos, you confirm that you took them and agree to their publication on the site, with their dates and locations.
 >
-> Street art et lettrages pour streetgalleries.art. Des photos en taille réelle, avec leur localisation, et personne de reconnaissable. Si la localisation manque, indiquez la rue et la ville dans le nom du fichier. En envoyant une photo, vous confirmez en être l'auteur et acceptez sa publication sur le site, avec sa date et sa localisation.
+> Street art et lettrages pour streetgalleries.art. Des photos en taille réelle, avec leur localisation, et personne de reconnaissable. Si la localisation manque, indiquez la rue et la ville dans le nom du fichier. En envoyant des photos, vous confirmez en être l'auteur et acceptez leur publication sur le site, avec leur date et leur localisation.
 
 The About page's privacy paragraph, in full; only its end is new:
 
-> This site sets no cookies and does not track you. Two things are loaded from other servers, which receive your IP address as any web server does: the Inter font, from {rsms}, on every page, and the map tiles on artist pages and on the map page, from {openfreemap}. The map's “Find my location” button uses your position only in your browser: the site never sends or stores it. The map server sees which area is displayed, as with any map. The route's “Directions” link opens Apple Maps or Google Maps with the work's position, not yours. To send a photo, you leave this site for a Dropbox page, which has its own privacy rules and cookies and may ask for your name and email address. I receive your photo, with the information it contains, and that name and address. If the photo is chosen, it is published with its date and position, without your name or email address. Once looked at, every photo received is deleted from Dropbox, which keeps deleted files for a limited time. To have a published photo removed, contact me on GitHub.
+> This site sets no cookies and does not track you. Two things are loaded from other servers, which receive your IP address as any web server does: the Inter font, from {rsms}, on every page, and the map tiles on artist pages and on the map page, from {openfreemap}. The map's “Find my location” button uses your position only in your browser: the site never sends or stores it. The map server sees which area is displayed, as with any map. The route's “Directions” link opens Apple Maps or Google Maps with the work's position, not yours. To send photos, you leave this site for a Dropbox page, which has its own privacy rules and cookies and may ask for your name and email address. I receive your photos, with the information they contain, and that name and address. The photos I choose are published with their dates and positions, without your name or email address. Once looked at, every photo received is deleted from Dropbox, which keeps deleted files for a limited time. To have a published photo removed, contact me on GitHub.
 
-> Ce site ne dépose aucun cookie et ne vous suit pas. Deux éléments sont chargés depuis d'autres serveurs, qui reçoivent votre adresse IP comme tout serveur web : la police Inter, depuis {rsms}, sur toutes les pages, et les fonds de carte des pages d'artistes et de la page Carte, depuis {openfreemap}. Le bouton « Me localiser » de la carte utilise votre position uniquement dans votre navigateur : le site ne l'envoie ni ne l'enregistre. Le serveur de cartes voit quelle zone est affichée, comme pour toute carte. Le lien « Itinéraire » du parcours ouvre Apple Plans ou Google Maps avec la position de l'œuvre, pas la vôtre. Pour envoyer une photo, vous quittez ce site pour une page de Dropbox, qui a ses propres règles de confidentialité et ses cookies, et peut demander votre nom et votre adresse e-mail. Je reçois votre photo, avec les informations qu'elle contient, ainsi que ce nom et cette adresse. Si la photo est choisie, elle est publiée avec sa date et sa position, sans votre nom ni votre adresse e-mail. Une fois regardée, chaque photo reçue est effacée de Dropbox, qui garde les fichiers effacés pendant un temps limité. Pour retirer une photo publiée, contactez-moi sur GitHub.
+> Ce site ne dépose aucun cookie et ne vous suit pas. Deux éléments sont chargés depuis d'autres serveurs, qui reçoivent votre adresse IP comme tout serveur web : la police Inter, depuis {rsms}, sur toutes les pages, et les fonds de carte des pages d'artistes et de la page Carte, depuis {openfreemap}. Le bouton « Me localiser » de la carte utilise votre position uniquement dans votre navigateur : le site ne l'envoie ni ne l'enregistre. Le serveur de cartes voit quelle zone est affichée, comme pour toute carte. Le lien « Itinéraire » du parcours ouvre Apple Plans ou Google Maps avec la position de l'œuvre, pas la vôtre. Pour envoyer des photos, vous quittez ce site pour une page de Dropbox, qui a ses propres règles de confidentialité et ses cookies, et peut demander votre nom et votre adresse e-mail. Je reçois vos photos, avec les informations qu'elles contiennent, ainsi que ce nom et cette adresse. Les photos que je choisis sont publiées avec leur date et leur position, sans votre nom ni votre adresse e-mail. Une fois regardée, chaque photo reçue est effacée de Dropbox, qui garde les fichiers effacés pendant un temps limité. Pour retirer une photo publiée, contactez-moi sur GitHub.
 
 ## 5. Decisions
 
@@ -149,7 +150,7 @@ Outline only: both PRs depend on section 4, and are detailed in the next revisio
 Check: in both languages at 390 × 800, 375 × 667, 800 × 375, 820 × 1180 and 1440 × 900, the conditions and the button are in view, nothing scrolls sideways, the whole modal shows at 375 × 667, the tips scroll by wheel and by finger at 800 × 375, and the link leads to the file request; each way to close brings back the focus and the history as they were; forward does not leave an empty step; the screen behind is inert. `scripts/check-route.mjs` still passes, since the route's photos use the shared module.
 After the merge, Romu sends one photo from the installed app on an iPhone, and looks at what the app shows on coming back.
 
-**PR 2 — From a photo and the route.** "Send a new photo" beside "Share" on a photo, and on the route's card.
+**PR 2 — From a photo and the route.** "Send new photos" beside "Share" on a photo, and on the route's card.
 Check: over the gallery's photo view, Escape and the arrow keys act on the modal only (the gallery reacts when the key is released, so the release of the key that closed the modal is ignored); during a route, closing leaves the same step; the card still covers no numbered place when the route opens (`scripts/check-route.mjs`).
 
 ## 8. Verification
