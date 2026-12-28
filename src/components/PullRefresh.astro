@@ -1,0 +1,185 @@
+---
+// Pull down to refresh (docs/pull-refresh-plan.md): once per page, straight in
+// <body>. It stays hidden, and does nothing, without the class `standalone`
+// (Page.astro), as browsers have their own gesture.
+import { currentLocale, useTranslations } from "../lib/i18n";
+
+const t = useTranslations(currentLocale(Astro.currentLocale));
+---
+
+<div class="pull-refresh" role="status" data-offline={t("refresh.offline")} hidden>
+  <span class="pull-refresh-ring" aria-hidden="true"></span>
+  <span class="pull-refresh-text"></span>
+</div>
+
+<script>
+  const PULL = 80; // px to pull before letting go
+  const LONGEST_MS = 10_000; // to fetch the page (D5)
+  const MESSAGE_MS = 4000;
+
+  const box = document.querySelector<HTMLElement>(".pull-refresh");
+  if (box && document.documentElement.classList.contains("standalone")) setUp(box);
+
+  function setUp(box: HTMLElement) {
+    const text = box.querySelector<HTMLElement>(".pull-refresh-text")!;
+    let from: { x: number; y: number } | null = null; // where the pull started
+    let pulled = 0; // from 0 to 1, far enough
+    let messageTimer: ReturnType<typeof setTimeout> | undefined;
+
+    /** `state`: "pull", "fetch" or "offline"; none when nothing shows. */
+    const show = (state?: "pull" | "fetch" | "offline", part = 1) => {
+      clearTimeout(messageTimer);
+      pulled = state ? part : 0;
+      box.dataset.state = state ?? "";
+      box.style.setProperty("--pulled", String(pulled));
+      text.textContent = state === "offline" ? (box.dataset.offline ?? "") : "";
+      box.hidden = !state;
+    };
+
+    // D4: where a pull does something else, or could be the system's.
+    const ignored = ({ touches, target }: TouchEvent) =>
+      touches.length !== 1 ||
+      window.scrollY > 0 || // below 0 while iOS bounces the page
+      (window.visualViewport?.scale ?? 1) > 1 ||
+      touches[0].clientY < parseFloat(getComputedStyle(document.body).paddingTop) || // the status bar's strip
+      box.inert || // a sheet is open (sheet.ts)
+      document.querySelector("#menu.expanded") !== null ||
+      // From 768 px the photo opens inside the page (Gallery.astro).
+      (document.body.classList.contains("detail-open") && window.innerWidth < 768) ||
+      (target as Element).closest(".site-map, .artist-map, input, textarea, select") !== null;
+
+    const giveUp = () => {
+      if (!from) return;
+      from = null;
+      show();
+    };
+
+    // Passive: the page keeps its own movement under the finger (D8).
+    document.addEventListener("touchstart", (event) => {
+      giveUp(); // a second finger
+      if (ignored(event)) return;
+      const { clientX: x, clientY: y } = event.touches[0];
+      from = { x, y };
+    }, { passive: true });
+    document.addEventListener("touchmove", (event) => {
+      if (!from) return;
+      const down = event.touches[0].clientY - from.y;
+      const aside = Math.abs(event.touches[0].clientX - from.x);
+      // The page scrolls, or the finger goes sideways more than down.
+      if (window.scrollY > 0 || aside > Math.max(down, 10)) giveUp();
+      else if (down > 0) show("pull", Math.min(1, down / PULL));
+      else show();
+    }, { passive: true });
+    document.addEventListener("touchcancel", giveUp);
+    document.addEventListener("touchend", () => {
+      if (!from) return;
+      const far = pulled === 1;
+      giveUp();
+      if (far) void refresh();
+    });
+
+    // D5: the page is fetched first, as a reload without a connection would
+    // leave the app with no screen, and no address bar to come back.
+    async function refresh() {
+      show("fetch");
+      const request = new AbortController();
+      const listening = new AbortController();
+      let cancelled = false;
+      // D10: the visitor does something else meanwhile.
+      for (const type of ["touchstart", "keydown", "pagehide"]) {
+        window.addEventListener(type, () => {
+          cancelled = true;
+          listening.abort();
+          request.abort();
+          show();
+        }, { capture: true, passive: true, signal: listening.signal });
+      }
+      const timer = setTimeout(() => request.abort(), LONGEST_MS);
+      try {
+        // "no-cache": the host is asked, whatever the device keeps.
+        const response = await fetch(location.pathname, { cache: "no-cache", signal: request.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        await response.text();
+        if (!cancelled) location.reload();
+      } catch (error) {
+        if (cancelled) return;
+        console.warn("[pull to refresh] page not fetched:", error);
+        show("offline");
+        messageTimer = setTimeout(show, MESSAGE_MS);
+      } finally {
+        clearTimeout(timer);
+        listening.abort();
+      }
+    }
+  }
+</script>
+
+<style>
+  /* D6: on the header's row, between the menu button and the languages. */
+  .pull-refresh {
+    --size: 40px;
+    position: fixed;
+    top: calc(var(--top-inset, 0px) + 4px);
+    left: 50%;
+    z-index: 98; /* under the header's links */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--size);
+    height: var(--size);
+    border-radius: calc(var(--size) / 2);
+    background: var(--main-color);
+    color: #303030;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+    opacity: var(--pulled, 0);
+    transform: translateX(-50%) scale(var(--pulled, 0));
+    pointer-events: none;
+  }
+
+  .pull-refresh[hidden] {
+    display: none;
+  }
+
+  .pull-refresh[data-state="offline"] {
+    padding: 0 1rem;
+  }
+
+  /* Below the menu, which is a row from here: centred, it would hide a link. */
+  @media screen and (min-width: 768px) {
+    .pull-refresh {
+      top: calc(var(--top-inset, 0px) + 56px);
+    }
+  }
+
+  .pull-refresh-ring {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: conic-gradient(#303030 calc(var(--pulled, 0) * 330deg), #d0d0d0 0);
+    -webkit-mask: radial-gradient(circle, transparent 7px, #000 8px);
+    mask: radial-gradient(circle, transparent 7px, #000 8px);
+  }
+
+  .pull-refresh[data-state="fetch"] .pull-refresh-ring {
+    animation: pull-refresh-turn 0.8s linear infinite;
+  }
+
+  .pull-refresh[data-state="offline"] .pull-refresh-ring {
+    display: none;
+  }
+
+  @keyframes pull-refresh-turn {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pull-refresh[data-state="fetch"] .pull-refresh-ring {
+      animation: none;
+    }
+  }
+</style>

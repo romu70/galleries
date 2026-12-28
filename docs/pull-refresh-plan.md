@@ -1,5 +1,6 @@
 # Implementation plan — Pull down to refresh, in the installed app
 
+Revision 3 (2026-12-28, with PR 1): Romu asked to start the code, after the look, the texts and the check of Q3 were put to them; D2, D4 to D8 and D10 are decided.
 Revision 2 (2026-12-28): after a separate review of PR #213. A touch during the fetch cancels the refresh (D10); the ring sits below the menu row on wide screens (D6); the check for a gesture of iOS itself becomes Q3; the space above the map is measured again with the map running.
 Revision 1 (2026-12-28): from the chat with Romu on 2026-12-28. Romu chose pulling down over a "New photos" message, a refresh button and an automatic refresh.
 
@@ -63,29 +64,26 @@ Outside sources, read on 2026-12-28:
 
 ## 4. Open questions
 
-- Q1. Is the gesture right as on the mockup (`refresh/pull-to-refresh-mockup.png` in the project files): the ring, its place on a phone and on an iPad, the pull above the map? `PROPOSED (needs Romu)`: yes.
-- Q2. Texts. `PROPOSED (needs Romu)`:
-  - offline message: EN "No connection" / FR « Pas de connexion »;
-  - changelog line: EN "In the app installed on iPhone or iPad, pull down to refresh" / FR « Dans l'application installée sur iPhone ou iPad, tirez vers le bas pour actualiser ».
+None. Answered by Romu in chat on 2026-12-28 ("Ok, so you can start coding"), in reply to a message that asked to build the gesture only if these three points held:
 
-- Q3. In the installed app as it is today, does pulling down on Street Art show a spinner? Romu looks on the iPhone and the iPad. If it does, the system already has the gesture and PR 1 is not needed there.
-
-PR 1 waits for the three answers.
+- Q1, the ring and its place, as on the mockup (`refresh/pull-to-refresh-mockup.png` in the project files): approved.
+- Q2, the texts: approved. Offline message: EN "No connection" / FR « Pas de connexion ». Changelog line: EN "In the app installed on iPhone or iPad, pull down to refresh" / FR « Dans l'application installée sur iPhone ou iPad, tirez vers le bas pour actualiser ».
+- Q3, a gesture of iOS itself: Romu saw no spinner in the installed app, but a lag of a few seconds. The test proposed was to choose an artist on Fonts and pull: a reload clears that filter. Romu's answer is read as "the filter stayed"; the result itself and the device were not stated. UNVERIFIED until Romu tries PR 1 (Verification 6).
 
 ## 5. Decisions
 
 | # | Decision | Decided by | Date | Alternatives rejected and why |
 |---|---|---|---|---|
 | 1 | Pulling down refreshes the screen, in the installed app on iPhone and iPad | Romu — chat Claude 2026-12-28 ("I do prefer the pulling down") | 2026-12-28 | A "New photos" message, a menu button, an automatic refresh: Romu prefers the usual gesture. Adding ours in browsers or on Android: where the system has its own, the screen would refresh twice |
-| 2 | Every screen has it, through the one layout; it refreshes the screen shown, not the others | PROPOSED (needs Romu), Q1 | 2026-12-28 | Only the galleries and the map: one more rule to know. Another screen opened within 10 minutes of its last visit can still come from the device; pulling there refreshes it |
+| 2 | Every screen has it, through the one layout; it refreshes the screen shown, not the others | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | Only the galleries and the map: one more rule to know. Another screen opened within 10 minutes of its last visit can still come from the device; pulling there refreshes it |
 | 3 | On the map screen, the pull starts above the map | Romu — chat Claude 2026-12-28 ("triggered at the top of the app (above the map itself)") | 2026-12-28 | Starting on the map: a pull there moves the map. The same rule applies to an artist page's map |
-| 4 | The gesture is ignored in the cases of section 1, and when it starts in a text field. The strip kept under the status bar is left to the system, whose own swipe down from the top edge opens the notifications | PROPOSED (needs Romu), Q1 | 2026-12-28 | Closing the photo or the sheet by the same pull: another feature. Ignoring the photo opened inside the page on an iPad too: the pull would do nothing, with no visible reason; it refreshes, and the photo closes |
-| 5 | On release, the page is first fetched with `cache: "no-cache"`, read to its end, 10 seconds at most; only when that works does `location.reload()` run | PROPOSED (needs Romu), Q1 | 2026-12-28 | Reloading at once: offline, the installed app would lose its screen, with no address bar to come back. Replacing the photos in place: the scripts of each screen would have to start again |
-| 6 | A white disc of 40 px with a ring, centred, below the status bar strip: on the header's row on phones, between the menu button and the languages; below that row from 768 px wide, where a centred disc would cover the "About" link; no text; when nothing is new, the same screen comes back without a message. With reduced motion, the ring does not turn | PROPOSED (needs Romu), Q1 | 2026-12-28 | A "Nothing new" message: other apps show none, and it needs a comparison of versions |
-| 7 | Offline message as in Q2, read by screen readers (`role="status"`) | PROPOSED (needs Romu), Q2 | 2026-12-28 | No message: the pull would seem broken. A page that takes over 10 seconds, or an error of the host, shows the same message: a second text for rare cases |
-| 8 | The touch listeners are passive: the page keeps its own movement under the finger | PROPOSED (needs Romu), Q1 | 2026-12-28 | Blocking the page's movement: it can slow down scrolling |
+| 4 | The gesture is ignored in the cases of section 1, and when it starts in a text field. The strip kept under the status bar is left to the system, whose own swipe down from the top edge opens the notifications | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | Closing the photo or the sheet by the same pull: another feature. Ignoring the photo opened inside the page on an iPad too: the pull would do nothing, with no visible reason; it refreshes, and the photo closes |
+| 5 | On release, the page is first fetched with `cache: "no-cache"`, read to its end, 10 seconds at most; only when that works does `location.reload()` run | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | Reloading at once: offline, the installed app would lose its screen, with no address bar to come back. Replacing the photos in place: the scripts of each screen would have to start again |
+| 6 | A white disc of 40 px with a ring, centred, below the status bar strip: on the header's row on phones, between the menu button and the languages; below that row from 768 px wide, where a centred disc would cover the "About" link; no text; when nothing is new, the same screen comes back without a message. With reduced motion, the ring does not turn | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | A "Nothing new" message: other apps show none, and it needs a comparison of versions |
+| 7 | Offline message as in Q2, read by screen readers (`role="status"`) | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | No message: the pull would seem broken. A page that takes over 10 seconds, or an error of the host, shows the same message: a second text for rare cases |
+| 8 | The touch listeners are passive: the page keeps its own movement under the finger | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | Blocking the page's movement: it can slow down scrolling |
 | 9 | A browser check, `scripts/check-pull-refresh.mjs`, in CI | Repo convention — `AGENTS.md` rule 6 | 2026-12-28 | A manual test only: another change could break it unseen |
-| 10 | While the screen is fetched, a touch or a key cancels the refresh | PROPOSED (needs Romu), Q1 | 2026-12-28 | Refreshing anyway: it cancelled a tapped link and closed a photo just opened, as the review showed |
+| 10 | While the screen is fetched, a touch or a key cancels the refresh | Romu — chat Claude 2026-12-28 ("Ok, so you can start coding") | 2026-12-28 | Refreshing anyway: it cancelled a tapped link and closed a photo just opened, as the review showed |
 
 ## 6. Out of scope
 
@@ -96,7 +94,7 @@ PR 1 waits for the three answers.
 
 ## 7. PR breakdown
 
-**PR 1 — Pull down to refresh.** Waits for Q1, Q2 and Q3.
+**PR 1 — Pull down to refresh.**
 Files: `src/components/PullRefresh.astro` (new: the ring, its style and its script, which does nothing without the class `standalone`), `src/layouts/Page.astro` (includes it), `src/i18n/ui.ts` (the offline message and the changelog line, EN and FR), `scripts/check-pull-refresh.mjs` (new), `.github/workflows/pr-checks.yml` (one step in the smoke job), `scripts/smoke-i18n.mjs` (the changelog line in both languages).
 Check: `node scripts/check-pull-refresh.mjs` on the built site, served on 127.0.0.1 with `max-age=600`, on an emulated iPhone and iPad with `navigator.standalone` set, replays each acceptance criterion with touch events: the server changes its page between the load and the pull, and the script reads which version is shown. It also checks that a route kept on the device survives, and that the gesture is absent without `standalone`. Run once without the call to `location.reload()`, it must fail.
 How the pull is ignored: at the top means `scrollY <= 0`, as iOS can give negative values while the page bounces; a sheet is open when the component's own element is `inert`; a photo covers the screen when `detail-open` is set and the width is under 768 px; the map is the whole `.site-map` or `.artist-map` section, route card included.
@@ -114,7 +112,7 @@ Must not break: the other browser checks; scrolling, the map's gestures, the clo
 
 ## 9. Risks
 
-- iOS or iPadOS has, or later adds, its own gesture in the installed app: the screen would refresh twice. Shows as two spinners. Mitigation: Q3, before PR 1; rollback below.
+- iOS or iPadOS has, or later adds, its own gesture in the installed app: the screen would refresh twice. Shows as two spinners. Mitigation: Q3, then Romu's test of PR 1; rollback below.
 - The host still serves the old page for a while after a deploy: the pull brings the same photos back. GitHub Pages' servers are reported to keep a page for up to 10 minutes. Mitigation: none in the code, a second pull later brings them.
 - The gesture feels too short or too long on a real device: Chromium cannot tell. The distance is one constant, changed after Romu's test.
 - An unwanted refresh by someone scrolling back up fast: the finger must start when the screen is already at its top, and 80 px are needed (from PR 1).
