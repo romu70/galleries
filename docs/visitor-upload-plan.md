@@ -23,7 +23,8 @@ Acceptance criteria (each tagged with the PR that delivers it):
 
 - [PR 1] From the home screen, two taps lead to the Dropbox page, in the installed app and in a browser.
 - [PR 1] The modal closes by "Close", a tap outside, Escape and the phone's back gesture, and leaves the screen as it was.
-- [PR 1] On a phone held upright (375 × 667 and more), the whole modal shows without scrolling. On a smaller height, the tips scroll and the button stays in view.
+- [PR 1] On a phone held upright (375 × 667 and more), the whole modal shows without scrolling. On a smaller height, the tips scroll, and the conditions and the button stay in view.
+- [PR 1] The Dropbox page opens over the app or in a new tab, never in place of the app: on coming back, the modal is still open and the screen, or the route, is as it was.
 - [PR 1] The visitor reads the conditions, publication included, before leaving the app.
 - [PR 1] The privacy text says that the photo goes through Dropbox and what Romu receives.
 - [PR 1] The address of the file request is written in one place in the code.
@@ -96,6 +97,7 @@ Mockup, drawn over the built site: `upload/send-photo-modal.png` in the project'
 | Button | Choose my photos | Choisir mes photos |
 | Under it | Opens a Dropbox page. No account needed. | Ouvre une page Dropbox. Aucun compte nécessaire. |
 | Closing | Close (existing) | Fermer (existing) |
+| Without JavaScript, in place of the button | To send a photo, contact me on GitHub. | Pour envoyer une photo, contactez-moi sur GitHub. |
 | Home, last sentences | To share your own font or street art photos here, use “Send a photo”. Thanks for visiting! | Pour partager ici vos propres photos de typographie ou de street art, utilisez « Envoyer une photo ». Merci de votre visite ! |
 | Changelog | You can send your own photos | Vous pouvez envoyer vos photos |
 
@@ -140,12 +142,12 @@ Outline only: both PRs depend on section 4, and are detailed in the next revisio
 
 **Before any code — Romu.** The test of Q1, and the two additions to the description (Q5).
 
-**PR 1 — The modal, from the home screen.** The modal (one component, its text in the page, no request to load it) and the button; the four ways to close, taken out of `src/lib/photo-sheet.ts` into a shared module that both use; the home text, the privacy paragraph, the changelog, the address in one constant; and the cleaning of photos in `scripts/add-items.mjs` (Q3), first as a commit of its own.
-Check: in both languages at 390 × 800, 375 × 667, 800 × 375, 820 × 1180 and 1440 × 900, the button is in view, nothing scrolls sideways, and the link leads to the file request; each way to close brings back the focus and the history as they were; forward does not leave an empty step; the screen behind is inert. `scripts/check-route.mjs` still passes, since the route's photos use the shared module. A photo with a name, a serial number and a position goes through the import: only the information of D6 is left, the colours are the same, and `scripts/check-originals.mjs` still recognises it as published.
+**PR 1 — The modal, from the home screen.** The modal (one component, its text in the page, no request to load it) and the button; the four ways to close, taken out of `src/lib/photo-sheet.ts` into a shared module that both use, with one state and one Escape listener, so that one press never goes back twice. Unlike the photo sheet, which blocks wheel and finger scrolling, the tips scroll while the screen behind does not. The link opens with `target="_blank"`, as the route's "Directions" does. Without JavaScript the button is not shown, and a line sends to GitHub, as today; the home text, the privacy paragraph, the changelog, the address in one constant; and the cleaning of photos in `scripts/add-items.mjs` (Q3), first as a commit of its own.
+Check: in both languages at 390 × 800, 375 × 667, 800 × 375, 820 × 1180 and 1440 × 900, the conditions and the button are in view, nothing scrolls sideways, the whole modal shows at 375 × 667, the tips scroll by wheel and by finger at 800 × 375, and the link leads to the file request; each way to close brings back the focus and the history as they were; forward does not leave an empty step; the screen behind is inert. `scripts/check-route.mjs` still passes, since the route's photos use the shared module. A photo with a name, a serial number and a position goes through the import: only the information of D6 is left, the colours are the same, and `scripts/check-originals.mjs` still recognises it as published.
 After the merge, Romu sends one photo from the installed app on an iPhone, and looks at what the app shows on coming back.
 
 **PR 2 — From a photo and the route.** "Send a new photo" beside "Share" on a photo, and on the route's card.
-Check: over the gallery's photo view, Escape and the arrow keys act on the modal only; during a route, closing leaves the same step; the card still covers no numbered place when the route opens (`scripts/check-route.mjs`).
+Check: over the gallery's photo view, Escape and the arrow keys act on the modal only (the gallery reacts when the key is released, so the release of the key that closed the modal is ignored); during a route, closing leaves the same step; the card still covers no numbered place when the route opens (`scripts/check-route.mjs`).
 
 ## 8. Verification
 
