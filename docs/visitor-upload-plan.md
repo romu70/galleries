@@ -1,5 +1,6 @@
 # Implementation plan — Visitors send photos from the app, through a Dropbox file request
 
+Revision 7 (2026-12-28): Romu closed the two earlier file requests and opened a new one, with a description in both languages. Q2 is answered; a photo without a location can carry its street and town in the file's name.
 Revision 6 (2026-12-28): corrected after a separate review: the import removes the hidden information of photos (Q3), the menu row is too narrow for one more entry (Q4), and the test also covers the date.
 Revision 5 (2026-12-28): rewritten around the Dropbox file request that Romu created for visitors. The email of revisions 3 and 4 is dropped, and so is the pin on a map: a Dropbox page has no field to receive a position.
 Revisions 3 and 4 (2026-12-26): a prepared email, redirected to Dropbox.
@@ -42,7 +43,7 @@ Verified against main @ 4ed4adf on 2026-12-28.
 - The menu becomes a row from 768 px wide. The reviewer measured, with a fallback font: with "Envoyer une photo" added, the French row ends at 760 px, and the language switcher starts at 661 px on a 768 px screen, 713 px on an 820 px one. They would overlap, and `scripts/smoke-i18n.mjs` checks it.
 - The route's card has its row of controls (`src/components/MapPage.astro:216`), a photo's page its row of actions (`src/components/Detail.astro:179`).
 
-The file request, seen in Romu's Dropbox on 2026-12-28 by another session of this project: open, no deadline, saves to `/StreetGalleries/visitors`. Its description is in English only and says nothing about publication. An older request saves to `/StreetGalleries/inbox`.
+The file request, seen in Romu's Dropbox on 2026-12-28 by another session of this project: a third request, open, saves to `/StreetGalleries/visitors`, no file yet. The two earlier ones, one of which saved to `/StreetGalleries/inbox`, are closed. Its description, in English and French, asks for full-size photos with their location, for the street and town in the file's name when the location is missing, and for the agreement to publication. It does not ask the sender to be the author, nor to avoid recognisable people.
 
 What outside sources say, read on 2026-12-28:
 
@@ -57,6 +58,7 @@ UNVERIFIED, tested by Romu (Q1):
 - What the Dropbox page asks, and in which language it shows.
 - Whether the photo arrives at full size, with its date and position, from an iPhone and from an Android phone.
 - Whether Dropbox puts the sender's name in the file's name. If it does, Romu's crop and sharing from the iPhone must not carry it to the inbox.
+- Whether a visitor can name a file on a phone before sending it. A photo picked from the library keeps the name the phone gave it, as far as known, so the fallback of the description may only serve on a computer.
 - Whether a phone with the Dropbox app opens that app instead of the page.
 
 ## 4. Open questions
@@ -68,11 +70,11 @@ Mockup: `upload/send-photo-dropbox.png` in the project's files.
 | Result | Consequence |
 |---|---|
 | The position arrives when the visitor follows the tips | The plan holds as written |
-| The position is lost on one kind of phone only | `PROPOSED (needs Romu)`: open anyway. When Romu recognises the place, the import accepts a position typed at approval: a change of `gallery-ingest`, in a PR of its own. Otherwise the photo is only a tip |
+| The position is lost on one kind of phone only | `PROPOSED (needs Romu)`: open anyway. When the file's name gives the street, or Romu recognises the place, the import accepts a position typed at approval: a change of `gallery-ingest`, in a PR of its own. Otherwise the photo is only a tip |
 | The date is lost | The import would publish it under the day of the import. Same PR: it accepts a date typed at approval |
 | The position is lost on both | The file request alone gives photos that cannot be placed on the map. Romu chooses: accept it and place them by hand, or go back to a version where the app knows the place |
 
-- **Q2. The older file request** saves to the inbox that the import reads. `PROPOSED (needs Romu)`: Romu closes it before PR 1.
+- **Q2. The older file requests.** Answered: Romu closed them on 2026-12-28.
 - **Q3. Hidden information.** `PROPOSED (needs Romu)`: the import removes everything but date, orientation, position and colour profile, from visitors' photos and from Romu's own, so there is one rule. Photos already published do not change.
 - **Q4. The menu on tablets.** One more entry does not fit between 768 and about 900 px wide. `PROPOSED (needs Romu)`: at those widths the site shows the hamburger menu, as on phones. The other way is to leave the entry out of the menu and put a button on the home screen only.
 - **Q5. Texts of the app.**
@@ -94,11 +96,11 @@ Mockup: `upload/send-photo-dropbox.png` in the project's files.
 
 The words "Options" and "Location" of tip 3 are checked on an iPhone in each language during the test.
 
-Text for the description of the file request, that Romu pastes in Dropbox, in both languages because one page serves both:
+Description of the file request. `PROPOSED (needs Romu)`: add to the current one that the sender took the photo and that nobody is recognisable. In full:
 
-> Street art and lettering for streetgalleries.art. Full-size photos, with their location, and nobody recognisable. By sending a photo, you confirm that you took it and agree to its publication on the site, with its date and location.
+> Street art and lettering for streetgalleries.art. Full-size photos, with their location, and nobody recognisable. If the location is missing, put the street and the town in the file's name. By sending a photo, you confirm that you took it and agree to its publication on the site, with its date and location.
 >
-> Street art et lettrages pour streetgalleries.art. Des photos en taille réelle, avec leur localisation, et personne de reconnaissable. En envoyant une photo, vous confirmez en être l'auteur et acceptez sa publication sur le site, avec sa date et sa localisation.
+> Street art et lettrages pour streetgalleries.art. Des photos en taille réelle, avec leur localisation, et personne de reconnaissable. Si la localisation manque, indiquez la rue et la ville dans le nom du fichier. En envoyant une photo, vous confirmez en être l'auteur et acceptez sa publication sur le site, avec sa date et sa localisation.
 
 The About page's privacy paragraph, in full; only its end is new:
 
@@ -130,7 +132,7 @@ The About page's privacy paragraph, in full; only its end is new:
 
 Outline only: both PRs depend on section 4, and are detailed in the next revision (`AGENTS.md` rule 2).
 
-**Before any code — Romu.** The test of Q1; closes the older request (Q2); pastes the new description.
+**Before any code — Romu.** The test of Q1, and the two additions to the description (Q5).
 
 **PR 1 — The screen.** The page in both languages, the menu, the home text, the privacy paragraph, the changelog, the address in one constant, the width at which the menu becomes a row (Q4), and the cleaning of photos in `scripts/add-items.mjs` (Q3), first as a commit of its own. The link is an ordinary one, so it works without JavaScript. Check: the page exists in both languages, its link leads to the file request, no text of one language in the other, no horizontal scroll at 375 px. The menu and the language switcher do not overlap at 768, 820 and 900 px, in both languages. A photo with a name, a serial number and a position goes through the import: only the information of D6 is left, the colours are the same, and `scripts/check-originals.mjs` still recognises it as published. After the merge, Romu sends one photo from the installed app on an iPhone.
 
@@ -149,9 +151,8 @@ Outline only: both PRs depend on section 4, and are detailed in the next revisio
 - **The position is lost**: the main risk. Tested before any code (Q1); tips 2 and 3 from PR 1.
 - **Visitors leave at the Dropbox page**, because it is another site, may ask for a name and an email address, or shows another language. Accepted for a first version; the number of photos received will tell.
 - **Anyone with the address can send files**, and it is public. They count in Romu's Dropbox space, up to 2 GB each or more depending on the plan, and nothing limits their number. A full Dropbox would also stop Romu's own inbox. A password exists, but it would have to be shown in the app, so it stops nobody. Romu opens only image files. Romu gets an email each time and closes the request in Dropbox at once, without a PR. The import cannot read them.
-- **The older request receives visitors' photos in the inbox.** Closed before PR 1 (Q2).
 - **Someone else's photo, or a face.** The conditions and tip 1 reduce it; Romu's look is the real filter. A published photo is removed on request.
-- **The request is closed, deleted or replaced.** The app still shows its button, and the visitor finds a closed page. A deleted request cannot be reopened: a new address then needs a small PR.
+- **The request is closed, deleted or replaced.** The app still shows its button, and the visitor finds a closed page. A deleted request cannot be reopened: a new address then needs a small PR. The address changed twice before the start: PR 1 takes the one open that day.
 - **Personal data.** Names and email addresses stay in Dropbox and in its emails to Romu. The import's cleaning removes a name written inside the photo (D6); one written in the file's name is looked at in the test (section 3).
 - **Rollback.** Close the request, then revert PR 2 and PR 1.
 
