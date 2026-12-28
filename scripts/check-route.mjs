@@ -398,9 +398,9 @@ for (const where of LOCALES) {
         const layer = document.querySelector(".photo-sheet");
         const text = (name) => layer.querySelector(`.photo-sheet-${name}`).textContent;
         const image = layer.querySelector(".photo-sheet-image");
-        return { open: !layer.hidden, marked: Boolean(history.state?.photoSheet), url: location.href, focus: document.activeElement.className, inert: document.getElementById("content").inert && document.getElementById("header").inert, src: image.getAttribute("src"), wide: image.naturalWidth, place: text("place"), label: text("label"), who: text("who"), date: text("date") };
+        return { open: !layer.hidden, marked: Boolean(history.state?.sheet), url: location.href, focus: document.activeElement.className, inert: document.getElementById("content").inert && document.getElementById("header").inert, src: image.getAttribute("src"), wide: image.naturalWidth, place: text("place"), label: text("label"), who: text("who"), date: text("date") };
       });
-    const until = (open) => page.waitForFunction((open) => document.querySelector(".photo-sheet").hidden !== open && Boolean(history.state?.photoSheet) === open, open, { timeout: 5000 });
+    const until = (open) => page.waitForFunction((open) => document.querySelector(".photo-sheet").hidden !== open && Boolean(history.state?.sheet) === open, open, { timeout: 5000 });
     const loaded = () => page.waitForFunction(() => document.querySelector(".photo-sheet-image").srcset !== "", null, { timeout: 10000 });
     await start();
     await page.locator(".route-next").click();

@@ -11,7 +11,7 @@ name: PR checks
 #      (scripts/smoke-i18n.mjs, scripts/check-artist-pages.mjs,
 #      scripts/check-artist-map.mjs, scripts/check-search.mjs,
 #      scripts/check-photo-pages.mjs, scripts/check-map.mjs, scripts/check-route.mjs,
-#      scripts/check-pwa.mjs)
+#      scripts/check-send-photos.mjs, scripts/check-pwa.mjs)
 
 on:
   pull_request:
@@ -86,6 +86,8 @@ jobs:
       - run: node scripts/check-map.mjs
       # Suggested 30-minute route on the map (docs/route-plan.md, PR 3).
       - run: node scripts/check-route.mjs
+      # "Send photos" on the home page (docs/visitor-upload-plan.md, PR 1).
+      - run: node scripts/check-send-photos.mjs
       # Gallery search, street art (docs/search-plan.md, PR 5).
       - run: node scripts/check-search.mjs
       # One page per photo (docs/photo-pages-plan.md, PR 3).

@@ -1,5 +1,6 @@
 # Implementation plan — Visitors send photos from the app, through a Dropbox file request
 
+Revision 13 (2026-12-28, with PR 1): the iPhone test passed (Q1), and Romu asked to start the code without waiting for an Android photo. Hidden information is removed from new photos only (Q3).
 Revision 12 (2026-12-28): Romu wants the button on the site's pages, About excepted, and the home page first. This plan now builds the home page only; the other pages are designed with Romu afterwards (Q4).
 Revision 11 (2026-12-28): Romu approved the mockup, where the modal opens from and its texts. The PRs are detailed. The phone test becomes a check to pass before the code, and no longer holds this plan.
 Revision 10 (2026-12-28): the texts speak of photos in the plural, as Romu asked: the Dropbox page takes several files at once.
@@ -66,7 +67,7 @@ UNVERIFIED, tested by Romu (Q1):
 
 - What the Dropbox page asks, and in which language it shows.
 - Whether the photo arrives at full size, with its date and position, from an iPhone and from an Android phone.
-- Whether Dropbox puts the sender's name in the file's name. If it does, Romu's crop and sharing from the iPhone must not carry it to the inbox.
+- Whether Romu's crop and sharing from the iPhone carries the file's name to the inbox. The test photo arrived as `roro - IMG_8180.jpeg`: the sender's name in front is Dropbox's doing, UNVERIFIED: to confirm with a second sending. The published file does not carry it: the import names it by its date (`scripts/add-items.mjs:31`).
 - Whether a visitor can name a file on a phone before sending it. A photo picked from the library keeps the name the phone gave it, as far as known, so the fallback of the description may only serve on a computer.
 - Whether a phone with the Dropbox app opens that app instead of the page.
 
@@ -76,7 +77,7 @@ Mockup, drawn over the built site: `upload/send-photos-modal.png` in the project
 
 No question holds the PRs below. Q1 is a check to pass before the code; if it fails, this plan is revised first.
 
-- **Q1. The test, before any code.** Send photos to the file request, from the library, from an iPhone and an Android phone. For each: size, date, position. First result, 2026-12-28: Romu sent a photo through the request "without problem", then removed it. Still to know: the phone used, and whether size, date and position were kept. What the result changes:
+- **Q1. The test, before any code.** Send photos to the file request, from the library, from an iPhone and an Android phone. For each: size, date, position. Result, 2026-12-28, one photo from an iPhone 12 mini, read by another session of this project: 4032 × 3024 pixels, with its date and its position. Android is not tested: Romu asked to start the code ("I think we can star to code"). What the result changes:
 
 | Result | Consequence |
 |---|---|
@@ -86,7 +87,7 @@ No question holds the PRs below. Q1 is a check to pass before the code; if it fa
 | The position is lost on both | The file request alone gives photos that cannot be placed on the map. Romu chooses: accept it and place them by hand, or go back to a version where the app knows the place |
 
 - **Q2. The older file requests.** Answered: Romu closed them on 2026-12-28.
-- **Q3. Hidden information.** Answered by Romu on 2026-12-28: "we need to remove all metadata but dates and locations. And this needs to be done for all images already published." Done in its own thread, not in this plan; PR 1 waits for the import part (section 7).
+- **Q3. Hidden information.** Answered by Romu on 2026-12-28: only dates and location stay in a published photo. Done for new photos in PR #211. Romu then left the photos already published as they are.
 - **Q4. Where the modal opens from.** Answered by Romu on 2026-12-28: "the button should be visible on all pages except the about one. Let’s start with the home page in a first iteration, and we’ll see how to integrate the feature in the other pages afterwards." PR 1 puts it under the introduction of the home screen, as in the approved mockup. Its place and its label on the other pages stay open, on purpose: they are designed with Romu once PR 1 is live, and no PR of this plan depends on them. A menu entry is not a way to do it as the menu stands: it would not fit on an upright tablet (section 3).
 - **Q5. Texts of the app.** Answered by Romu on 2026-12-28 ("ok with the mockups") for the texts of the mockup: the home button and sentence, and the whole modal. The others were not in it: the line without JavaScript, the changelog, the privacy paragraph. `PROPOSED (needs Romu)`: they are pointed out to Romu when this plan is ready, and merging it approves them.
 
@@ -128,7 +129,7 @@ The About page's privacy paragraph, in full; only its end is new:
 | 3 | The tips and the conditions show in a modal over the current screen, before the Dropbox page | Romu — chat Claude 2026-12-28 ("perhaps this could be a kind of modal") | 2026-12-28 | A page of its own: needs a place in the menu, and leaves the map during a route. A direct link to Dropbox: the tips and the conditions would come too late |
 | 4 | No position asked in the app: it comes with the photo (Q1) | Romu — chat Claude 2026-12-28 ("ok with the mockups") | 2026-12-28 | "Find my location" and a pin, as in revision 3: the Dropbox page cannot receive them |
 | 5 | Sending counts as agreeing, said in the modal and on the Dropbox page (Q5) | Romu — chat Claude 2026-12-28 ("ok with the mockups") | 2026-12-28 | A box to tick: leaves no trace, as the app sends nothing |
-| 6 | Published photos keep only their date and position (Q3). Done outside this plan, before PR 1 | Romu — chat Claude 2026-12-28 | 2026-12-28 | Leaving it: a visitor's name or phone could be published without their knowing |
+| 6 | Published photos keep only their date and position (Q3). Done outside this plan, in PR #211, for new photos | Romu — chat Claude 2026-12-28 | 2026-12-28 | Leaving it: a visitor's name or phone could be published without their knowing |
 | 7 | The button is meant for the site's pages, About excepted. The home page comes first; the others are designed afterwards (Q4) | Romu — chat Claude 2026-12-28 ("Let’s start with the home page in a first iteration") | 2026-12-28 | Photos and the route's card next, as in revision 11: decided before seeing the first iteration |
 | 8 | The address enters the repo with PR 1 only | Repo convention — `AGENTS.md` (the repo is public) | 2026-12-28 | Writing it in this plan: anyone could send photos before the conditions are online |
 | 9 | On a phone, a sheet rising from the bottom, as for the route's photos; from 768 px wide, a centred panel. The conditions and the button stay in view (Q4) | Romu — chat Claude 2026-12-28 ("ok with the mockups") | 2026-12-28 | Full screen on phones: looks like a page, and hides where closing leads |
@@ -149,7 +150,7 @@ One PR for the first iteration, merged by Romu.
 
 **Before any code.**
 - Romu: the test of Q1, and, if wanted, the two additions to the description (Q5).
-- The thread "Remove hidden photo information": the import removes the hidden information of new photos (D6). PR 1 is not merged before it: a visitor's name or phone model could be published.
+- The thread "Remove hidden photo information": the import removes the hidden information of new photos (D6). Done: PR #211.
 
 **PR 1 — The modal, from the home screen.**
 Files: `src/lib/sheet.ts` (new: opening and closing, taken out of `src/lib/photo-sheet.ts`), `src/lib/photo-sheet.ts` (keeps the photo's content only), `src/components/SendPhotos.astro` (new: the modal, its styles, its script, and the address of the file request, in one constant), `src/components/HomePage.astro` (the button, the line without JavaScript, the modal), `src/i18n/ui.ts` (Q5), `src/components/AboutPage.astro` (only if the month of the merge is not yet in its list, line 8), `scripts/check-send-photos.mjs` (new) and its step in `.github/workflows/pr-checks.yml`, `scripts/smoke-i18n.mjs`, `scripts/check-route.mjs` (reads the name of the history mark).

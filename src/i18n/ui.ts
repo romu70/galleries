@@ -7,7 +7,16 @@ export const en = {
   "nav.map": "Map",
   "nav.about": "About",
   "home.intro":
-    "I'm passionate about fonts and street art, capturing both in photos whenever I discover them. This gallery showcases my collection along with contributions from others. Enjoy browsing! To share your own font or street art photos here, contact me on GitHub (link in menu above). Thanks for visiting!",
+    "I'm passionate about fonts and street art, capturing both in photos whenever I discover them. This gallery showcases my collection along with contributions from others. Enjoy browsing! To share your own font or street art photos here, use “Send photos”. Thanks for visiting!",
+  "send.title": "Send photos",
+  "send.intro": "Seen a work or some lettering that is missing here, or that has changed? Send me your photos: I pick the ones that join the gallery.",
+  "send.tip.frame": "Take them straight on, with the whole work in the frame and nobody recognisable.",
+  "send.tip.library": "Take them first with your camera, with location on, then choose them from your library.",
+  "send.tip.location": "On iPhone, when choosing them, tap “Options” and keep “Location” on.",
+  "send.conditions": "By sending photos, you confirm that you took them and agree to their publication on Street Galleries, with their dates and locations.",
+  "send.choose": "Choose my photos",
+  "send.note": "Opens a Dropbox page. No account needed.",
+  "send.noScript": "To send photos, contact me on GitHub.",
   "home.streetart": "Street Art Gallery",
   "home.fonts": "Fonts Gallery",
   "page.title": "Galleries",
@@ -24,14 +33,14 @@ export const en = {
   "about.p5":
     "This work is NOT a professional project nor my portfolio. While I try to respect the best practises as much as possible, I can't say it's perfect. So if you think some things can be made better, please feel free to contact me on GitHub (link here above).",
   "about.privacy":
-    "This site sets no cookies and does not track you. Two things are loaded from other servers, which receive your IP address as any web server does: the Inter font, from {rsms}, on every page, and the map tiles on artist pages and on the map page, from {openfreemap}. The map's “Find my location” button uses your position only in your browser: the site never sends or stores it. The map server sees which area is displayed, as with any map. The route's “Directions” link opens Apple Maps or Google Maps with the work's position, not yours.",
+    "This site sets no cookies and does not track you. Two things are loaded from other servers, which receive your IP address as any web server does: the Inter font, from {rsms}, on every page, and the map tiles on artist pages and on the map page, from {openfreemap}. The map's “Find my location” button uses your position only in your browser: the site never sends or stores it. The map server sees which area is displayed, as with any map. The route's “Directions” link opens Apple Maps or Google Maps with the work's position, not yours. To send photos, you leave this site for a Dropbox page, which has its own privacy rules and cookies and may ask for your name and email address. I receive your photos, with the information they contain, and that name and address. The photos I choose are published with their dates and positions, without your name or email address. Once looked at, every photo received is deleted from Dropbox, which keeps deleted files for a limited time. To have a published photo removed, contact me on GitHub.",
   "about.routeCredit":
     "Walking distances: © OpenStreetMap contributors, available under the Open Database License. Data from TomTom. Through Overture Maps.",
   "about.install":
     "To install the site as an app: on iPhone, in Safari, tap Share then “Add to Home Screen”. On Android, in Chrome, open the ⋮ menu then “Add to Home screen” or “Install app”. On a computer, in Chrome or Edge, click the install icon in the address bar.",
   "about.p6": "Thanks for reading, happy browsing.",
   "about.changelog.title": "Changelog",
-  "about.changelog.2026-12": "Added a French version of the site, with a language switcher\nAdded a map of the artist's works on each artist page\nRework of the design system\nAdded a map of all photos\nAdded “Find my location” on the map\nAdded street art and fonts toggles on the map\nAdded filters on the map, from the street art gallery\nThe site can be installed as an app, with its own icon\nAdded a list of the works around you, below the map\nAdded a suggested 30-minute route on the map",
+  "about.changelog.2026-12": "Added a French version of the site, with a language switcher\nAdded a map of the artist's works on each artist page\nRework of the design system\nAdded a map of all photos\nAdded “Find my location” on the map\nAdded street art and fonts toggles on the map\nAdded filters on the map, from the street art gallery\nThe site can be installed as an app, with its own icon\nAdded a list of the works around you, below the map\nAdded a suggested 30-minute route on the map\nYou can send your own photos",
   "about.changelog.2026-11": "New publication process without a computer, only my phone\nAdded new fonts and street arts",
   "about.changelog.2026-08": "Added new street arts\nAdded new fonts",
   "about.changelog.2026-05": "Added new street arts\nAdded keyboard navigation\nReworked the UI\nCreated a Claude SKILL to process the new images",
@@ -161,7 +170,16 @@ export const ui = {
     "nav.map": "Carte",
     "nav.about": "\u00c0 propos",
     "home.intro":
-      "Je suis passionn\u00e9 de typographie et de street art, et je les photographie d\u00e8s que j'en d\u00e9couvre. Cette galerie pr\u00e9sente ma collection ainsi que des contributions d'autres personnes. Bonne visite\u00a0! Pour partager ici vos propres photos de typographie ou de street art, contactez-moi sur GitHub (lien dans le menu ci-dessus). Merci de votre visite\u00a0!",
+      "Je suis passionn\u00e9 de typographie et de street art, et je les photographie d\u00e8s que j'en d\u00e9couvre. Cette galerie pr\u00e9sente ma collection ainsi que des contributions d'autres personnes. Bonne visite\u00a0! Pour partager ici vos propres photos de typographie ou de street art, utilisez «\u00a0Envoyer des photos\u00a0». Merci de votre visite\u00a0!",
+    "send.title": "Envoyer des photos",
+    "send.intro": "Une œuvre ou un lettrage manque ici, ou a changé\u00a0? Envoyez-moi vos photos\u00a0: je choisis celles qui rejoignent la galerie.",
+    "send.tip.frame": "Prenez-les bien en face, avec l'œuvre entière et personne de reconnaissable.",
+    "send.tip.library": "Prenez-les d'abord avec votre appareil photo, localisation activée, puis choisissez-les dans votre photothèque.",
+    "send.tip.location": "Sur iPhone, au moment de les choisir, touchez «\u00a0Options\u00a0» et laissez «\u00a0Localisation\u00a0» activé.",
+    "send.conditions": "En envoyant des photos, vous confirmez en être l'auteur et acceptez leur publication sur Street Galleries, avec leur date et leur localisation.",
+    "send.choose": "Choisir mes photos",
+    "send.note": "Ouvre une page Dropbox. Aucun compte nécessaire.",
+    "send.noScript": "Pour envoyer des photos, contactez-moi sur GitHub.",
     "home.streetart": "Galerie Street Art",
     "home.fonts": "Galerie Typo",
     "page.title": "Galeries",
@@ -178,14 +196,14 @@ export const ui = {
     "about.p5":
       "Ce travail n'est PAS un projet professionnel ni mon portfolio. M\u00eame si j'essaie de respecter au mieux les bonnes pratiques, je ne peux pas dire qu'il soit parfait. Si vous pensez que certaines choses peuvent \u00eatre am\u00e9lior\u00e9es, n'h\u00e9sitez pas \u00e0 me contacter sur GitHub (lien ci-dessus).",
     "about.privacy":
-      "Ce site ne d\u00e9pose aucun cookie et ne vous suit pas. Deux \u00e9l\u00e9ments sont charg\u00e9s depuis d'autres serveurs, qui re\u00e7oivent votre adresse IP comme tout serveur web\u00a0: la police Inter, depuis {rsms}, sur toutes les pages, et les fonds de carte des pages d'artistes et de la page Carte, depuis {openfreemap}. Le bouton \u00ab\u00a0Me localiser\u00a0\u00bb de la carte utilise votre position uniquement dans votre navigateur\u00a0: le site ne l'envoie ni ne l'enregistre. Le serveur de cartes voit quelle zone est affich\u00e9e, comme pour toute carte. Le lien « Itinéraire » du parcours ouvre Apple Plans ou Google Maps avec la position de l'œuvre, pas la vôtre.",
+      "Ce site ne d\u00e9pose aucun cookie et ne vous suit pas. Deux \u00e9l\u00e9ments sont charg\u00e9s depuis d'autres serveurs, qui re\u00e7oivent votre adresse IP comme tout serveur web\u00a0: la police Inter, depuis {rsms}, sur toutes les pages, et les fonds de carte des pages d'artistes et de la page Carte, depuis {openfreemap}. Le bouton \u00ab\u00a0Me localiser\u00a0\u00bb de la carte utilise votre position uniquement dans votre navigateur\u00a0: le site ne l'envoie ni ne l'enregistre. Le serveur de cartes voit quelle zone est affich\u00e9e, comme pour toute carte. Le lien « Itinéraire » du parcours ouvre Apple Plans ou Google Maps avec la position de l'œuvre, pas la vôtre. Pour envoyer des photos, vous quittez ce site pour une page de Dropbox, qui a ses propres règles de confidentialité et ses cookies, et peut demander votre nom et votre adresse e-mail. Je reçois vos photos, avec les informations qu'elles contiennent, ainsi que ce nom et cette adresse. Les photos que je choisis sont publiées avec leur date et leur position, sans votre nom ni votre adresse e-mail. Une fois regardée, chaque photo reçue est effacée de Dropbox, qui garde les fichiers effacés pendant un temps limité. Pour retirer une photo publiée, contactez-moi sur GitHub.",
     "about.routeCredit":
       "Distances à pied : © les contributeurs d'OpenStreetMap, sous licence Open Database License. Données de TomTom. Via Overture Maps.",
     "about.install":
       "Pour installer le site comme une application\u00a0: sur iPhone, dans Safari, touchez Partager puis \u00ab\u00a0Sur l'\u00e9cran d'accueil\u00a0\u00bb. Sur Android, dans Chrome, ouvrez le menu \u22ee puis \u00ab\u00a0Ajouter \u00e0 l'\u00e9cran d'accueil\u00a0\u00bb ou \u00ab\u00a0Installer l'application\u00a0\u00bb. Sur ordinateur, dans Chrome ou Edge, cliquez sur l'ic\u00f4ne d'installation dans la barre d'adresse.",
     "about.p6": "Merci de m'avoir lu, bonne visite.",
     "about.changelog.title": "Mises \u00e0 jour",
-    "about.changelog.2026-12": "Ajout d'une version fran\u00e7aise du site, avec un s\u00e9lecteur de langue\nAjout d'une carte des \u0153uvres sur chaque page d'artiste\nRefonte du design system\nAjout d'une carte de toutes les photos\nAjout de \u00ab\u00a0Me localiser\u00a0\u00bb sur la carte\nAjout du choix street art / typo sur la carte\nAjout des filtres sur la carte, depuis la galerie street art\nLe site peut s'installer comme une application, avec sa propre ic\u00f4ne\nAjout de la liste des \u0153uvres autour de vous, sous la carte\nAjout d'un parcours sugg\u00e9r\u00e9 de 30 minutes sur la carte",
+    "about.changelog.2026-12": "Ajout d'une version fran\u00e7aise du site, avec un s\u00e9lecteur de langue\nAjout d'une carte des \u0153uvres sur chaque page d'artiste\nRefonte du design system\nAjout d'une carte de toutes les photos\nAjout de \u00ab\u00a0Me localiser\u00a0\u00bb sur la carte\nAjout du choix street art / typo sur la carte\nAjout des filtres sur la carte, depuis la galerie street art\nLe site peut s'installer comme une application, avec sa propre ic\u00f4ne\nAjout de la liste des \u0153uvres autour de vous, sous la carte\nAjout d'un parcours sugg\u00e9r\u00e9 de 30 minutes sur la carte\nVous pouvez envoyer vos photos",
     "about.changelog.2026-11": "Nouveau processus de publication sans ordinateur, uniquement avec mon t\u00e9l\u00e9phone\nAjout de nouvelles typographies et \u0153uvres de street art",
     "about.changelog.2026-08": "Ajout de nouvelles \u0153uvres de street art\nAjout de nouvelles typographies",
     "about.changelog.2026-05": "Ajout de nouvelles \u0153uvres de street art\nAjout de la navigation au clavier\nRefonte de l'interface\nCr\u00e9ation d'un SKILL Claude pour traiter les nouvelles images",
