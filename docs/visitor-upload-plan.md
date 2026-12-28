@@ -1,5 +1,6 @@
 # Implementation plan — Visitors send photos from the app, through a Dropbox file request
 
+Revision 8 (2026-12-28): "Send a photo" becomes a modal over the current screen, on Romu's idea ("perhaps this could be a kind of modal"), instead of a page. No menu entry, so the menu does not change (Q4).
 Revision 7 (2026-12-28): Romu closed the two earlier file requests and opened a new one, with a description in both languages. Q2 is answered; a photo without a location can carry its street and town in the file's name.
 Revision 6 (2026-12-28): corrected after a separate review: the import removes the hidden information of photos (Q3), the menu row is too narrow for one more entry (Q4), and the test also covers the date.
 Revision 5 (2026-12-28): rewritten around the Dropbox file request that Romu created for visitors. The email of revisions 3 and 4 is dropped, and so is the pin on a map: a Dropbox page has no field to receive a position.
@@ -12,7 +13,7 @@ A visitor sends a photo of a work or of lettering from the app, without creating
 
 The path of a photo:
 
-1. App, "Send a photo": three short tips, the conditions, and a button.
+1. App: a "Send a photo" button opens a modal over the current screen: three short tips, the conditions, and a button. Closing it leads back to the same place.
 2. The button opens the Dropbox page. The visitor picks one or several photos and sends them.
 3. The photos arrive in `/StreetGalleries/visitors`, and Dropbox tells Romu by email.
 4. Romu crops a good photo and shares it to `/StreetGalleries/inbox`. Once looked at, each photo is deleted from the visitors' folder, chosen or not.
@@ -20,11 +21,13 @@ The path of a photo:
 
 Acceptance criteria (each tagged with the PR that delivers it):
 
-- [PR 1] From the menu, two taps lead to the Dropbox page, in the installed app and in a browser.
+- [PR 1] From the home screen, two taps lead to the Dropbox page, in the installed app and in a browser.
+- [PR 1] The modal closes by "Close", a tap outside, Escape and the phone's back gesture, and leaves the screen as it was.
+- [PR 1] On a phone held upright (375 × 667 and more), the whole modal shows without scrolling. On a smaller height, the tips scroll and the button stays in view.
 - [PR 1] The visitor reads the conditions, publication included, before leaving the app.
 - [PR 1] The privacy text says that the photo goes through Dropbox and what Romu receives.
 - [PR 1] The address of the file request is written in one place in the code.
-- [PR 2] The screen is also reached from a photo's page and from the route's card.
+- [PR 2] The modal also opens from a photo, in the gallery and on its page, and from the route's card, without ending the route.
 - [PR 1] A photo published from then on holds only its date, orientation, position and colour profile: no name, no phone model, no serial number.
 - [every PR] `gallery-ingest` does not read the visitors' folder.
 
@@ -41,6 +44,8 @@ Verified against main @ 4ed4adf on 2026-12-28.
 - A photo without a position gets `place?` in the approval table, where Romu gives a town (`.claude/skills/gallery-ingest/SKILL.md:119`). Its entry has no pin on the map (`.claude/skills/gallery-ingest/SKILL.md:280`). A photo without a date takes the day of the import (`scripts/add-items.mjs:242`).
 - The published image keeps the information of its source photo (`scripts/add-items.mjs:30`): not only date and position, also the phone model and, when the camera writes them, the owner's name and serial number.
 - The menu becomes a row from 768 px wide. The reviewer measured, with a fallback font: with "Envoyer une photo" added, the French row ends at 760 px, and the language switcher starts at 661 px on a 768 px screen, 713 px on an 820 px one. They would overlap, and `scripts/smoke-i18n.mjs` checks it.
+- The route already opens a photo in a sheet over the map. `src/lib/photo-sheet.ts:45` closes it in the four ways above, through a history step of its own; it is written for the photo and used by the route only (`src/lib/route-client.ts:115`).
+- The gallery's photo view closes with Escape by its own code (`src/components/Gallery.astro:440`).
 - The route's card has its row of controls (`src/components/MapPage.astro:216`), a photo's page its row of actions (`src/components/Detail.astro:179`).
 
 The file request, seen in Romu's Dropbox on 2026-12-28 by another session of this project: a third request, open, saves to `/StreetGalleries/visitors`, no file yet. The two earlier ones, one of which saved to `/StreetGalleries/inbox`, are closed. Its description, in English and French, asks for full-size photos with their location, for the street and town in the file's name when the location is missing, and for the agreement to publication. It does not ask the sender to be the author, nor to avoid recognisable people.
@@ -63,9 +68,9 @@ UNVERIFIED, tested by Romu (Q1):
 
 ## 4. Open questions
 
-Mockup: `upload/send-photo-dropbox.png` in the project's files.
+Mockup, drawn over the built site: `upload/send-photo-modal.png` in the project's files.
 
-- **Q1. The test, before any code.** Send photos to the file request, from the library, from an iPhone and an Android phone. For each: size, date, position. What the result changes:
+- **Q1. The test, before any code.** Send photos to the file request, from the library, from an iPhone and an Android phone. For each: size, date, position. First result, 2026-12-28: Romu sent a photo through the request "without problem", then removed it. Still to know: the phone used, and whether size, date and position were kept. What the result changes:
 
 | Result | Consequence |
 |---|---|
@@ -76,22 +81,22 @@ Mockup: `upload/send-photo-dropbox.png` in the project's files.
 
 - **Q2. The older file requests.** Answered: Romu closed them on 2026-12-28.
 - **Q3. Hidden information.** `PROPOSED (needs Romu)`: the import removes everything but date, orientation, position and colour profile, from visitors' photos and from Romu's own, so there is one rule. Photos already published do not change.
-- **Q4. The menu on tablets.** One more entry does not fit between 768 and about 900 px wide. `PROPOSED (needs Romu)`: at those widths the site shows the hamburger menu, as on phones. The other way is to leave the entry out of the menu and put a button on the home screen only.
+- **Q4. Where the modal opens from.** `PROPOSED (needs Romu)`: a button under the introduction of the home screen (PR 1), then on each photo and on the route's card (PR 2). No menu entry: it would not fit on an upright tablet (section 3), and the modal belongs to no page. The cost: from the galleries' lists and the map, a visitor who has no photo open goes through the home screen.
 - **Q5. Texts of the app.**
 
 | Where | EN | FR |
 |---|---|---|
-| Menu, title | Send a photo | Envoyer une photo |
-| Route card, photo page | Send a new photo | Envoyer une nouvelle photo |
-| Intro | Seen a work or some lettering that is missing here, or that has changed? Send me your photo. | Une œuvre ou un lettrage manque ici, ou a changé ? Envoyez-moi votre photo. |
+| Home button, title of the modal | Send a photo | Envoyer une photo |
+| Button on a photo and on the route card | Send a new photo | Envoyer une nouvelle photo |
+| Intro | Seen a work or some lettering that is missing here, or that has changed? Send me your photo: I pick the ones that join the gallery. | Une œuvre ou un lettrage manque ici, ou a changé ? Envoyez-moi votre photo : je choisis celles qui rejoignent la galerie. |
 | Tip 1 | Take it straight on, with the whole work in the frame and nobody recognisable. | Prenez-la bien en face, avec l'œuvre entière et personne de reconnaissable. |
-| Tip 2 | Take it first with your camera, with location on, then choose it from your library. A photo taken on the sending page loses its location. | Prenez-la d'abord avec votre appareil photo, localisation activée, puis choisissez-la dans votre photothèque. Une photo prise depuis la page d'envoi perd sa localisation. |
-| Tip 3 | On iPhone, when choosing the photo, tap “Options” and keep “Location” on. | Sur iPhone, au moment de choisir la photo, touchez « Options » et laissez « Localisation » activé. |
+| Tip 2 | Take it first with your camera, with location on, then choose it from your library. | Prenez-la d'abord avec votre appareil photo, localisation activée, puis choisissez-la dans votre photothèque. |
+| Tip 3 | On iPhone, when choosing it, tap “Options” and keep “Location” on. | Sur iPhone, au moment de la choisir, touchez « Options » et laissez « Localisation » activé. |
 | Conditions | By sending a photo, you confirm that you took it and agree to its publication on Street Galleries, with its date and location. | En envoyant une photo, vous confirmez en être l'auteur et acceptez sa publication sur Street Galleries, avec sa date et sa localisation. |
 | Button | Choose my photos | Choisir mes photos |
 | Under it | Opens a Dropbox page. No account needed. | Ouvre une page Dropbox. Aucun compte nécessaire. |
-| At the bottom | I look at every photo before it appears in the gallery. Not all of them are published. | Je regarde chaque photo avant qu'elle n'apparaisse dans la galerie. Toutes ne sont pas publiées. |
-| Home, last sentences | To share your own font or street art photos here, use “Send a photo” in the menu. Thanks for visiting! | Pour partager ici vos propres photos de typographie ou de street art, utilisez « Envoyer une photo » dans le menu. Merci de votre visite ! |
+| Closing | Close (existing) | Fermer (existing) |
+| Home, last sentences | To share your own font or street art photos here, use “Send a photo”. Thanks for visiting! | Pour partager ici vos propres photos de typographie ou de street art, utilisez « Envoyer une photo ». Merci de votre visite ! |
 | Changelog | You can send your own photos | Vous pouvez envoyer vos photos |
 
 The words "Options" and "Location" of tip 3 are checked on an iPhone in each language during the test.
@@ -114,16 +119,17 @@ The About page's privacy paragraph, in full; only its end is new:
 |---|---|---|---|---|
 | 1 | Visitors send photos through a Dropbox file request, opened from the app. This replaces Romu's wish of 2026-12-26 that visitors never see Dropbox | Romu — chat Claude 2026-12-28 ("here is the link for the dropbox file request for visitors") | 2026-12-28 | An upload screen with a relay: a service, an account and keys to maintain. A prepared email: photos and position travel apart, and Dropbox drops the email's text |
 | 2 | Photos arrive in `/StreetGalleries/visitors`, which the import does not read. Romu crops the good ones and shares them to the inbox | Romu — chat Claude 2026-12-28 (the folder Romu chose for the request); `docs/dropbox-inbox-plan.md`, decision 2 | 2026-12-28 | One folder for everyone: a photo could be published without being processed first |
-| 3 | A screen of the app comes before the Dropbox page (Q5) | PROPOSED (needs Romu) | 2026-12-28 | A direct link in the menu: the tips on location and the conditions would come too late, on a page with one text for both languages |
+| 3 | The tips and the conditions show in a modal over the current screen, before the Dropbox page | Romu — chat Claude 2026-12-28 ("perhaps this could be a kind of modal") | 2026-12-28 | A page of its own: needs a place in the menu, and leaves the map during a route. A direct link to Dropbox: the tips and the conditions would come too late |
 | 4 | No position asked in the app: it comes with the photo (Q1) | PROPOSED (needs Romu) | 2026-12-28 | "Find my location" and a pin, as in revision 3: the Dropbox page cannot receive them |
-| 5 | Sending counts as agreeing, said on the screen and on the Dropbox page (Q5) | PROPOSED (needs Romu) | 2026-12-28 | A box to tick: leaves no trace, as the app sends nothing |
+| 5 | Sending counts as agreeing, said in the modal and on the Dropbox page (Q5) | PROPOSED (needs Romu) | 2026-12-28 | A box to tick: leaves no trace, as the app sends nothing |
 | 6 | The import removes a photo's hidden information, except date, orientation, position and colour profile (Q3) | PROPOSED (needs Romu) | 2026-12-28 | Leaving it: a visitor's name or phone could be published without their knowing |
-| 7 | The hamburger menu is used up to about 900 px (Q4) | PROPOSED (needs Romu) | 2026-12-28 | A shorter word: the French row passes the switcher by about 100 px at 768 px (reviewer's measure), more than a word can save |
+| 7 | The modal opens from the home screen, a photo and the route's card, not from the menu (Q4) | PROPOSED (needs Romu) | 2026-12-28 | A menu entry, with the hamburger menu up to about 900 px: changes the whole site's menu for one entry |
 | 8 | The address enters the repo with PR 1 only | Repo convention — `AGENTS.md` (the repo is public) | 2026-12-28 | Writing it in this plan: anyone could send photos before the conditions are online |
+| 9 | On a phone, a sheet rising from the bottom, as for the route's photos; from 768 px wide, a centred panel. The conditions and the button stay in view (Q4) | PROPOSED (needs Romu) | 2026-12-28 | Full screen on phones: looks like a page, and hides where closing leads |
 
 ## 6. Out of scope
 
-- Uploading inside the app; a map or a GPS button on this screen; saying which work a photo is about.
+- Uploading inside the app; a map or a GPS button in the modal; saying which work a photo is about.
 - Showing credits in the gallery.
 - "This work is gone" without a photo (route plan, phase 2).
 - Any change to `gallery-ingest`, unless the test shows that the position or the date is lost (Q1).
@@ -134,15 +140,18 @@ Outline only: both PRs depend on section 4, and are detailed in the next revisio
 
 **Before any code — Romu.** The test of Q1, and the two additions to the description (Q5).
 
-**PR 1 — The screen.** The page in both languages, the menu, the home text, the privacy paragraph, the changelog, the address in one constant, the width at which the menu becomes a row (Q4), and the cleaning of photos in `scripts/add-items.mjs` (Q3), first as a commit of its own. The link is an ordinary one, so it works without JavaScript. Check: the page exists in both languages, its link leads to the file request, no text of one language in the other, no horizontal scroll at 375 px. The menu and the language switcher do not overlap at 768, 820 and 900 px, in both languages. A photo with a name, a serial number and a position goes through the import: only the information of D6 is left, the colours are the same, and `scripts/check-originals.mjs` still recognises it as published. After the merge, Romu sends one photo from the installed app on an iPhone.
+**PR 1 — The modal, from the home screen.** The modal (one component, its text in the page, no request to load it) and the button; the four ways to close, taken out of `src/lib/photo-sheet.ts` into a shared module that both use; the home text, the privacy paragraph, the changelog, the address in one constant; and the cleaning of photos in `scripts/add-items.mjs` (Q3), first as a commit of its own.
+Check: in both languages at 390 × 800, 375 × 667, 800 × 375, 820 × 1180 and 1440 × 900, the button is in view, nothing scrolls sideways, and the link leads to the file request; each way to close brings back the focus and the history as they were; forward does not leave an empty step; the screen behind is inert. `scripts/check-route.mjs` still passes, since the route's photos use the shared module. A photo with a name, a serial number and a position goes through the import: only the information of D6 is left, the colours are the same, and `scripts/check-originals.mjs` still recognises it as published.
+After the merge, Romu sends one photo from the installed app on an iPhone, and looks at what the app shows on coming back.
 
-**PR 2 — From a work.** "Send a new photo" on a photo's page and on the route's card. Check: the card still covers no numbered place when the route opens (`scripts/check-route.mjs`), and coming back finds the route at the same place.
+**PR 2 — From a photo and the route.** "Send a new photo" beside "Share" on a photo, and on the route's card.
+Check: over the gallery's photo view, Escape and the arrow keys act on the modal only; during a route, closing leaves the same step; the card still covers no numbered place when the route opens (`scripts/check-route.mjs`).
 
 ## 8. Verification
 
 1. `npm run check-plans -- docs/visitor-upload-plan.md` → 0 errors (CI: `.github/workflows/pr-checks.yml`, plans job).
 2. `npm run build` → exit 0 (CI: build job).
-3. `node scripts/smoke-i18n.mjs` → pass, with the new page added by PR 1 to `EN_PAGES`, `FR_PAGES` and the list of the overlap test (CI: smoke job).
+3. `node scripts/smoke-i18n.mjs` → pass, with the modal's texts added by PR 1 to the home page's lines of `EN_PAGES` and `FR_PAGES` (CI: smoke job).
 4. `node scripts/check-route.mjs` → pass (CI: smoke job).
 5. Not enforced by CI: the test of Q1, and the sending from the installed app after PR 1.
 
@@ -154,6 +163,8 @@ Outline only: both PRs depend on section 4, and are detailed in the next revisio
 - **Someone else's photo, or a face.** The conditions and tip 1 reduce it; Romu's look is the real filter. A published photo is removed on request.
 - **The request is closed, deleted or replaced.** The app still shows its button, and the visitor finds a closed page. A deleted request cannot be reopened: a new address then needs a small PR. The address changed twice before the start: PR 1 takes the one open that day.
 - **Personal data.** Names and email addresses stay in Dropbox and in its emails to Romu. The import's cleaning removes a name written inside the photo (D6); one written in the file's name is looked at in the test (section 3).
+- **The modal breaks the route's photo sheet**, as they share their closing code. `scripts/check-route.mjs` covers the sheet's four ways to close in CI.
+- **The button is not noticed** on the home screen, as it is not in the menu. PR 2 puts it where a visitor thinks of it; the menu stays possible later.
 - **Rollback.** Close the request, then revert PR 2 and PR 1.
 
 ## 10. Evidence log
