@@ -70,7 +70,7 @@ UNVERIFIED, tested by Romu (Q1):
 
 ## 4. Open questions
 
-Mockup, drawn over the built site: `upload/send-photo-modal.png` in the project's files.
+Mockup, drawn over the built site: `upload/send-photos-modal.png` in the project's files.
 
 - **Q1. The test, before any code.** Send photos to the file request, from the library, from an iPhone and an Android phone. For each: size, date, position. First result, 2026-12-28: Romu sent a photo through the request "without problem", then removed it. Still to know: the phone used, and whether size, date and position were kept. What the result changes:
 
