@@ -230,6 +230,11 @@ const shareUrl = new URL(getRelativeLocaleUrl(locale, `/${isFonts ? "fonts" : "s
     overflow: hidden;
   }
 
+  /* Phone: a tall photo keeps its height while .sliding clips it. */
+  .detail-left {
+    flex-shrink: 0;
+  }
+
   .detail-left a {
     display: block;
   }

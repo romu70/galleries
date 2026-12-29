@@ -79,7 +79,7 @@ async function open(url, { size = PHONE, position = 5, reducedMotion = "no-prefe
   const swipe = (dx, dy = 0, { x = 195, y = 250, hold } = {}) => drag(x, y, line(dx, dy), { hold });
   /** The photo now open, by its place in the grid, once it has stopped moving. */
   const at = async (expected, why) => {
-    await page.waitForTimeout(350);
+    await page.waitForTimeout(450); // a click after a swipe is ignored for 400 ms
     assert.equal(await current(), expected === null ? null : visible[expected], why);
     const left = await page.evaluate(() => [document.querySelectorAll(".detail.sliding").length, [...document.querySelectorAll(".detail-left img")].filter((img) => img.style.transform || img.getAnimations().length).length]);
     assert.deepEqual(left, [0, 0], `${why}: a picture is left out of place`);
@@ -93,6 +93,18 @@ async function open(url, { size = PHONE, position = 5, reducedMotion = "no-prefe
     await context.close();
   };
   return { page, cdp, visible, current, show, touch, drag, swipe, at, offset, loads: () => loads, close };
+}
+
+/** Opens an upright photo with a wall's history: its screen scrolls on a phone. */
+async function showTall({ page, visible, show }) {
+  const position = await page.evaluate((visible) => visible.findIndex((index, i) => {
+    const panel = document.querySelector(`.detail[data-index="${index}"]`);
+    const img = panel.querySelector("img");
+    return i > 0 && panel.querySelector(".wall") && Number(img.getAttribute("height")) > Number(img.getAttribute("width"));
+  }), visible);
+  await page.locator(".detail.open .close-button").click();
+  await show(position);
+  return position;
 }
 
 const checks = [];
@@ -189,6 +201,26 @@ check("the picture follows the finger, inside its box", async () => {
   }
 });
 
+check("nothing else moves on a tall photo", async () => {
+  const app = await open("/streetart/");
+  const { page } = app;
+  const place = () => page.evaluate(() => {
+    const panel = document.querySelector(".detail.open");
+    return [panel.querySelector(".detail-left").offsetHeight, panel.querySelector(".title").offsetTop, Math.round(panel.scrollTop)];
+  });
+  const position = await showTall(app);
+  await page.evaluate(() => { document.querySelector(".detail.open").scrollTop = 150; });
+  const before = await place();
+  assert.equal(before[2], 150, "the photo scrolls");
+  await app.swipe(-50, 0, { hold: true });
+  assert.notEqual(await app.offset(), 0);
+  assert.deepEqual(await place(), before, "during the swipe");
+  await app.touch("touchEnd");
+  await app.at(position, "50 px");
+  assert.deepEqual(await place(), before, "after it");
+  await app.close();
+});
+
 check("first and last photos stay, and move less", async () => {
   const app = await open("/fonts/", { position: 0 });
   await app.swipe(150, 0, { hold: true });
@@ -222,12 +254,7 @@ check("several fast swipes", async () => {
 
 check("a photo opens at its top", async () => {
   const app = await open("/streetart/");
-  const position = await app.page.evaluate((visible) => visible.findIndex((index, i) => {
-    const panel = document.querySelector(`.detail[data-index="${index}"]`);
-    return i > 0 && panel.querySelector(".wall") && Number(panel.querySelector("img").getAttribute("height")) > Number(panel.querySelector("img").getAttribute("width"));
-  }), app.visible);
-  await app.page.locator(".detail.open .close-button").click();
-  await app.show(position);
+  const position = await showTall(app);
   const top = () => app.page.evaluate(() => document.querySelector(".detail.open").scrollTop);
   // One finger still scrolls the photo's screen.
   await app.swipe(0, -200, { y: 400 });
@@ -268,6 +295,11 @@ check("a text selection leaves the photo", async () => {
   await app.page.evaluate(() => getSelection().selectAllChildren(document.querySelector(".detail.open .title")));
   await app.swipe(-150);
   await app.at(5, "selection");
+  // One left in a closed photo does not count.
+  await app.page.locator(".detail.open .next-button").click();
+  await app.page.evaluate(() => getSelection().selectAllChildren(document.querySelector(".detail:not(.open) .title")));
+  await app.swipe(-150);
+  await app.at(7, "selection in a closed photo");
   await app.close();
 });
 
@@ -293,7 +325,6 @@ check("Escape in the middle of a swipe closes the photo", async () => {
   await app.page.keyboard.press("Escape");
   await app.touch("touchEnd");
   await app.at(null, "closed");
-  await app.page.waitForTimeout(100); // the click that could follow the swipe is no longer awaited
   await app.show(5);
   assert.equal(await app.offset(), 0, "back in place");
   await app.close();

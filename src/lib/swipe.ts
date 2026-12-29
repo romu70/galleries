@@ -30,6 +30,11 @@ interface Swipe {
 }
 
 const zoomedIn = () => (window.visualViewport?.scale ?? 1) > 1;
+/** Text selected in the open photo, not one left in a closed one. */
+const selecting = (panel: HTMLElement) => {
+  const selection = window.getSelection();
+  return selection !== null && !selection.isCollapsed && panel.contains(selection.anchorNode);
+};
 const picture = (panel: HTMLElement) => panel.querySelector<HTMLElement>(".detail-left img");
 
 export function addSwipe({ current, has, step }: Photos) {
@@ -95,7 +100,7 @@ export function addSwipe({ current, has, step }: Photos) {
     if (!swipe.sideways) {
       if (Math.max(aside, along) < START) return;
       // It scrolls, or selects text after a long press.
-      if (aside <= along || window.getSelection()?.isCollapsed === false) return giveUp();
+      if (aside <= along || selecting(swipe.panel)) return giveUp();
       swipe.sideways = true;
     }
     follow(swipe);
