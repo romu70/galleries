@@ -1,5 +1,8 @@
 # Implementation plan — Pull down to refresh, in the installed app
 
+Status: done (PR #214)
+
+Revision 4 (2026-12-29): PR 1 merged as PR #214, the only PR of this plan: marked done (AGENTS.md rule 5). Romu tried the installed app after the deploy: "Perfect, it works." The device and which steps of Verification 6 were tried were not stated.
 Revision 3 (2026-12-28, with PR 1): Romu asked to start the code, after the look, the texts and the check of Q3 were put to them; D2, D4 to D8 and D10 are decided.
 Revision 2 (2026-12-28): after a separate review of PR #213. A touch during the fetch cancels the refresh (D10); the ring sits below the menu row on wide screens (D6); the check for a gesture of iOS itself becomes Q3; the space above the map is measured again with the map running.
 Revision 1 (2026-12-28): from the chat with Romu on 2026-12-28. Romu chose pulling down over a "New photos" message, a refresh button and an automatic refresh.
@@ -68,7 +71,7 @@ None. Answered by Romu in chat on 2026-12-28 ("Ok, so you can start coding"), in
 
 - Q1, the ring and its place, as on the mockup (`refresh/pull-to-refresh-mockup.png` in the project files): approved.
 - Q2, the texts: approved. Offline message: EN "No connection" / FR « Pas de connexion ». Changelog line: EN "In the app installed on iPhone or iPad, pull down to refresh" / FR « Dans l'application installée sur iPhone ou iPad, tirez vers le bas pour actualiser ».
-- Q3, a gesture of iOS itself: Romu saw no spinner in the installed app, but a lag of a few seconds. The test proposed was to choose an artist on Fonts and pull: a reload clears that filter. Romu's answer is read as "the filter stayed"; the result itself and the device were not stated. UNVERIFIED until Romu tries PR 1 (Verification 6).
+- Q3, a gesture of iOS itself: Romu saw no spinner in the installed app, but a lag of a few seconds. The test proposed was to choose an artist on Fonts and pull: a reload clears that filter. Romu's answer is read as "the filter stayed"; the result itself and the device were not stated. After the deploy of PR 1, Romu said that it works, and did not mention a double refresh.
 
 ## 5. Decisions
 
@@ -94,7 +97,7 @@ None. Answered by Romu in chat on 2026-12-28 ("Ok, so you can start coding"), in
 
 ## 7. PR breakdown
 
-**PR 1 — Pull down to refresh.**
+**PR 1 — Pull down to refresh.** Done: PR #214.
 Files: `src/components/PullRefresh.astro` (new: the ring, its style and its script, which does nothing without the class `standalone`), `src/layouts/Page.astro` (includes it), `src/i18n/ui.ts` (the offline message and the changelog line, EN and FR), `scripts/check-pull-refresh.mjs` (new), `.github/workflows/pr-checks.yml` (one step in the smoke job), `scripts/smoke-i18n.mjs` (the changelog line in both languages).
 Check: `node scripts/check-pull-refresh.mjs` on the built site, served on 127.0.0.1 with `max-age=600`, on an emulated iPhone and iPad with `navigator.standalone` set, replays each acceptance criterion with touch events: the server changes its page between the load and the pull, and the script reads which version is shown. It also checks that a route kept on the device survives, and that the gesture is absent without `standalone`. Run once without the call to `location.reload()`, it must fail.
 How the pull is ignored: at the top means `scrollY <= 0`, as iOS can give negative values while the page bounces; a sheet is open when the component's own element is `inert`; the menu counts, and a photo covers the screen, only under 768 px wide; the map is the whole `.site-map` or `.artist-map` section, route card included.
