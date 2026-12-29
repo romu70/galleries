@@ -91,6 +91,8 @@ jobs:
       - run: node scripts/check-send-photos.mjs
       # Pull down to refresh, in the installed app (docs/pull-refresh-plan.md, PR 1).
       - run: node scripts/check-pull-refresh.mjs
+      # The menu on phones: button and panel.
+      - run: node scripts/check-menu.mjs
       # Swipe between photos (docs/swipe-plan.md, PR 1).
       - run: node scripts/check-swipe.mjs
       # Gallery search, street art (docs/search-plan.md, PR 5).

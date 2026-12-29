@@ -1,77 +1,129 @@
 ---
+// Phones: a panel under the hamburger, one icon and name per line. From 768 px:
+// a row at the top of the page, names only, except the home and GitHub icons.
 import Home from "../assets/Home.svg";
+import SprayCan from "../assets/SprayCan.svg";
+import Letters from "../assets/Letters.svg";
+import MapPin from "../assets/MapPin.svg";
+import Info from "../assets/Info.svg";
 import GitHub from "../assets/GitHub.svg";
 import { getRelativeLocaleUrl } from "astro:i18n";
-import { currentLocale, useTranslations } from "../lib/i18n";
+import { currentLocale, pathWithoutLocale, useTranslations } from "../lib/i18n";
 const locale = currentLocale(Astro.currentLocale);
 const t = useTranslations(locale);
+
+const here = pathWithoutLocale(Astro.url.pathname).replace(/\/+$/, "") || "/";
+const items = [
+  { path: "/", label: t("nav.home"), Icon: Home, iconInRow: true },
+  { path: "/streetart", label: t("nav.streetart"), Icon: SprayCan },
+  { path: "/fonts", label: t("nav.fonts"), Icon: Letters },
+  { path: "/map", label: t("nav.map"), Icon: MapPin },
+  { path: "/about", label: t("nav.about"), Icon: Info },
+];
+// "page" on the page itself, "true" on a photo's page, which is in its gallery.
+const current = (path: string) =>
+  here === path ? "page" : path !== "/" && here.startsWith(`${path}/`) ? "true" : undefined;
 ---
 
-<div id="menu">
-  <a href={getRelativeLocaleUrl(locale, "/")}>
-    <Home/>
+<nav id="menu" aria-label={t("nav.menu")}>
+  {items.map(({ path, label, Icon, iconInRow }) => (
+    <a href={getRelativeLocaleUrl(locale, path)} class:list={{ "icon-in-row": iconInRow }} aria-current={current(path)}>
+      <Icon aria-hidden="true" />
+      <span>{label}</span>
+    </a>
+  ))}
+  <a href="https://github.com/romu70/galleries" target="blank" class="icon-in-row">
+    <GitHub aria-hidden="true" />
+    <span>GitHub</span>
   </a>
-  <a href={getRelativeLocaleUrl(locale, "/streetart")}>{t("nav.streetart")}</a>
-  <a href={getRelativeLocaleUrl(locale, "/fonts")}>{t("nav.fonts")}</a>
-  <a href={getRelativeLocaleUrl(locale, "/map")}>{t("nav.map")}</a>
-  <a href={getRelativeLocaleUrl(locale, "/about")}>{t("nav.about")}</a>
-  <a href="https://github.com/romu70/galleries" target="blank">
-    <GitHub/>
-  </a>
-</div>
-
-<script>
-  // let rssButton = document.querySelector("#rss-button");
-  // rssButton?.addEventListener('click', onRssClick);
-
-  // function onRssClick(this: HTMLElement, e: Event) {
-  //   let url: string | undefined = "https://" + document.location.host + this.dataset.url;
-  //   if(url) {
-  //     navigator.clipboard.writeText(url);
-  //     alert(`RSS link copied!\n\n${url}`);
-  //     let element: HTMLElement | null = document?.activeElement as HTMLElement;
-  //     element?.blur();
-  //   }
-  // }
-</script>
+</nav>
 
 <style>
-  #menu {
-    display: flex;
-    flex-direction: row;
-    align-items: flex-end;
-    justify-content: end;
-    gap: 0.5rem;
-    visibility: collapse;
-    width: 16rem;
-  }
-
   #menu a {
-    color:var(--main-color);
-    text-align: center;
+    color: var(--main-color);
     text-decoration: none;
-    font-size: 1.2rem;
-    font-weight:200;
-    padding: 1rem;
   }
 
-  #menu a:hover,
-  #menu a:focus {
-    background-color: var(--main-color);
-    color: var(--active-background-color);
-  }
+  @media (max-width: 767px) {
+    #menu {
+      position: absolute;
+      top: 48px;
+      left: 8px;
+      width: 248px;
+      /* A phone held sideways: the panel scrolls. */
+      max-height: calc(100vh - 56px - var(--top-inset, 0px));
+      max-height: calc(100dvh - 56px - var(--top-inset, 0px));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 8px;
+      border-radius: 12px;
+      background-color: var(--active-background-color);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      visibility: hidden;
+    }
 
-  #menu.expanded {
-    margin-top: 0.5rem;
-    visibility: visible;
-    flex-direction: column;
-    align-items:flex-start;
-    background-color: var(--active-background-color);
-  }
+    #menu.expanded {
+      visibility: visible;
+    }
 
-  svg {
-    width: 1rem;
-    height: 1rem;
+    #menu a {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      height: 48px;
+      padding: 0 14px;
+      border-radius: 8px;
+      font-size: 17px;
+      font-weight: 400;
+    }
+
+    #menu a[aria-current] {
+      background-color: var(--main-color);
+      color: #303030;
+      font-weight: 600;
+    }
+
+    #menu a:focus-visible {
+      outline: 2px solid var(--main-color);
+      outline-offset: -2px;
+    }
+
+    #menu a[aria-current]:focus-visible {
+      outline-color: #303030;
+      outline-offset: -4px;
+    }
+
+    @media (hover: hover) {
+      #menu a:not([aria-current]):hover {
+        background-color: #5a5a5a;
+      }
+    }
+
+    /* GitHub leaves the site: apart, under a line. */
+    #menu a:last-child {
+      position: relative;
+      margin-top: 17px;
+    }
+
+    #menu a:last-child::before {
+      content: "";
+      position: absolute;
+      top: -9px;
+      left: 14px;
+      right: 14px;
+      border-top: 1px solid #6a6a6a;
+    }
+
+    #menu :global(svg) {
+      flex: none;
+      width: 22px;
+      height: 22px;
+    }
+
+    /* Drawn for 16 px, in the row: lighter here, as the other icons. */
+    #menu a:first-child :global(svg) {
+      stroke-width: 1.8;
+    }
   }
 
   /* Desktop: the row starts at the far left of the page, mirroring the
@@ -79,11 +131,46 @@ const t = useTranslations(locale);
      plus 0.5rem padding: the home icon sits 1.5rem from the left edge). */
   @media (min-width: 768px) {
     #menu {
-      justify-content: flex-start;
-      width: auto;
-      visibility: visible;
-      margin: 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 0.5rem;
       padding-left: 0.5rem;
+    }
+
+    #menu a {
+      padding: 1rem;
+      font-size: 1.2rem;
+      font-weight: 200;
+      text-align: center;
+    }
+
+    #menu a:hover,
+    #menu a:focus {
+      background-color: var(--main-color);
+      color: var(--active-background-color);
+    }
+
+    #menu a:not(.icon-in-row) :global(svg) {
+      display: none;
+    }
+
+    #menu .icon-in-row {
+      position: relative;
+    }
+
+    #menu .icon-in-row :global(svg) {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    /* The icon's name, for screen readers. */
+    #menu .icon-in-row span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 </style>

@@ -1,34 +1,48 @@
 ---
+// The button that opens the menu on phones; Header.astro has its script.
+import { currentLocale, useTranslations } from "../lib/i18n";
+const t = useTranslations(currentLocale(Astro.currentLocale));
 ---
 
-<div id="hamburger">
-  <span class="line"></span>
-  <span class="line"></span>
-  <span class="line"></span>
-</div>
+<button id="hamburger" type="button" aria-label={t("nav.menu")} aria-expanded="false" aria-controls="menu">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+    <path class="lines" d="M3 7h18M3 12h18M3 17h18" />
+    <path class="cross" d="M5 5l14 14M19 5L5 19" />
+  </svg>
+</button>
 
 <style>
 #hamburger {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  align-content: center;
-  gap: 0.5rem;
-  padding: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--main-color);
   cursor: pointer;
 }
 
-#hamburger .line {
-  display: block;
-  width: 30px;
-  height: 3px;
-  background-color: var(--main-color);
+#hamburger:focus-visible {
+  outline: 2px solid var(--main-color);
+  outline-offset: -2px;
 }
 
-@media screen and (min-width: 768px) {
+#hamburger svg {
+  width: 26px;
+  height: 26px;
+}
+
+#hamburger[aria-expanded="false"] .cross,
+#hamburger[aria-expanded="true"] .lines {
+  display: none;
+}
+
+@media (min-width: 768px) {
   #hamburger {
     display: none;
   }
 }
-
 </style>

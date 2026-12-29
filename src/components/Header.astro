@@ -5,39 +5,46 @@ import LanguageSwitcher from './LanguageSwitcher.astro';
 ---
 
 <div id="header">
-  <Hamburger /> 
+  <div id="menu-shade"></div>
+  <Hamburger />
   <Navigation />
 </div>
 <LanguageSwitcher />
 
 <style>
   #header {
-    display: flex;
-    flex-direction: column;
-    width:50%;
-    justify-content: flex-start;
-    align-items: flex-start;
     z-index: 99;
-    position: absolute;
-    top: var(--top-inset, 0px);
   }
 
-  #header.expanded {
-    background-color: var(--active-background-color);
-    width: 16rem;
+  #menu-shade {
+    display: none;
   }
 
-  @media screen and (max-width: 767px) {
-    /* The collapsed menu still takes room, so this box covers the top left
-       of the page (e.g. the artist page's back link): let taps through it,
-       only the hamburger and the open menu take them. */
+  @media (max-width: 767px) {
+    /* Only as wide as the hamburger; the panel and the shade are out of the
+       flow, so nothing else of the page is covered while the menu is closed. */
     #header {
-      pointer-events: none;
+      position: absolute;
+      top: var(--top-inset, 0px);
+      left: 0;
     }
 
-    #header :global(#hamburger),
-    #header.expanded {
-      pointer-events: auto;
+    #header.expanded #menu-shade {
+      display: block;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.55);
+      /* A finger on it does not scroll the page behind. */
+      touch-action: none;
+    }
+
+    /* Above the shade */
+    #header :global(#hamburger) {
+      position: relative;
+    }
+
+    :global(body:has(#menu.expanded)) {
+      overflow: hidden;
     }
 
     /* The detail pane is full screen: pin the header so the hamburger
@@ -46,28 +53,51 @@ import LanguageSwitcher from './LanguageSwitcher.astro';
       position: fixed;
     }
 
-    :global(body.detail-open) #header :global(#hamburger) {
+    :global(body.detail-open) #header:not(.expanded) :global(#hamburger) {
       background-color: var(--active-background-color);
     }
   }
 
-  @media screen and (min-width: 768px) {
+  @media (min-width: 768px) {
     #header {
-      width:100%;
-      flex-direction: row;
-      position: inherit;
+      width: 100%;
     }
   }
 </style>
 
 <script>
-  document.addEventListener('DOMContentLoaded', function () {
-    let hamburger = document.getElementById('hamburger');
-    hamburger?.addEventListener('click', () => {
-      let element = document.getElementById('menu');
-      element?.classList.toggle('expanded');
-      element = document.getElementById('header');
-      element?.classList.toggle('expanded');
-    });
+  const header = document.getElementById("header")!;
+  const menu = document.getElementById("menu")!;
+  const button = document.getElementById("hamburger")!;
+
+  const isOpen = () => menu.classList.contains("expanded");
+  const setOpen = (open: boolean) => {
+    menu.classList.toggle("expanded", open);
+    header.classList.toggle("expanded", open);
+    button.setAttribute("aria-expanded", String(open));
+  };
+
+  button.addEventListener("click", () => setOpen(!isOpen()));
+  document.getElementById("menu-shade")!.addEventListener("click", () => setOpen(false));
+  // Tab past the last link.
+  header.addEventListener("focusout", ({ relatedTarget }) => {
+    if (relatedTarget && !header.contains(relatedTarget as Node)) setOpen(false);
   });
+  // Before the gallery's own keys (Gallery.astro): with a photo open behind the
+  // menu, Escape closes the menu only, and the arrows do not change the photo.
+  // On "keydown" too, where a map's popup listens for Escape.
+  document.addEventListener("keydown", (event) => {
+    if (isOpen() && event.key === "Escape") event.stopPropagation();
+  }, true);
+  document.addEventListener("keyup", (event) => {
+    if (!isOpen()) return;
+    event.stopPropagation();
+    if (event.key !== "Escape") return;
+    setOpen(false);
+    button.focus();
+  }, true);
+  // A phone turned sideways: the menu is a row, and closed when it turns back.
+  window.matchMedia("(min-width: 768px)").addEventListener("change", () => setOpen(false));
+  // "Back" can bring this page out of the browser's memory as it was left.
+  window.addEventListener("pagehide", () => setOpen(false));
 </script>

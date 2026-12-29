@@ -95,6 +95,11 @@ const path = pathWithoutLocale(Astro.url.pathname);
       position: fixed;
       background-color: var(--active-background-color);
     }
+
+    /* On the menu's shade (Header.astro) */
+    :global(body.detail-open:has(#menu.expanded)) .language-switcher {
+      background-color: transparent;
+    }
   }
 
   @media screen and (min-width: 768px) {
