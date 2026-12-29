@@ -7,7 +7,7 @@
 // - the button, the shade, Escape, leaving by Tab and going back all close it,
 //   and the page behind does not scroll; with a photo open, Escape closes the
 //   menu only;
-// - from 768 px it is a row: no button, no shade, names or icons, not both.
+// - from 768 px it is a row: no button, no shade, names or icons, not both; printed too.
 //
 // Usage: npm run build && node scripts/check-menu.mjs
 // (CHROMIUM_PATH=<binary> uses another Chromium, as in smoke-i18n.mjs)
@@ -199,7 +199,20 @@ await check("a row from 768 px", async () => {
   await page.mouse.move(400, 600);
   await page.mouse.wheel(0, 500);
   await page.waitForFunction(() => scrollY > 0, null, { timeout: 5000 });
+  await page.setViewportSize(PHONES[1]);
+  await assertOpen(page, false, "turned back");
   await close();
+});
+
+await check("printed, the header stays small", async () => {
+  for (const width of [700, 1200]) {
+    const { page, close } = await open("about/", { width, height: 900 });
+    await page.emulateMedia({ media: "print" });
+    const { height } = await page.locator("#header").boundingBox();
+    assert.ok(height <= 80, `${width} px: ${height} px high`);
+    assert.ok(await page.locator("#menu svg").evaluateAll((all) => all.every((svg) => svg.getBoundingClientRect().height <= 22)), `${width} px: icons`);
+    await close();
+  }
 });
 
 await browser.close();

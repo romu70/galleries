@@ -44,7 +44,7 @@ const current = (path: string) =>
     text-decoration: none;
   }
 
-  @media screen and (max-width: 767px) {
+  @media (max-width: 767px) {
     #menu {
       position: absolute;
       top: 48px;
@@ -129,7 +129,7 @@ const current = (path: string) =>
   /* Desktop: the row starts at the far left of the page, mirroring the
      language switcher at the far right (LanguageSwitcher.astro, right: 1rem
      plus 0.5rem padding: the home icon sits 1.5rem from the left edge). */
-  @media screen and (min-width: 768px) {
+  @media (min-width: 768px) {
     #menu {
       display: flex;
       align-items: flex-end;
