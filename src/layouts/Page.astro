@@ -1,6 +1,7 @@
 ---
 import Header from "../components/Header.astro";
 import Heading from "../components/Heading.astro";
+import PullRefresh from "../components/PullRefresh.astro";
 import "../styles/gallery.css";
 import '@fontsource-variable/montserrat';
 import { getRelativeLocaleUrl } from "astro:i18n";
@@ -86,6 +87,7 @@ const scriptStrings = {
       {heading && <Heading title={title} rss={rss} />}
       <slot />
     </div>
+    <PullRefresh />
   </body>
 </html>
 
