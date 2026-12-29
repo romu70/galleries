@@ -57,6 +57,7 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
 <script>
   import { matches, tokenize } from "../lib/gallery-search.mjs";
   import { normalizeName } from "../lib/artist-name.mjs";
+  import { addSwipe, type Side } from "../lib/swipe";
   type Divs = NodeListOf<HTMLElement> | null | undefined;
   type Div = HTMLElement | null | undefined;
   let grid: Element | null = null;
@@ -109,8 +110,9 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     addTagClick();
     addWallClick();
     addDetailClick('.close-button', onDetailCloseClick);
-    addDetailClick('.next-button', onDetailNextClick);
-    addDetailClick('.previous-button', onDetailPreviousClick);
+    addDetailClick('.next-button', () => step(1));
+    addDetailClick('.previous-button', () => step(-1));
+    addSwipe({ current: () => currentShownDetail, has: (side) => neighbour(side) !== undefined, step });
     document.getElementById('filter-clear')?.addEventListener('click', clearArtist);
     window.addEventListener('resize', onWindowResize);
     addSearch();
@@ -423,20 +425,12 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
       if (target?.closest('input, textarea, select, [contenteditable]')) return;
 
       switch (event.key) {
-        case "ArrowLeft": {
-          if (!currentShownDetail) return;
-          const idx = Number(currentShownDetail.dataset.index);
-          const visibleIdx = visibleThumbnails.findIndex(t => Number(t.dataset.index) === idx);
-          if (visibleIdx > 0) processImage(Number(visibleThumbnails[visibleIdx - 1].dataset.index));
+        case "ArrowLeft":
+          step(-1);
           break;
-        }
-        case "ArrowRight": {
-          if (!currentShownDetail) return;
-          const idx = Number(currentShownDetail.dataset.index);
-          const visibleIdx = visibleThumbnails.findIndex(t => Number(t.dataset.index) === idx);
-          if (visibleIdx < visibleThumbnails.length - 1) processImage(Number(visibleThumbnails[visibleIdx + 1].dataset.index));
+        case "ArrowRight":
+          step(1);
           break;
-        }
         case "Escape":
           hideDetail(currentShownDetail);
           break;
@@ -476,6 +470,8 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
       // Into layout first: its image starts loading only from here. Eager and
       // high priority, so it does not wait for the scroll or the thumbnails.
       detail.classList.add("open");
+      // A photo opens at its top, even if it was scrolled before (swipe plan, D6).
+      detail.scrollTop = 0;
       loadDetailImage(detail, "high");
       layoutDetail(detail, thumbnail, true);
 
@@ -496,15 +492,24 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
     img.loading = "eager";
   }
 
-  // Preloads the previous and next photos of the visible list (artist filter
-  // applied), so the arrows show them without a blank.
-  function preloadNeighbours(index: number) {
-    const visibleIdx = visibleThumbnails.findIndex(t => Number(t.dataset.index) === index);
-    if (visibleIdx < 0) return;
-    for (const i of [visibleIdx - 1, visibleIdx + 1]) {
-      const neighbour = visibleThumbnails[i];
-      if (!neighbour) continue;
-      loadDetailImage(grid?.querySelector(`.detail[data-index="${neighbour.dataset.index}"]`), "low");
+  // The photo next to the open one in the visible list (filters applied).
+  function neighbour(side: Side): HTMLElement | undefined {
+    const index = currentShownDetail?.dataset.index;
+    const visibleIdx = visibleThumbnails.findIndex(t => t.dataset.index === index);
+    return visibleIdx < 0 ? undefined : visibleThumbnails[visibleIdx + side];
+  }
+
+  // Previous or next photo: the buttons, the arrow keys and the swipe.
+  function step(side: Side) {
+    const target = neighbour(side);
+    if (target) processImage(Number(target.dataset.index));
+  }
+
+  // Preloads the previous and next photos, so a step shows them without a blank.
+  function preloadNeighbours() {
+    for (const side of [-1, 1] as const) {
+      const target = neighbour(side);
+      if (target) loadDetailImage(grid?.querySelector(`.detail[data-index="${target.dataset.index}"]`), "low");
     }
   }
 
@@ -565,13 +570,12 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
       hideDetail(currentShownDetail);
       showDetail(detail);
 
-      const visibleIdx = visibleThumbnails.findIndex(t => Number(t.dataset.index) === index);
       const prevButton = grid?.querySelector<HTMLButtonElement>(`.detail[data-index="${index}"] .previous-button`);
       const nextButton = grid?.querySelector<HTMLButtonElement>(`.detail[data-index="${index}"] .next-button`);
-      if (prevButton) prevButton.disabled = visibleIdx <= 0;
-      if (nextButton) nextButton.disabled = visibleIdx >= visibleThumbnails.length - 1;
+      if (prevButton) prevButton.disabled = !neighbour(-1);
+      if (nextButton) nextButton.disabled = !neighbour(1);
 
-      preloadNeighbours(index);
+      preloadNeighbours();
     }
   }
 
@@ -597,22 +601,6 @@ const searchArtists = search ? (await getVisibleArtists()).map((artist) => artis
 
   function onDetailCloseClick(this: HTMLElement, e: Event) {
     hideDetail(this.closest('.detail') as Div);
-  }
-
-  function onDetailNextClick(this: HTMLElement, e: Event) {
-    const idx = Number(this.dataset.index);
-    const visibleIdx = visibleThumbnails.findIndex(t => Number(t.dataset.index) === idx);
-    if (visibleIdx < visibleThumbnails.length - 1) {
-      processImage(Number(visibleThumbnails[visibleIdx + 1].dataset.index));
-    }
-  }
-
-  function onDetailPreviousClick(this: HTMLElement, e: Event) {
-    const idx = Number(this.dataset.index);
-    const visibleIdx = visibleThumbnails.findIndex(t => Number(t.dataset.index) === idx);
-    if (visibleIdx > 0) {
-      processImage(Number(visibleThumbnails[visibleIdx - 1].dataset.index));
-    }
   }
 </script>
 

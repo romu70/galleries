@@ -1,5 +1,6 @@
 # Implementation plan — Swipe between photos
 
+Revision 3 (2026-12-29, with PR 1): Romu agreed to the swipe as proposed, and left the buttons that stay visible for the next iteration. The gesture is in its own file, `src/lib/swipe.ts`.
 Revision 2 (2026-12-29): after a separate review of PR #216. A zoomed-in photo keeps its one-finger moves; the direction is checked again when the finger lifts; the picture is clipped to its box while it moves; every proposed decision has its question.
 Revision 1 (2026-12-29): from Romu's message of 2026-12-29. It follows a feasibility study of 2026-12-23 on swiping through a wall's history, which Romu did not ask to build.
 
@@ -16,7 +17,6 @@ Acceptance criteria (each tagged with the PR that delivers it):
 - [PR 1] Scrolling, pinch zoom, moving around a zoomed-in photo with one finger, and pull down to refresh work as today. One gesture does not both change the photo and refresh the screen (D5).
 - [PR 1] A photo opens at its top, also when the visitor had scrolled it before (D6).
 - [PR 1] The buttons, the arrow keys and the wall's "Earlier" and "Later" work as today (D1).
-- [PR 2, if Q1 is a yes] On phones, previous, next and close stay visible at the bottom of the screen, whatever the height of the photo (D7).
 
 ## 2. Baseline
 
@@ -71,27 +71,27 @@ Outside sources, read on 2026-12-23:
 
 ## 4. Open questions
 
-- **Q1 — Also keep the buttons visible on phones?** The swipe alone leaves two gaps: closing the photo still needs a scroll on tall photos, and nothing on the screen tells that a swipe exists. PROPOSED (needs Romu): yes, as PR 2, with the look of `swipe/buttons-mockup.png` in the project files. The cost is a bar of about 90 px at the bottom, taken from the texts and not from the picture on the measured photo. PR 2 is not detailed before the answer.
-- **Q2 — The movement.** PROPOSED (needs Romu): the picture follows the finger, and the new one slides in from the side in 200 ms (D4).
-- **Q3 — iPad too?** PROPOSED (needs Romu): yes, the same gesture on every touch screen (D2).
-- **Q4 — The feel.** PROPOSED (needs Romu): left is next, the swipe starts anywhere on the open photo's screen, 60 px are enough, and a photo opens at its top (D3, D5, D6).
-- **Q5 — The changelog line.** PROPOSED (needs Romu): EN "Swipe left or right to change photo" / FR « Balayez vers la gauche ou la droite pour changer de photo ».
+None. Answered by Romu in chat on 2026-12-29, in reply to two numbered questions:
+
+- The buttons always visible on phones: "Let's keep this for the next iteration" (D7).
+- The swipe: "ok", to its direction, the filters, the movement, Street Art and Fonts on iPhone and iPad, and the changelog line, EN "Swipe left or right to change photo" / FR « Balayez vers la gauche ou la droite pour changer de photo » (D2 to D4). The start anywhere on the screen, the 60 px and the opening at the top (D3, D5, D6) were in the longer message of the same day that he had received; he asked for no change.
 
 ## 5. Decisions
 
 | # | Decision | Decided by | Date | Alternatives rejected and why |
 |---|---|---|---|---|
 | 1 | A swipe does what the next and previous buttons do. The wall's history keeps its own buttons | Romu — chat Claude 2026-12-29 ("having a swipe feature for the next/previous actions") | 2026-12-29 | Swiping through the wall's history (study of 2026-12-23): 66 of the 436 street art photos had one that day |
-| 2 | On every touch screen, in Street Art and Fonts, in browsers and in the app. A mouse changes nothing | PROPOSED (needs Romu) | 2026-12-29 | Phones only: the same photo would react differently on an iPad |
-| 3 | Left is next, right is previous; the swipe starts anywhere on the open photo's screen | PROPOSED (needs Romu) | 2026-12-29 | On the picture only: once scrolled down to the texts, the picture can be out of reach |
-| 4 | The picture follows the finger, by a third of the move on the first and last photo; the new one slides in within 200 ms; no movement with reduced motion. Only the picture moves, clipped to its own box (`.detail-left`) while it does; the offset is removed when the photo closes, on `touchcancel` and on a second finger | PROPOSED (needs Romu) | 2026-12-29 | No movement: nothing shows that the gesture is understood before the finger lifts. Both pictures side by side under the finger: each photo has its own scrolling screen, so two would have to be laid out at once |
-| 5 | 60 px to change photo; the direction is set at the first 10 px, and the move must still be more sideways than down or up when the finger lifts, which is the opposite of the pull's own condition; ignored in the cases of section 1. `touch-action: pan-y pinch-zoom` on the open photo only while the screen is not zoomed in (`visualViewport.scale`), passive listeners, as for pull down to refresh | PROPOSED (needs Romu) | 2026-12-29 | Measuring speed as well: one more rule, added only if 60 px feels wrong on a device. A swipe library: a few dozen lines do it |
-| 6 | A photo opens at its top | PROPOSED (needs Romu) | 2026-12-29 | Keeping the old scroll: swiping back would show the texts and not the picture |
-| 7 | On phones, previous, next and close stay at the bottom of the screen (PR 2) | PROPOSED (needs Romu) | 2026-12-29 | The swipe alone: see Q1. The buttons alone: Romu asked for the swipe |
+| 2 | On every touch screen, in Street Art and Fonts, in browsers and in the app. A mouse changes nothing | Romu — chat Claude 2026-12-29 ("ok") | 2026-12-29 | Phones only: the same photo would react differently on an iPad |
+| 3 | Left is next, right is previous; the swipe starts anywhere on the open photo's screen | Romu — chat Claude 2026-12-29 ("ok") | 2026-12-29 | On the picture only: once scrolled down to the texts, the picture can be out of reach |
+| 4 | The picture follows the finger, by a third of the move on the first and last photo; the new one slides in within 200 ms; no movement with reduced motion. Only the picture moves, clipped to its own box (`.detail-left`) while it does; the picture goes back to its place on `touchcancel`, on a second finger, and when a key closed or changed the photo meanwhile | Romu — chat Claude 2026-12-29 ("ok") | 2026-12-29 | No movement: nothing shows that the gesture is understood before the finger lifts. Both pictures side by side under the finger: each photo has its own scrolling screen, so two would have to be laid out at once |
+| 5 | 60 px to change photo; the direction is set at the first 10 px, and the move must still be more sideways than down or up when the finger lifts, which is the opposite of the pull's own condition; ignored in the cases of section 1. `touch-action: pan-y pinch-zoom` on the open photo only while the screen is not zoomed in (`visualViewport.scale`), passive listeners, as for pull down to refresh | Romu — chat Claude 2026-12-29 ("ok") | 2026-12-29 | Measuring speed as well: one more rule, added only if 60 px feels wrong on a device. A swipe library: a few dozen lines do it |
+| 6 | A photo opens at its top | Romu — chat Claude 2026-12-29 ("ok") | 2026-12-29 | Keeping the old scroll: swiping back would show the texts and not the picture |
+| 7 | Previous, next and close that stay at the bottom of the screen on phones wait for the next iteration | Romu — chat Claude 2026-12-29 ("Let's keep this for the next iteration") | 2026-12-29 | Now, as a second PR: Romu prefers one step at a time |
 | 8 | A browser check, `scripts/check-swipe.mjs`, in CI | Repo convention — `AGENTS.md` rule 6 | 2026-12-29 | A manual test only: another change could break it unseen |
 
 ## 6. Out of scope
 
+- Keeping previous, next and close visible at the bottom of the screen on phones: the next iteration (D7). Until then, closing a tall photo still needs a scroll, and nothing on the screen tells that a swipe exists. Look: `swipe/buttons-mockup.png` in the project files, a bar of about 90 px, which has to stay clear of the iPhone's home indicator and leave the last texts reachable.
 - Swiping on a photo's own page, the map, the route or the sheets: none of them has a next and previous photo.
 - Swiping down to close a photo, and the iPhone's back swipe closing the photo instead of leaving the gallery.
 - Swiping through a wall's history.
@@ -99,12 +99,10 @@ Outside sources, read on 2026-12-23:
 
 ## 7. PR breakdown
 
-**PR 1 — Swipe to the next or previous photo.** Starts once Q2 to Q5 are answered.
-Files: `src/components/Gallery.astro` (one `step` function for the buttons, the arrow keys and the swipe, in place of the four copies; the gesture; the scroll back to the top), `src/components/Detail.astro` (`touch-action`, the slide), `src/i18n/ui.ts` (changelog line), `scripts/check-swipe.mjs` (new), `.github/workflows/pr-checks.yml` (one step in the smoke job), `scripts/smoke-i18n.mjs` (the changelog line in both languages).
+**PR 1 — Swipe to the next or previous photo.**
+Files: `src/lib/swipe.ts` (new: the gesture and the movement), `src/components/Gallery.astro` (one `step` function for the buttons, the arrow keys and the swipe, in place of the four copies; the scroll back to the top), `src/components/Detail.astro` (`touch-action`, the clipping), `src/i18n/ui.ts` (changelog line), `scripts/check-swipe.mjs` (new), `.github/workflows/pr-checks.yml` (one step in the smoke job), `scripts/smoke-i18n.mjs` (the changelog line in both languages).
 Check: `node scripts/check-swipe.mjs` on the built site, with touch events, on an emulated iPhone and iPad with `navigator.standalone` set, replays each acceptance criterion of PR 1 and the trials of section 3. It adds the review's cases: a one-finger move at zoom 2, the curved path on an iPad, no sideways overflow while the picture moves, a real tap right after a swipe, Escape in the middle of a swipe. Run once without the gesture's listeners, it must fail.
 Must not break: the buttons and arrow keys, the wall's buttons and the filters they clear, a tap on the picture, scrolling, pinch zoom, pull down to refresh.
-
-**PR 2 — Buttons always visible on phones.** Only if Q1 is a yes; files and check are written then. It must keep the last texts reachable above the bar, and the bar clear of the iPhone's home indicator (`env(safe-area-inset-bottom)`).
 
 ## 8. Verification
 
