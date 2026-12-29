@@ -12,7 +12,7 @@ name: PR checks
 #      scripts/check-artist-map.mjs, scripts/check-search.mjs,
 #      scripts/check-photo-pages.mjs, scripts/check-map.mjs, scripts/check-route.mjs,
 #      scripts/check-send-photos.mjs, scripts/check-pull-refresh.mjs,
-#      scripts/check-pwa.mjs)
+#      scripts/check-swipe.mjs, scripts/check-pwa.mjs)
 
 on:
   pull_request:
@@ -91,6 +91,8 @@ jobs:
       - run: node scripts/check-send-photos.mjs
       # Pull down to refresh, in the installed app (docs/pull-refresh-plan.md, PR 1).
       - run: node scripts/check-pull-refresh.mjs
+      # Swipe between photos (docs/swipe-plan.md, PR 1).
+      - run: node scripts/check-swipe.mjs
       # Gallery search, street art (docs/search-plan.md, PR 5).
       - run: node scripts/check-search.mjs
       # One page per photo (docs/photo-pages-plan.md, PR 3).

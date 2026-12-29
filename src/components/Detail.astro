@@ -219,6 +219,22 @@ const shareUrl = new URL(getRelativeLocaleUrl(locale, `/${isFonts ? "fonts" : "s
     display: flex;
   }
 
+  /* Swipe (lib/swipe.ts): sideways moves are ours, except on a zoomed-in
+     screen, where one finger moves the view. */
+  :global(:root:not(.zoomed-in)) .detail.open {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  /* Only while the picture moves: it would clip the link's focus outline. */
+  .detail.sliding .detail-left {
+    overflow: hidden;
+  }
+
+  /* Phone: a tall photo keeps its height while .sliding clips it. */
+  .detail-left {
+    flex-shrink: 0;
+  }
+
   .detail-left a {
     display: block;
   }
