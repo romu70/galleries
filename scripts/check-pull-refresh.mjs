@@ -227,7 +227,7 @@ check("a menu left open does not count once it is a row", async () => {
   const app = await open("/streetart/");
   await app.page.locator("#hamburger").click();
   await app.page.setViewportSize({ width: 844, height: 390 });
-  await app.pull(422, 200);
+  await app.pull(422, 110); // the title: a pull from the search field below stays
   await app.refreshed("sideways phone");
   await app.close();
 });

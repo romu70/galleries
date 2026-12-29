@@ -2,6 +2,8 @@ export const locales = ["en", "fr"] as const;
 export const defaultLocale: (typeof locales)[number] = "en";
 
 export const en = {
+  "nav.menu": "Menu",
+  "nav.home": "Home",
   "nav.streetart": "Street Art",
   "nav.fonts": "Fonts",
   "nav.map": "Map",
@@ -166,6 +168,8 @@ export const ui = {
   en,
   // Typed so a missing French key is a compile error (plan F2): no silent fallback.
   fr: {
+    "nav.menu": "Menu",
+    "nav.home": "Accueil",
     "nav.streetart": "Street Art",
     "nav.fonts": "Typo",
     "nav.map": "Carte",
