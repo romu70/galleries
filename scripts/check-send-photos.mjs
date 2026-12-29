@@ -108,6 +108,8 @@ for (const where of LOCALES) {
       const { context, page, close } = await open(where, size, { hasTouch: true });
       const button = await page.locator("#send-photos-open").boundingBox();
       assert.ok(button.height >= 44, `button ${button.height} px`);
+      const icon = await page.locator("#send-photos-open svg").boundingBox();
+      assert.deepEqual([icon.width, icon.height], [18, 18], "the button's icon");
       await openModal(page);
       const now = await page.evaluate(() => {
         const box = (selector) => {
