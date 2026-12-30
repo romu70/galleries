@@ -107,6 +107,17 @@ function validateArtistFiles() {
   return errors;
 }
 
+// Wide view: resolves once the row of the open photo is at the top of the
+// window, or as far as the page scrolls.
+function waitForRowAtTop(page) {
+  return page.waitForFunction(() => {
+    const index = document.querySelector(".detail.open")?.dataset.index;
+    const top = document.querySelector(`.thumbnail[data-index="${index}"]`)?.getBoundingClientRect().top;
+    const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+    return top !== undefined && (Math.abs(top) <= 1 || atEnd);
+  }, undefined, { timeout: 5000 });
+}
+
 // --- Part 2: the built street art page is unchanged -------------------------
 
 // A 404 needs a body: Chromium turns an empty 404 into a navigation error
@@ -353,9 +364,13 @@ async function checkPr3(browser, baseUrl) {
           const href = await link.getAttribute("href");
           if (href !== "/artists/ador/") errors.push(`detail artist link href is "${href}", expected "/artists/ador/"`);
           // Measured in the open detail view: in a hidden one the box is null.
-          await adorItem.locator(".thumbnail").click();
+          await adorItem.locator(".thumbnail-image").click();
           await page.locator(".detail.open").waitFor({ state: "visible", timeout: 5000 });
           const open = page.locator(".detail.open a.artist-link").first();
+          // Opening scrolls the row to the top of the window, smoothly: wait for
+          // the end. Before that a photo of a lower row can still be off screen,
+          // where elementFromPoint finds nothing.
+          await waitForRowAtTop(page);
           const box = await open.boundingBox();
           if (!box) errors.push("detail artist link not visible in the open detail view");
           else {
@@ -568,7 +583,9 @@ async function checkPr4(browser, baseUrl) {
     const withChip = page.locator(".detail:has(.tag)");
     if ((await withChip.count()) > 0) {
       const chipIndex = await withChip.first().getAttribute("data-index");
-      await page.locator(`.thumbnail[data-index="${chipIndex}"]`).click();
+      // Click the image, the real click target: once a photo of the same row
+      // is open, .thumbnail stretches under the pane, which covers its centre.
+      await page.locator(`.thumbnail[data-index="${chipIndex}"] .thumbnail-image`).click();
       await page.locator(`.detail.open[data-index="${chipIndex}"]`).waitFor({ state: "visible", timeout: 5000 });
       const artistChip = page.locator(".detail.open .tag").first();
       const chipLook = await artistChip.evaluate((e) => {
