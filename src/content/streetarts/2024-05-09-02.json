@@ -5,5 +5,6 @@
   },
   "geo": "mlat=47.20228333333333&mlon=-1.550846666666667#map=19/47.20228333333333/-1.550846666666667",
   "place": "Nantes, France",
-  "tag": "Arnaud Enroc"
+  "tag": "Arnaud Enroc",
+  "wall": "nantes-w008"
 }
