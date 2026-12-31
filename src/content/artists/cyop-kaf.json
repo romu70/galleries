@@ -1,0 +1,16 @@
+{
+  "name": "Cyop & Kaf",
+  "aliases": ["Cyop&Kaf"],
+  "basedIn": "Naples, Italy",
+  "bio": "Cyop & Kaf are a Neapolitan street-art duo active since 1994. Based in Naples, they painted their vivid, often unsettling figures across the city — especially the Quartieri Spagnoli — and beyond, in cities such as Madrid, Marseille and Bordeaux. Their small-scale interventions, frequently on doors and shutters, blur the line between art and daily life, and they extended their practice to photography, illustrated books and documentary film.\n\nIn January 2024, after thirty years together, the duo announced the end of their collaboration with an obituary poster pasted around Naples, in the city's own tradition of public funeral notices.",
+  "bioLang": "en",
+  "bioTranslations": {
+    "fr": "Cyop & Kaf sont un duo de street artistes napolitains actifs depuis 1994. Basés à Naples, ils ont peint leurs figures vives et souvent dérangeantes dans toute la ville — notamment les Quartieri Spagnoli — et au-delà, à Madrid, Marseille ou Bordeaux. Leurs interventions de petite taille, fréquemment sur des portes et des volets, brouillent la frontière entre l'art et la vie quotidienne, et ils ont élargi leur pratique à la photographie, aux livres illustrés et au film documentaire.\n\nEn janvier 2024, après trente ans de collaboration, le duo a annoncé la fin de leur partenariat par une affiche de décès collée dans toute Naples, selon la tradition napolitaine des avis de décès publics."
+  },
+  "links": [
+    {
+      "label": "Instagram",
+      "url": "https://www.instagram.com/cyopekaf"
+    }
+  ]
+}
